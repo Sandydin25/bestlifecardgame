@@ -52,8 +52,70 @@
       "rooms": {
         "$code": {
           ".read": "auth != null",
-          ".write": "auth != null",
-          ".validate": "$code.matches(/^[A-Z]{4}$/)"
+          ".write": "auth != null && !newData.exists() && data.child('meta/hostUid').val() === auth.uid",
+          ".validate": "$code.matches(/^[A-Z]{4}$/)",
+          "meta": {
+            ".write": "auth != null && ((!data.exists() && newData.child('hostUid').val() === auth.uid) || data.child('hostUid').val() === auth.uid)",
+            "hostUid": { ".validate": "newData.isString() && (!data.exists() || newData.val() === data.val())" },
+            "phase": { ".validate": "newData.isString() && newData.val().matches(/^(lobby|playing|results|closed)$/)" },
+            "createdAt": { ".validate": "newData.isNumber()" },
+            "lastRoundN": { ".validate": "newData.isNumber() && newData.val() >= 0" },
+            "settings": {
+              "roundMinutes": { ".validate": "newData.isNumber() && newData.val() >= 2 && newData.val() <= 8" },
+              "roundSeconds": { ".validate": "newData.isNumber() && newData.val() >= 120 && newData.val() <= 480" },
+              "parPerReal": { ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 6" }
+            },
+            "round": {
+              "n": { ".validate": "newData.isNumber() && newData.val() >= 1" },
+              "seed": { ".validate": "newData.isNumber()" },
+              "startedAt": { ".validate": "newData.isNumber()" },
+              "marshalVariant": { ".validate": "newData.isString() && newData.val().matches(/^(isaac|coltin)$/)" }
+            }
+          },
+          "seats": {
+            ".write": "auth != null && root.child('medhaj/rooms').child($code).child('meta').exists() && (root.child('medhaj/rooms').child($code).child('meta/phase').val() !== 'closed' || !newData.exists() || (data.exists() && newData.val() < data.val()) || root.child('medhaj/rooms').child($code).child('meta/hostUid').val() === auth.uid)",
+            ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 10"
+          },
+          "snap": {
+            ".write": "auth != null && root.child('medhaj/rooms').child($code).child('meta/hostUid').val() === auth.uid",
+            "seq": { ".validate": "newData.isNumber() && newData.val() >= 1" },
+            "rn": { ".validate": "newData.isNumber() && newData.val() >= 1" },
+            "t": { ".validate": "newData.isNumber() && newData.val() >= 0" },
+            "clock": { ".validate": "newData.isNumber() && newData.val() >= 0" },
+            "score": { ".validate": "newData.isNumber() && newData.val() >= 0" },
+            "par": { ".validate": "newData.isNumber() && newData.val() >= 1" },
+            "shots": { ".validate": "newData.isNumber() && newData.val() >= 0" },
+            "phase": { ".validate": "newData.isString() && newData.val().matches(/^(teeoff|play|ended)$/)" }
+          },
+          "players": {
+            "$uid": {
+              ".write": "auth != null && auth.uid === $uid && (!newData.exists() || root.child('medhaj/rooms').child($code).child('meta').exists())",
+              "name": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 20" },
+              "marshal": { ".validate": "newData.isString() && newData.val().matches(/^(isaac|coltin)$/)" },
+              "connId": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 32" },
+              "joinedAt": { ".validate": "newData.isNumber()" }
+            }
+          },
+          "av": {
+            "$uid": {
+              ".write": "auth != null && auth.uid === $uid && (!newData.exists() || root.child('medhaj/rooms').child($code).child('meta').exists())",
+              "rn": { ".validate": "newData.isNumber() && newData.val() >= 1" },
+              "seq": { ".validate": "newData.isNumber() && newData.val() >= 1" },
+              "x": { ".validate": "newData.isNumber() && newData.val() >= -150 && newData.val() <= 150" },
+              "z": { ".validate": "newData.isNumber() && newData.val() >= -120 && newData.val() <= 120" },
+              "y": { ".validate": "newData.isNumber() && newData.val() >= -2 && newData.val() <= 30" },
+              "yaw": { ".validate": "newData.isNumber()" }
+            }
+          },
+          "act": {
+            "$uid": {
+              ".write": "auth != null && auth.uid === $uid && (!newData.exists() || root.child('medhaj/rooms').child($code).child('meta').exists())",
+              "$pushId": {
+                ".write": "auth != null && ((!newData.exists() && root.child('medhaj/rooms').child($code).child('meta/hostUid').val() === auth.uid) || (auth.uid === $uid && (!newData.exists() || root.child('medhaj/rooms').child($code).child('meta').exists())))",
+                ".validate": "newData.hasChildren(['payload', 't']) && newData.child('t').isNumber() && newData.child('payload/a').isString() && newData.child('payload/a').val().length <= 24"
+              }
+            }
+          }
         }
       }
     }
