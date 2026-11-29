@@ -180,7 +180,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 }
 @media (hover: hover) { .nav-links a:hover { background: rgba(255,255,255,.12); color: #fff; } }
 .nav-links a.cta { background: var(--yellow); color: var(--ink); }
-@media (max-width: 920px) {
+@media (max-width: 1080px) {
   .nav-links a:not(.cta) { display: none; }
 }
 .nav-menu { display: none; order: 1; align-items: center; gap: 8px; min-height: 40px; border: 0; border-radius: 999px; padding: 10px 14px; background: rgba(255,255,255,.14); color: #fff; font: 800 14px/1 var(--body); }
@@ -192,17 +192,18 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .nav-menu[aria-expanded="true"] .nm-ico i:nth-child(3) { transform: translateY(-5px) rotate(-45deg); }
 .nav-sheet {
   position: absolute; top: calc(100% + 6px); right: clamp(12px, 4vw, 44px); width: min(300px, calc(100vw - 24px)); padding: 8px;
+  max-height: calc(100vh - 100% - 18px); max-height: calc(100dvh - 100% - 18px); overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
   display: flex; flex-direction: column; border-radius: 20px; background: #1d1e5e; box-shadow: 0 20px 50px rgba(0,0,0,.45), 0 0 0 1px rgba(255,255,255,.08);
 }
 .nav-sheet a { display: block; padding: 15px 16px; border-radius: 14px; color: #fff; font: 800 18px/1.1 var(--body); text-decoration: none; }
 .nav-sheet a:active, .nav-sheet a:focus-visible { background: rgba(255,255,255,.12); }
 .nav-sheet a + a { border-top: 1px solid rgba(255,255,255,.08); }
 .nav-sheet a[data-maker] { color: var(--yellow); }
-@media (max-width: 920px) {
+@media (max-width: 1080px) {
   .nav { gap: 10px; }
   .nav-menu { display: inline-flex; }
 }
-@media (min-width: 921px) { .nav-sheet { display: none !important; } }
+@media (min-width: 1081px) { .nav-sheet { display: none !important; } }
 
 /* ==========================================================================
    HERO (pinned, scroll-driven)
@@ -970,7 +971,7 @@ html.fs-lock, html.fs-lock body { overflow: hidden; }
 .og-badge.mini .og-guard { width: 56px; margin-left: -6px; padding-left: 9px; }
 .sheet-og { display: flex !important; align-items: center; }
 .cta-short { display: none; }
-@media (max-width: 480px) {
+@media (max-width: 680px) {
   .nav-menu { padding: 10px 12px; }
   .nav-menu .nm-label { display: none; }
   .cta-long { display: none; }
@@ -980,6 +981,7 @@ html.fs-lock, html.fs-lock body { overflow: hidden; }
 .og-wipe { position: fixed; inset: 0; z-index: 1000; pointer-events: none; overflow: hidden; }
 /* the same face On Guard's arrival cover uses, so the hand-off between the two pages is seamless */
 @font-face { font-family: 'OG Barlow Condensed'; font-style: italic; font-weight: 900; font-display: swap; src: url(onguard/fonts/BarlowCondensed-900i.woff2) format('woff2'); }
+@font-face { font-family: 'MM Unbounded'; font-style: normal; font-weight: 200 900; font-display: swap; src: url(mastermaze/fonts/Unbounded-var.woff2) format('woff2'); }
 @font-face { font-family: 'STT Barlow Condensed'; font-style: normal; font-weight: 700; font-display: swap; src: url(onguard/fonts/BarlowCondensed-700.woff2) format('woff2'); }
 .og-wipe i { position: absolute; left: 0; width: 100%; height: 50.5%; display: grid; place-items: center; font: italic 900 clamp(76px, 19vw, 210px)/1 'OG Barlow Condensed', var(--display); color: #fff; text-transform: uppercase; letter-spacing: -.01em; }
 .og-wipe i b { font-weight: 900; }
@@ -1007,6 +1009,8 @@ html.fs-lock, html.fs-lock body { overflow: hidden; }
 .has-og .gs-stt .s-dots b { display: block; width: 6px; height: 6px; border-radius: 50%; transition: transform .32s cubic-bezier(.2,1.4,.35,1); }
 .has-og .gs-stt .sy { background: #ffdc14; }
 .has-og .gs-stt .so { background: #ff5a0a; }
+.has-og .gs-mm { min-width: 84px; gap: 5px; font: 700 18px/1 'STT Barlow Condensed', var(--cond); letter-spacing: .07em; color: #f0ece2; }
+.has-og .gs-mm .m-ball, .mm-badge b { display: block; width: 9px; height: 9px; border-radius: 50%; background: radial-gradient(circle at 34% 30%, #fff 0 12%, #3a3a3d 26%, #060606 62%); box-shadow: 0 1px 2px rgba(0,0,0,.45), inset -1px -1px 1.5px rgba(255,150,70,.6); transition: transform .32s cubic-bezier(.2,1.4,.35,1); }
 .has-og .gs-pill {
   display: block; position: absolute; z-index: 0; left: 0; top: 4px; bottom: 4px; width: var(--w, 102px); border-radius: 999px;
   transform: translateX(var(--x, 4px)); background: var(--yellow); box-shadow: 0 3px 0 #c9a800, 0 8px 18px rgba(0,0,0,.25);
@@ -1027,6 +1031,9 @@ html.fs-lock, html.fs-lock body { overflow: hidden; }
   .has-og:not(.go) .gs-stt:hover { color: #fff; }
   .has-og:not(.go) .gs-stt:hover .sy { transform: translateY(-2px); }
   .has-og:not(.go) .gs-stt:hover .so { transform: translateY(2px); }
+  .has-og:not(.go) .gs-mm:hover { color: #fff; }
+  .has-og:not(.go) .gs-mm:hover .m-ball { transform: translateX(-3px); }
+  .has-og:not(.go):has(.gs-mm:hover) .gs-pill { transform: translateX(calc(var(--x, 4px) + 6px)); }
   .has-og:not(.go):has(.gs-og:hover) .gs-pill { transform: translateX(calc(var(--x, 4px) + 6px)); }
   .has-og:not(.go):has(.gs-stt:hover) .gs-pill { transform: translateX(calc(var(--x, 4px) + 6px)); }
 }
@@ -1039,6 +1046,15 @@ html.fs-lock, html.fs-lock body { overflow: hidden; }
 .has-og.go-stt .gs-pill { box-shadow: 0 3px 0 #050507; }
 .has-og.go-stt .gs-pill::after { opacity: 1; }
 .has-og.go-stt .gs-stt { color: #f2eee4; }
+.has-og.go-mm .gs-pill { background: #e2651e; box-shadow: 0 3px 0 #7a2e0b, inset 0 0 0 1.5px #ff9d63; }
+.has-og.go-mm .gs-mm { color: #0b0b0c; transition-delay: .18s; }
+
+/* Master Maze: mobile sheet item and the orange wipe into it (its arrival cover picks up where this leaves off) */
+.sheet-mm { display: flex !important; align-items: center; gap: 8px; }
+.mm-badge.mini { display: inline-flex; align-items: center; justify-content: center; min-width: 84px; gap: 5px; height: 24px; padding: 0 8px; border-radius: 4px; background: #e2651e; color: #0b0b0c; font: 700 12px/1 var(--cond); letter-spacing: .08em; flex: none; }
+.mm-badge.mini b { width: 8px; height: 8px; }
+.mm-wipe { position: fixed; inset: 0; z-index: 1000; pointer-events: none; background: #e2651e; display: grid; place-items: center; align-content: center; gap: .04em; font: 900 clamp(40px, 13vw, 120px)/.94 'MM Unbounded', 'Archivo Black', var(--display); color: #0b0b0c; text-align: center; text-transform: uppercase; animation: stt-in .48s cubic-bezier(.75,0,.2,1) both; }
+.mm-wipe b { display: block; }
 
 /* Stac-Tac-Toe mobile sheet item & wipe transition */
 .sheet-stt { display: flex !important; align-items: center; gap: 8px; }
@@ -1061,6 +1077,8 @@ html.fs-lock, html.fs-lock body { overflow: hidden; }
   .has-og .gs-og { min-width: 76px; }
   .has-og .gs-stt { min-width: 62px; font-size: 14px; gap: 4px; }
   .has-og .gs-stt .s-dots b { width: 5px; height: 5px; }
+  .has-og .gs-mm { min-width: 60px; font-size: 14px; gap: 4px; }
+  .has-og .gs-mm .m-ball { width: 8px; height: 8px; }
   .game-switch.has-og { padding: 3px; }
   .has-og .gs-pill { top: 3px; bottom: 3px; }
 }
@@ -1069,6 +1087,7 @@ html.fs-lock, html.fs-lock body { overflow: hidden; }
   .has-og .gs-bl { min-width: 62px; }
   .has-og .gs-og { min-width: 64px; }
   .has-og .gs-stt { min-width: 52px; font-size: 12.5px; }
+  .has-og .gs-mm { min-width: 50px; font-size: 12.5px; }
 }
 
 /* coming back from On Guard or Stac-Tac-Toe: full-bleed slanted yellow + indigo cover slides away cleanly */
@@ -1190,3 +1209,8 @@ html.from-og .bl-cover { display: block; position: fixed; inset: 0; z-index: 100
 }
 .ap-btns { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; max-width: min(440px, calc(100vw - 40px)); }
 .ap-btns:empty { display: none; }
+
+/* with 4 games in the switch, small phones keep the switch + Menu (Play a Round lives in the Menu and right below in the hero) */
+@media (max-width: 420px), (min-width: 481px) and (max-width: 544px) { .nav-links { display: none; } }
+
+@media (prefers-reduced-motion: reduce) { .mm-wipe { animation: none; } }

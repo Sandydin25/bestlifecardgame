@@ -779,3 +779,20 @@ html.from-bl .og-cover{display:block}
   .gs-og{min-width:64px}
   .gs-stt{min-width:52px;font-size:12.5px}
 }
+
+/* ---------- Master Maze: 4th switch tab and the orange wipe into it ---------- */
+@font-face{font-family:'MM Unbounded';font-style:normal;font-weight:200 900;font-display:swap;src:url(../mastermaze/fonts/Unbounded-var.woff2) format('woff2')}
+.gs-mm{min-width:84px;justify-content:center;font-style:normal;font-weight:700;font-size:18px;letter-spacing:.07em;color:var(--ink);gap:5px}
+.gs-mm .m-ball{display:block;width:9px;height:9px;border-radius:50%;background:radial-gradient(circle at 34% 30%,#fff 0 12%,#3a3a3d 26%,#060606 62%);box-shadow:0 1px 2px rgba(0,0,0,.35),inset -1px -1px 1.5px rgba(255,150,70,.6);transition:transform .32s var(--snap)}
+@media (hover:hover){
+  .game-switch:not(.go) .gs-mm:hover .m-ball{transform:translateX(-3px)}
+  .game-switch.ready:not(.go):has(.gs-mm:hover) .gs-pill{transform:translateX(calc(var(--x,4px) + 6px))}
+}
+.game-switch.go-mm .gs-pill{background:#e2651e;box-shadow:0 3px 0 #7a2e0b}
+.game-switch.go-mm .gs-mm{color:#0b0b0c;transition-delay:.18s}
+.mm-wipe{position:fixed;inset:0;z-index:1000;pointer-events:none;background:#e2651e;display:grid;place-items:center;align-content:center;gap:.04em;
+  font:900 clamp(40px,13vw,120px)/.94 'MM Unbounded','Archivo Black',sans-serif;color:#0b0b0c;text-align:center;text-transform:uppercase;animation:stt-in .48s var(--inout) both}
+.mm-wipe b{display:block}
+@media (max-width:480px){.gs-mm{min-width:60px;font-size:14px;gap:4px}.gs-mm .m-ball{width:8px;height:8px}}
+@media (max-width:359px){.gs-mm{min-width:50px;font-size:12.5px}}
+@media (prefers-reduced-motion:reduce){.mm-wipe{animation:none}}

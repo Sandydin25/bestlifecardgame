@@ -510,7 +510,7 @@ function openCard(c, kbd) {
     set, quote: quoteOf(c.dataset.card), fromEl: c, kbd,
     buttons: t.length === 1 ? [{ text: `Help me with ${NAME(set)}!`, act: ask(t[0]) }] : t.map((pid) => ({ text: `Ask ${pname(pid)}`, act: ask(pid) })),
     note: !can ? (R.state && status() === 'playing' ? 'Wait for your turn to ask.' : '') : t.length > 1 ? `Who do you want to ask for ${NAME(set)}?` : `Ask ${pname(t[0])}:`,
-    closeText: can ? 'Not now' : 'Close',
+    closeText: can ? 'Pick another card' : 'Close',
   });
 }
 els.hand.addEventListener('click', (e) => openCard(e.target.closest('.gcard'), e.detail === 0));
@@ -710,7 +710,7 @@ function describe(last, st) {
       : `${pname(last.by)} was skipped.`;
   } else if (last.kind === 'ask') {
     const by = pname(last.by), tg = last.target === uid ? 'you' : pname(last.target), set = `<em>${NAME(last.set)}</em>`;
-    t = last.target === uid ? `${by} looked right at you: <span class="say">“Help me with ${set}!”</span> ` : `${by} asked ${tg}: <span class="say">“Help me with ${set}!”</span> `;
+    t = last.target === uid ? `${by} looked directly at you: <span class="say">“Help me with ${set}!”</span> ` : `${by} asked ${tg}: <span class="say">“Help me with ${set}!”</span> `;
     if (last.got) t += last.target === uid ? `You handed over ${last.got}.` : `${last.by === uid ? 'You' : 'They'} got ${last.got}!`;
     else if (last.drew) {
       if (last.by === uid) {

@@ -1,0 +1,135 @@
+/* Master Maze — tray.css
+   The 3D tray, sidewalls, well, stepped acrylic lid and canvases that render.js builds inside #stage. */
+.stage{position:absolute;left:0;top:0;width:100px;height:100px;z-index:1;pointer-events:none;transform-origin:0 0;
+  --S:100px;--D:calc(var(--S) * .032);--cr:calc(var(--S) * .034);transition:opacity .28s linear}
+.stage.off{opacity:0;visibility:hidden;transition:opacity .2s linear,visibility 0s .2s}
+.mm-rig{position:absolute;inset:0;perspective:calc(var(--S) * 2.7);perspective-origin:50% 46%}
+
+/* warm orange table-bounce glow under the hero tray (title pose only) */
+.mm-bounce{position:absolute;inset:-8% -4% -10%;pointer-events:none;opacity:0;transition:opacity .48s ease;
+  background:radial-gradient(ellipse 62% 50% at 50% 58%,rgba(226,101,30,.21) 0,rgba(226,101,30,.09) 42%,rgba(226,101,30,0) 74%)}
+.stage[data-pose="hero"] .mm-bounce{opacity:1}
+
+.mm-shadow{position:absolute;inset:4% 4% 1%;border-radius:9%;background:rgba(0,0,0,.74);filter:blur(calc(var(--S) * .048));will-change:transform}
+
+/* 3D tray body */
+.mm-tray{position:absolute;inset:0;transform-style:preserve-3d;will-change:transform}
+
+/* solid bottom + mid core plates so rounded corners stay seamless behind the 3D sidewalls */
+.mm-base,.mm-mid{position:absolute;inset:.5px;border-radius:var(--cr);pointer-events:none}
+.mm-base{background:#050506;transform:translateZ(calc(var(--D) * -1));box-shadow:0 0 0 .5px rgba(255,255,255,.06)}
+.mm-mid{background:#0f0f12;transform:translateZ(calc(var(--D) * -.5))}
+
+/* four real CSS-3D matte-black molded-ABS sidewalls (appear only on sides tilting toward viewer) */
+.mm-side{position:absolute;pointer-events:none;backface-visibility:hidden;-webkit-backface-visibility:hidden}
+.mm-side-t,.mm-side-b{left:calc(var(--S) * .022);right:calc(var(--S) * .022);height:var(--D)}
+.mm-side-l,.mm-side-r{top:calc(var(--S) * .022);bottom:calc(var(--S) * .022);width:var(--D)}
+
+.mm-side-t{bottom:100%;transform-origin:50% 100%;transform:rotateX(90deg);
+  background:linear-gradient(0deg,#38383f 0,#222227 20%,#141418 68%,#08080a 100%);
+  box-shadow:inset 0 -1px 0 rgba(255,255,255,.30),inset 0 1px 0 rgba(255,255,255,.09)}
+.mm-side-b{top:100%;transform-origin:50% 0%;transform:rotateX(-90deg);
+  background:linear-gradient(180deg,#303036 0,#1b1b20 22%,#101013 72%,#060608 100%);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.26),inset 0 -1px 0 rgba(255,255,255,.12)}
+.mm-side-l{right:100%;transform-origin:100% 50%;transform:rotateY(-90deg);
+  background:linear-gradient(270deg,#34343b 0,#1e1e23 20%,#121216 70%,#070709 100%);
+  box-shadow:inset -1px 0 0 rgba(255,255,255,.28),inset 1px 0 0 rgba(255,255,255,.08)}
+.mm-side-r{left:100%;transform-origin:0% 50%;transform:rotateY(90deg);
+  background:linear-gradient(90deg,#29292f 0,#17171b 24%,#0d0d10 72%,#050507 100%);
+  box-shadow:inset 1px 0 0 rgba(255,255,255,.22),inset -1px 0 0 rgba(255,255,255,.07)}
+
+/* top matte-black frame with satin bevel highlight (including front-edge satin catchlight for flat phone play pose) */
+.mm-frame{position:absolute;inset:0;border-radius:var(--cr);transform:translateZ(0);
+  background:
+    linear-gradient(0deg,rgba(255,255,255,.11) 0,rgba(255,255,255,.035) 2.2%,transparent 6%),
+    linear-gradient(148deg,#323237 0,#18181b 18%,#0e0e11 56%,#09090c 100%);
+  box-shadow:
+    inset 0 1.5px 0 rgba(255,255,255,.26),
+    inset 1px 0 0 rgba(255,255,255,.14),
+    inset 0 -1px 0 rgba(255,255,255,.20),
+    inset 0 -2.5px 4px rgba(255,255,255,.055),
+    inset 0 0 0 1px rgba(255,255,255,.07),
+    0 1px 0 rgba(255,255,255,.06),
+    inset 0 calc(var(--S) * -.006) calc(var(--S) * .014) rgba(0,0,0,.56)}
+
+/* inner playfield well */
+.mm-well{position:absolute;inset:4.6%;transform-style:preserve-3d;transform:translateZ(1px);background:#d8561a;border-radius:calc(var(--S) * .006)}
+.mm-well::before{content:'';position:absolute;inset:calc(var(--S) * -.011);border-radius:calc(var(--S) * .013);background:#020202;
+  box-shadow:inset 0 calc(var(--S) * .004) calc(var(--S) * .008) #000,0 1px 0 rgba(255,255,255,.12);transform:translateZ(-.6px)}
+.mm-well::after{content:'';position:absolute;inset:0;border-radius:inherit;pointer-events:none;
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.14),inset 0 1px 0 rgba(255,255,255,.22);
+  transform:translateZ(calc(var(--S) * .013 + 2px))}
+
+.mm-cv{position:absolute;left:0;top:0;width:100%;height:100%;display:block;border-radius:inherit}
+.mm-cv-board{transform:translateZ(0)}
+
+/* leaf clipped container above board: tilt-shifted rail shadows, glossy coat sheen, tilt-shifted edge recess shadows */
+.mm-board-fx{position:absolute;inset:0;overflow:hidden;border-radius:inherit;pointer-events:none;transform:translateZ(.5px)}
+.mm-cv-rsh{will-change:transform}
+.mm-sheen{position:absolute;inset:0;pointer-events:none}
+.mm-sheen i{position:absolute;inset:-32%;will-change:transform;
+  background:radial-gradient(ellipse 52% 40% at 38% 32%,rgba(255,214,166,.16) 0,rgba(255,168,94,.07) 42%,rgba(255,140,60,0) 72%)}
+
+.mm-esh{position:absolute;pointer-events:none}
+.mm-esh-t{left:0;right:0;top:0;height:6%;background:linear-gradient(180deg,rgba(28,5,0,.62) 0,rgba(28,5,0,0) 100%);opacity:.48}
+.mm-esh-b{left:0;right:0;bottom:0;height:6%;background:linear-gradient(0deg,rgba(28,5,0,.58) 0,rgba(28,5,0,0) 100%);opacity:.24}
+.mm-esh-l{top:0;bottom:0;left:0;width:6%;background:linear-gradient(90deg,rgba(28,5,0,.56) 0,rgba(28,5,0,0) 100%);opacity:.42}
+.mm-esh-r{top:0;bottom:0;right:0;width:6%;background:linear-gradient(270deg,rgba(28,5,0,.54) 0,rgba(28,5,0,0) 100%);opacity:.22}
+
+.mm-cv-occ{transform:translateZ(1.05px);pointer-events:none}
+.mm-cv-glow{transform:translateZ(1.1px);mix-blend-mode:normal}
+.mm-cv-fx{transform:translateZ(1.8px)}
+.mm-cv-lid{transform:translateZ(calc(var(--S) * .0125 + 2px))}
+.mm-cv-pop{transform:translateZ(calc(var(--S) * .0155 + 3px));pointer-events:none}
+
+.mm-glare{position:absolute;inset:0;overflow:hidden;border-radius:inherit;pointer-events:none;transform:translateZ(calc(var(--S) * .0132 + 2px))}
+.mm-glare i{position:absolute;inset:-34%;will-change:transform;
+  background:linear-gradient(119deg,transparent 33%,rgba(255,255,255,.11) 40%,rgba(255,255,255,.035) 47%,transparent 54%,transparent 66%,rgba(255,255,255,.055) 69.5%,transparent 73%)}
+
+/* recessed START chute slot in the top tray rim between x=440 and x=552 (flush inside the rim, never protruding) */
+.mm-chute{position:absolute;left:44%;width:11.2%;top:-3.1%;height:3.5%;pointer-events:none;
+  border-radius:calc(var(--S) * .003) calc(var(--S) * .003) 0 0;
+  background:linear-gradient(180deg,#020202 0,#070606 62%,rgba(18,7,3,.90) 88%,rgba(34,12,2,.32) 100%);
+  box-shadow:
+    inset 0 calc(var(--S) * .005) calc(var(--S) * .007) rgba(0,0,0,.95),
+    inset 1.5px 0 0 rgba(255,255,255,.18),
+    inset -1.5px 0 0 rgba(255,255,255,.12),
+    0 -1px 0 rgba(255,255,255,.18),
+    -1px 0 0 rgba(0,0,0,.72),
+    1px 0 0 rgba(0,0,0,.72);
+  transform:translateZ(2.2px)}
+
+/* stepped clear-acrylic lid perimeter: double bezel, top/left catch-light, warm orange light-piping & molded notches */
+.mm-lidedge{position:absolute;inset:2.1%;border-radius:calc(var(--S) * .018);pointer-events:none;
+  transform:translateZ(calc(var(--S) * .0145 + 2px));
+  border:calc(var(--S) * .0075) solid rgba(255,255,255,.085);
+  box-shadow:
+    0 0 0 1px rgba(0,0,0,.72),
+    inset 0 1px 0 rgba(255,255,255,.52),
+    inset 1px 0 0 rgba(255,255,255,.32),
+    inset 0 -1px 0 rgba(255,255,255,.14),
+    inset -1px 0 0 rgba(255,255,255,.14)}
+
+.mm-lid-in{position:absolute;inset:calc(var(--S) * .0155);border-radius:calc(var(--S) * .008);pointer-events:none;
+  box-shadow:
+    0 0 0 1px rgba(255,148,70,.24),
+    inset 0 0 0 1px rgba(255,255,255,.24),
+    inset 0 1px 0 rgba(255,255,255,.46),
+    inset 1px 0 0 rgba(255,255,255,.24),
+    inset 0 0 calc(var(--S) * .005) rgba(255,134,48,.22)}
+
+/* small molded acrylic clip notches (left/right midpoints and bottom wall) */
+.mm-notch{position:absolute;display:block;pointer-events:none;background:rgba(255,255,255,.12);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.42),inset 0 -1px 0 rgba(0,0,0,.45),0 0 0 1px rgba(0,0,0,.38)}
+.mm-n-l{left:calc(var(--S) * -.005);top:46.5%;width:calc(var(--S) * .019);height:7%;border-radius:1px 2px 2px 1px;
+  background:linear-gradient(90deg,rgba(255,255,255,.06),rgba(255,255,255,.18) 60%,rgba(255,156,82,.16))}
+.mm-n-r{right:calc(var(--S) * -.005);top:46.5%;width:calc(var(--S) * .019);height:7%;border-radius:2px 1px 1px 2px;
+  background:linear-gradient(270deg,rgba(255,255,255,.06),rgba(255,255,255,.16) 60%,rgba(255,156,82,.16))}
+.mm-n-bl,.mm-n-br{bottom:calc(var(--S) * -.004);width:calc(var(--S) * .011);height:calc(var(--S) * .022);border-radius:1px;
+  background:linear-gradient(180deg,rgba(255,255,255,.32),rgba(255,255,255,.10));
+  box-shadow:inset 1px 0 0 rgba(255,255,255,.42),inset -1px 0 0 rgba(0,0,0,.35),0 0 0 .5px rgba(0,0,0,.32)}
+.mm-n-bl{left:22.4%}
+.mm-n-br{right:23.2%}
+.mm-n-bc{bottom:calc(var(--S) * -.007);left:41%;width:18%;height:calc(var(--S) * .012);border-radius:1px;
+  background:linear-gradient(180deg,rgba(12,12,14,.62),rgba(255,255,255,.12));
+  box-shadow:inset 0 1px 0 rgba(0,0,0,.65),0 1px 0 rgba(255,255,255,.22)}

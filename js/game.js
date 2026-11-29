@@ -340,7 +340,7 @@
       set: card.set, quote: quoteOf(card), fromEl: card.el, kbd,
       buttons: canAsk ? [{ text: `Help me with ${NAME(card.set)}!`, act: () => humanAsk(card.set) }] : [],
       note: canAsk ? '' : G.turn === 1 ? 'It’s Smiley’s turn. You can ask on your turn.' : 'Hang on…',
-      closeText: canAsk ? 'Not now' : 'Close',
+      closeText: canAsk ? 'Pick another card' : 'Close',
     });
   }
 
@@ -433,7 +433,7 @@
       }
       await T(700);
       const set = aiPick();
-      say(`Smiley looks right at you… <br><span class="say">“Help me with ${chip(set)}!”</span>`, 'them');
+      say(`Smiley looks directly at you… <br><span class="say">“Help me with ${chip(set)}!”</span>`, 'them');
       const got = G.hands[0].filter((c) => c.set === set);
       // your cards of that set lift up, so you can see what's being asked for
       got.forEach((c) => c.el.classList.add('give'));
@@ -671,7 +671,7 @@
     if (!onlineP) {
       onlineP = new Promise((res, rej) => {
         const sc = document.createElement('script');
-        sc.src = 'js/online.js?v=7';
+        sc.src = 'js/online.js?v=9';
         sc.onload = () => (BL.online ? res(BL.online) : rej(new Error('online failed')));
         sc.onerror = () => { onlineP = null; rej(new Error('Couldn’t load online play. Check your connection.')); };
         document.body.append(sc);

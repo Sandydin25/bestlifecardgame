@@ -2821,7 +2821,7 @@
      Best Life | On Guard | Stac switch, and wipes between the 3 games
      ================================================================ */
   const sw = $('#gameSwitch');
-  const swPill = sw.querySelector('.gs-pill'), swBL = sw.querySelector('.gs-bl'), swOG = sw.querySelector('.gs-og'), swSTT = sw.querySelector('.gs-stt');
+  const swPill = sw.querySelector('.gs-pill'), swBL = sw.querySelector('.gs-bl'), swOG = sw.querySelector('.gs-og'), swSTT = sw.querySelector('.gs-stt'), swMM = sw.querySelector('.gs-mm');
   function placePill(tab) { swPill.style.setProperty('--x', tab.offsetLeft + 'px'); swPill.style.setProperty('--w', tab.offsetWidth + 'px'); }
   function settleSwitch() {
     if (sw.classList.contains('go') || !swOG.offsetWidth) return;
@@ -2864,13 +2864,33 @@
       }, 380));
     });
   }
+  if (swMM) {
+    swMM.addEventListener('pointerenter', () => document.fonts && document.fonts.load("900 80px 'MM Unbounded'").catch(() => {}), { once: true });
+    swMM.addEventListener('click', (e) => {
+      if (e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      e.preventDefault();
+      if (sw.classList.contains('go')) return;
+      sw.classList.add('ready', 'go', 'go-mm');
+      placePill(swMM);
+      Snd.play('swish');
+      if (document.fonts) document.fonts.load("900 80px 'MM Unbounded'").catch(() => {});
+      try { sessionStorage.setItem('mm-from', 'onguard'); sessionStorage.removeItem('og-from'); } catch (err) {}
+      navTimers.push(setTimeout(() => {
+        const w = document.createElement('div');
+        w.className = 'mm-wipe'; w.setAttribute('aria-hidden', 'true');
+        w.innerHTML = '<b>MASTER</b><b>MAZE</b>';
+        document.body.append(w);
+        navTimers.push(setTimeout(() => { location.href = swMM.href; }, 520));
+      }, 380));
+    });
+  }
   swOG.addEventListener('click', (e) => { e.preventDefault(); try { swOG.animate([{ transform: 'none' }, { transform: 'scale(1.06)' }, { transform: 'none' }], { duration: 300, easing: 'ease-out' }); } catch (err) {} });
   window.addEventListener('pagehide', () => { navTimers.forEach(clearTimeout); navTimers = []; });
   window.addEventListener('pageshow', (e) => {
     if (!e.persisted) return;
     navTimers.forEach(clearTimeout); navTimers = [];
-    $$('.bl-wipe,.stt-wipe').forEach((w) => w.remove());
-    sw.classList.remove('go', 'go-bl', 'go-stt');
+    $$('.bl-wipe,.stt-wipe,.mm-wipe').forEach((w) => w.remove());
+    sw.classList.remove('go', 'go-bl', 'go-stt', 'go-mm');
     settleSwitch();
   });
   // arriving from Best Life: start covered by its red and blue halves, then slide them away

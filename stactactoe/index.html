@@ -18,8 +18,8 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' fill='%230a0a0b'/%3E%3Cpath d='M32 0v64M0 32h64' stroke='%23f0ece2' stroke-width='3'/%3E%3Ccircle cx='16' cy='48' r='10' fill='%23f5cf16'/%3E%3Ccircle cx='48' cy='48' r='10' fill='%23f25c05'/%3E%3Ccircle cx='48' cy='16' r='10' fill='%23f25c05'/%3E%3C/svg%3E">
 <link rel="preload" href="../fonts/ArchivoBlack-normal-400.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="../onguard/fonts/BarlowCondensed-900i.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="stactactoe.css?v=7">
-<script>try{var _f=sessionStorage.getItem('stt-from');if(_f==='bestlife'||_f==='onguard'){document.documentElement.classList.add('from-other');sessionStorage.removeItem('stt-from')}}catch(e){}</script>
+<link rel="stylesheet" href="stactactoe.css?v=9">
+<script>try{var _f=sessionStorage.getItem('stt-from');if(_f==='bestlife'||_f==='onguard'||_f==='mastermaze'){document.documentElement.classList.add('from-other');sessionStorage.removeItem('stt-from')}}catch(e){}</script>
 </head>
 <body>
 <div class="stt-cover" id="sttCover" aria-hidden="true">
@@ -44,6 +44,7 @@
         <a class="gs-tab gs-bl" href="../" aria-label="Best Life: card game">BEST LIFE</a>
         <a class="gs-tab gs-og" href="../onguard/" aria-label="On Guard: tilting marble game"><b class="o1">ON</b><b class="o2">GUARD</b></a>
         <a class="gs-tab gs-stt" href="./" aria-current="page" aria-label="Stac-Tac-Toe"><i class="s-dots" aria-hidden="true"><b class="sy"></b><b class="so"></b></i><span>STAC</span></a>
+        <a class="gs-tab gs-mm" href="../mastermaze/" aria-label="Master Maze: the 1972 tilt maze"><i class="m-ball" aria-hidden="true"></i><span>MAZE</span></a>
       </nav>
       <button class="icon-btn sound-btn" type="button" data-act="sound" aria-label="Sound on" aria-pressed="true"></button>
     </header>
@@ -395,9 +396,9 @@
 
 <noscript><p style="position:fixed;inset:0;display:grid;place-items:center;background:#111214;color:#f0ece2;font-family:system-ui,sans-serif;padding:24px;text-align:center">Stac-Tac-Toe needs JavaScript to play.</p></noscript>
 <script src="../js/config.js"></script>
-<script src="../js/stats.js?v=3"></script>
+<script src="../js/stats.js?v=5"></script>
 <script src="engine.js?v=5"></script>
 <script src="board3d.js?v=4"></script>
-<script src="game.js?v=8"></script>
+<script src="game.js?v=9"></script>
 </body>
 </html>

@@ -33,6 +33,8 @@
     stt_soloStarted: 'stt',
     stt_localStarted: 'stt',
     stt_onlineStarted: 'stt',
+    mm_soloStarted: 'mm',
+    mm_partyStarted: 'mm',
   };
 
   BL.stats = {
@@ -57,6 +59,7 @@
     const p = (pathname || '').toLowerCase();
     if (/^\/onguard(\/|$)/.test(p)) return 'og';
     if (/^\/stactactoe(\/|$)/.test(p)) return 'stt';
+    if (/^\/mastermaze(\/|$)/.test(p)) return 'mm';
     if (/^\/stats(\.html)?(\/|$)/.test(p)) return 'stats';
     return 'bl';
   };
@@ -65,8 +68,8 @@
   if (curGame === 'stats') return;
 
   // 1. Per-game session visit
-  const sessKey = curGame === 'og' ? 'og-visit' : curGame === 'stt' ? 'stt-visit' : 'bl-visit';
-  const statKey = curGame === 'og' ? 'og_visits' : curGame === 'stt' ? 'stt_visits' : 'visits';
+  const sessKey = curGame === 'og' ? 'og-visit' : curGame === 'stt' ? 'stt-visit' : curGame === 'mm' ? 'mm-visit' : 'bl-visit';
+  const statKey = curGame === 'og' ? 'og_visits' : curGame === 'stt' ? 'stt_visits' : curGame === 'mm' ? 'mm_visits' : 'visits';
   try {
     if (!sessionStorage.getItem(sessKey)) {
       sessionStorage.setItem(sessKey, '1');
@@ -78,12 +81,15 @@
 
   // 2. Cross-game switch tracking (when coming from another game on our own domain)
   try {
-    if (document.referrer) {
+    // a reload or back/forward keeps the old referrer: only a real click from another game counts as a switch
+    const nav = performance.getEntriesByType && performance.getEntriesByType('navigation')[0];
+    const navType = nav ? nav.type : (performance.navigation && performance.navigation.type === 1 ? 'reload' : 'navigate');
+    if (document.referrer && navType === 'navigate') {
       const refUrl = new URL(document.referrer);
       if (OWN_HOST.test(refUrl.hostname)) {
         const fromGame = gameOf(refUrl.pathname);
         if (fromGame !== curGame && fromGame !== 'stats') {
-          BL.stats.hit(curGame === 'og' ? 'sw_toOG' : curGame === 'stt' ? 'sw_toSTT' : 'sw_toBL');
+          BL.stats.hit(curGame === 'og' ? 'sw_toOG' : curGame === 'stt' ? 'sw_toSTT' : curGame === 'mm' ? 'sw_toMM' : 'sw_toBL');
         }
       }
     }

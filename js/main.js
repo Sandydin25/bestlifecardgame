@@ -26,8 +26,8 @@
   onScrollNav();
 
   // Best Life / On Guard / Stac switch: the pill slides over (taking on the target game's look), sweeps the screen, and opens it
-  const sw = $('#gameSwitch'), swPill = sw.querySelector('.gs-pill'), swBL = sw.querySelector('.gs-bl'), swOG = sw.querySelector('.gs-og'), swSTT = sw.querySelector('.gs-stt');
-  if ((swOG && !swOG.hidden) || (swSTT && !swSTT.hidden)) sw.classList.add('has-og');
+  const sw = $('#gameSwitch'), swPill = sw.querySelector('.gs-pill'), swBL = sw.querySelector('.gs-bl'), swOG = sw.querySelector('.gs-og'), swSTT = sw.querySelector('.gs-stt'), swMM = sw.querySelector('.gs-mm');
+  if ((swOG && !swOG.hidden) || (swSTT && !swSTT.hidden) || (swMM && !swMM.hidden)) sw.classList.add('has-og');
   const placePill = (tab) => { swPill.style.setProperty('--x', tab.offsetLeft + 'px'); swPill.style.setProperty('--w', tab.offsetWidth + 'px'); };
   const settlePill = () => { if (sw.classList.contains('has-og') && !sw.classList.contains('go')) placePill(swBL); };
   settlePill();
@@ -37,7 +37,8 @@
   const goOtherGame = (e) => {
     const aOG = e.target.closest('a[href="onguard/"]');
     const aSTT = e.target.closest('a[href="stactactoe/"]');
-    const a = aOG || aSTT;
+    const aMM = e.target.closest('a[href="mastermaze/"]');
+    const a = aOG || aSTT || aMM;
     if (!a || e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     e.preventDefault();
     if (ogGoing) return;
@@ -50,6 +51,16 @@
       try { sessionStorage.setItem('og-from', 'bestlife'); } catch (err) {}
       ogTimers.push(setTimeout(() => {
         const w = BL.el('div', 'og-wipe', '<i class="r"><b>ON</b></i><i class="b"><b>GUARD</b></i>');
+        w.setAttribute('aria-hidden', 'true');
+        document.body.append(w);
+        ogTimers.push(setTimeout(() => { location.href = a.href; }, 520));
+      }, fromSwitch ? 380 : 0));
+    } else if (aMM) {
+      if (fromSwitch) { sw.classList.add('go', 'go-mm'); placePill(swMM); }
+      if (document.fonts) document.fonts.load("900 80px 'MM Unbounded'").catch(() => {});
+      try { sessionStorage.setItem('mm-from', 'bestlife'); } catch (err) {}
+      ogTimers.push(setTimeout(() => {
+        const w = BL.el('div', 'mm-wipe', '<b>MASTER</b><b>MAZE</b>');
         w.setAttribute('aria-hidden', 'true');
         document.body.append(w);
         ogTimers.push(setTimeout(() => { location.href = a.href; }, 520));
@@ -67,9 +78,10 @@
   };
   document.addEventListener('click', goOtherGame);
   addEventListener('pagehide', () => { ogTimers.forEach(clearTimeout); ogTimers = []; });
-  addEventListener('pageshow', (e) => { if (e.persisted) { ogTimers.forEach(clearTimeout); ogTimers = []; ogGoing = false; document.querySelectorAll('.og-wipe,.stt-wipe').forEach((w) => w.remove()); sw.classList.remove('go', 'go-og', 'go-stt'); settlePill(); } });
+  addEventListener('pageshow', (e) => { if (e.persisted) { ogTimers.forEach(clearTimeout); ogTimers = []; ogGoing = false; document.querySelectorAll('.og-wipe,.stt-wipe,.mm-wipe').forEach((w) => w.remove()); sw.classList.remove('go', 'go-og', 'go-stt', 'go-mm'); settlePill(); } });
   // warm up On Guard's display face as soon as someone points at the tab, so its wipe text never swaps font mid-slide
   if (swOG) swOG.addEventListener('pointerenter', () => document.fonts && document.fonts.load("italic 900 80px 'OG Barlow Condensed'").catch(() => {}), { once: true });
+  if (swMM) swMM.addEventListener('pointerenter', () => document.fonts && document.fonts.load("900 80px 'MM Unbounded'").catch(() => {}), { once: true });
   // coming back from On Guard: drop the cover class once its slide-out is done
   if (document.documentElement.classList.contains('from-og')) setTimeout(() => document.documentElement.classList.remove('from-og'), 1300);
 
@@ -486,7 +498,7 @@
         gaze.style.transform = `rotate(${ang}rad)`;
         gaze.classList.add('on');
         B.el.classList.add('target');
-        capEl.innerHTML = `${A.name} looks right at ${B.name}…`;
+        capEl.innerHTML = `${A.name} looks directly at ${B.name}…`;
         await sleep(700);
         if (run !== id) return;
         const narrow = W < 520;

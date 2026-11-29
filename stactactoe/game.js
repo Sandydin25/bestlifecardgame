@@ -1429,6 +1429,7 @@
     const swBL = sw.querySelector('.gs-bl');
     const swOG = sw.querySelector('.gs-og');
     const swSTT = sw.querySelector('.gs-stt');
+    const swMM = sw.querySelector('.gs-mm');
     const placePill = (tab) => {
       if (!swPill || !tab) return;
       swPill.style.setProperty('--x', tab.offsetLeft + 'px');
@@ -1478,6 +1479,13 @@
         '<i class="r"><b>ON</b></i><i class="b"><b>GUARD</b></i>'
       ));
     }
+    if (swMM) {
+      swMM.addEventListener('pointerenter', () => document.fonts && document.fonts.load("900 80px 'MM Unbounded'").catch(() => {}), { once: true });
+      swMM.addEventListener('click', (e) => {
+        if (document.fonts) document.fonts.load("900 80px 'MM Unbounded'").catch(() => {});
+        goOther(e, swMM, 'go-mm', 'mm-from', 'mm-wipe', '<b>MASTER</b><b>MAZE</b>');
+      });
+    }
     if (swSTT) {
       swSTT.addEventListener('click', (e) => {
         e.preventDefault();
@@ -1489,8 +1497,8 @@
     window.addEventListener('pageshow', (e) => {
       if (!e.persisted) return;
       navTimers.forEach(clearTimeout); navTimers = [];
-      $$('.bl-wipe, .og-wipe').forEach((w) => w.remove());
-      sw.classList.remove('go', 'go-bl', 'go-og');
+      $$('.bl-wipe, .og-wipe, .mm-wipe').forEach((w) => w.remove());
+      sw.classList.remove('go', 'go-bl', 'go-og', 'go-mm');
       settleSwitch();
     });
   }
