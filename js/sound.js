@@ -76,7 +76,8 @@
   const btn = document.getElementById('soundBtn');
   function paint() {
     if (!btn) return;
-    btn.innerHTML = `<span aria-hidden="true">${on ? '🔊' : '🔇'}</span> Sound ${on ? 'on' : 'off'}`;
+    btn.innerHTML = `<span aria-hidden="true">${on ? '🔊' : '🔇'}</span><span class="btn-lbl"> Sound ${on ? 'on' : 'off'}</span>`;
+    btn.setAttribute('aria-label', on ? 'Sound on — tap to mute' : 'Sound off — tap for sound');
     btn.title = on ? 'Turn game sounds off' : 'Turn game sounds on';
   }
   if (btn) {
