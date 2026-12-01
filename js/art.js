@@ -64,12 +64,18 @@
   SETS.forEach((s) => { s.quotes = QUOTES[s.id]; s.quote = s.quotes[0]; });
   // The 4 Action cards (2 of each)
   BL.ACTIONS = [
-    { id: 'turn', icon: 'point', text: 'Take Another Turn', count: 2 },
-    { id: 'take2', icon: 'thumbs', text: 'Take 2 Cards From Any Player', count: 2 },
+    { id: 'turn', key: 'act_turn', icon: 'point', name: 'TAKE ANOTHER TURN', short: 'Take Another Turn', text: 'Take Another Turn',
+      desc: 'Bank a bonus turn — even if your next ask misses, you go again!', bg: '#d93a2e', count: 2 },
+    { id: 'take2', key: 'act_take', icon: 'thumbs', name: 'TAKE 2 CARDS', short: 'Take 2 Cards', text: 'Take 2 Cards From Any Player',
+      desc: 'Take up to 2 random cards from any player’s hand, then keep your turn!', bg: '#d93a2e', count: 2 },
   ];
+  const ACTION_BY_ID = {};
+  BL.ACTIONS.forEach((a) => { ACTION_BY_ID[a.id] = a; ACTION_BY_ID[a.key] = a; });
   const BY_ID = Object.fromEntries(SETS.map((s) => [s.id, s]));
   BL.SETS = SETS;
   BL.set = (id) => BY_ID[id];
+  BL.action = (id) => ACTION_BY_ID[id];
+  BL.isAction = (id) => !!ACTION_BY_ID[id];
 
   /* ------------------------------------------------------------------ */
   /*  helpers                                                            */
@@ -442,6 +448,7 @@
 
   /** A two-sided 3D card. opts: {mini, back:false, cls} */
   BL.card = function (setId, opts = {}) {
+    if (ACTION_BY_ID[setId]) return BL.actionCard(setId, opts);
     const s = BY_ID[setId];
     const c = el('div', 'card' + (opts.mini ? ' mini' : '') + (opts.cls ? ' ' + opts.cls : ''));
     c.dataset.set = setId;
@@ -462,6 +469,7 @@
       }
       return out;
     })(), 'preserveAspectRatio="none"'));
+  BL.actionBgURI = ACTION_BG;
   function actionHTML(a) {
     return `<div class="f-bg" style="background-image:url('${ACTION_BG}')"></div>
       <div class="a-title">ACTION<br>CARD</div>
@@ -470,15 +478,16 @@
       <div class="f-sheen"></div>`;
   }
   BL.actionCard = function (id, opts = {}) {
-    const a = BL.ACTIONS.find((x) => x.id === id);
+    const a = ACTION_BY_ID[id];
     const c = el('div', 'card action-card' + (opts.cls ? ' ' + opts.cls : ''));
+    c.dataset.set = a.key;
     const inner = el('div', 'card-inner');
     inner.append(el('div', 'face front action', actionHTML(a)), el('div', 'face back', backHTML()));
     c.append(inner);
-    c.setAttribute('aria-label', 'Action card: ' + a.text);
+    if (opts.label !== false) c.setAttribute('aria-label', 'Action card: ' + a.text);
     return c;
   };
-  BL.flatAction = (id) => el('div', 'flatcard face front action', actionHTML(BL.ACTIONS.find((x) => x.id === id)));
+  BL.flatAction = (id) => el('div', 'flatcard face front action', actionHTML(ACTION_BY_ID[id]));
   /** flat single face (no 3D), used in the How-to-Play scenes */
   BL.flatCard = function (setId, mini) {
     const s = BY_ID[setId];

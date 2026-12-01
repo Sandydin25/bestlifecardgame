@@ -18,9 +18,13 @@ import {
 const BL = window.BL;
 const E = BL.Engine;
 const $ = (s) => document.querySelector(s);
-const NAME = (id) => BL.set(id).name;
-const AN = (id) => (/^[AEIOU]/.test(NAME(id)) ? 'an' : 'a');
+const ACTION_ORDER = E.ACTION_IDS || ['act_turn', 'act_take'];
+const isAction = (id) => (E.isAction ? E.isAction(id) : BL.isAction && BL.isAction(id));
+const cardInfo = (id) => (BL.action && BL.action(id)) || BL.set(id);
+const NAME = (id) => cardInfo(id).name;
+const AN = (id) => (isAction(id) ? 'the' : /^[AEIOU]/.test(NAME(id)) ? 'an' : 'a');
 const ORDER = BL.SETS.map((s) => s.id);
+const ALL_ORDER = ORDER.concat(ACTION_ORDER);
 const AVATARS = ['grin', 'hugface', 'medal', 'apple', 'money', 'globe'];
 const CODE_ABC = 'ABCDEFGHJKMNPQRSTUVWXYZ';
 const sound = (k) => BL.sound && BL.sound(k);
@@ -60,8 +64,13 @@ for (let i = 0; i < 4; i++) els.pile.append(BL.card('money', { cls: 'down', labe
 els.pile.setAttribute('aria-hidden', 'true');
 els.hand.setAttribute('role', 'group');
 els.hand.setAttribute('aria-label', 'Your cards');
-// card ids are set + 0..3: the same four Connecting Points as the printed deck
-const quoteOf = (card) => { const id = E.setOf(card), q = BL.set(id).quotes; return q[(parseInt(card.slice(id.length), 10) || 0) % q.length]; };
+// card ids are set + 0..3: the same four Connecting Points as the printed deck (Action cards have no quote)
+const quoteOf = (card) => {
+  const id = E.setOf(card);
+  if (isAction(id)) return '';
+  const q = BL.set(id).quotes;
+  return q[(parseInt(card.slice(id.length), 10) || 0) % q.length];
+};
 
 const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const rawName = (pid) => (R.players[pid] && R.players[pid].name) || 'Someone';
@@ -86,21 +95,27 @@ function paintTurn() {
   if (!R || !R.state || status() !== 'playing' || R.state.phase !== 'playing') {
     els.turn.className = 'turn-banner';
     els.turn.innerHTML = '';
-    if (R) R.lastBannerKind = '';
+    if (R) { R.lastBannerKind = ''; R.turnHTML = ''; R.lastTurnN = -1; }
     return;
   }
   const st = R.state;
-  let kind, html;
+  const bonus = st.extraTurns && st.extraTurns[uid] > 0 ? st.extraTurns[uid] : 0;
+  const bPill = BL.bonusPill ? BL.bonusPill(bonus) : (bonus > 0 ? `<span class="tb-bonus" aria-label="${bonus} bonus turn${bonus > 1 ? 's' : ''}"><span aria-hidden="true">★</span> +${bonus} bonus</span>` : '');
+  let kind, html, isActionable = false;
   if (st.turn === uid) {
     kind = 'mine';
     if (R.sending) {
-      html = '<span class="tb-tag">Your turn</span><span class="tb-sep">·</span><span class="tb-sub">Asking…</span>';
+      html = `<span class="tb-tag">Your turn</span><span class="tb-sep" aria-hidden="true">·</span><span class="tb-sub">Playing…</span>${bPill}`;
     } else {
-      const again = st.last && st.last.kind === 'ask' && st.last.by === uid && st.last.again;
-      const tag = again ? 'Go again!' : 'Your turn';
+      const lastMe = st.last && st.last.by === uid;
+      const bonusUsed = !!(lastMe && st.last.kind === 'ask' && st.last.bonusTurn);
+      const again = !!(lastMe && ((st.last.kind === 'ask' && st.last.again) || st.last.kind === 'action'));
+      const tag = bonusUsed ? 'Bonus turn!' : again ? 'Go again!' : 'Your turn';
       const multi = targets().length > 1;
-      const sub = multi && R.target ? `Tap a card to ask ${pname(R.target)}` : 'Tap a card';
-      html = `<span class="tb-tag">${tag}</span><span class="tb-sep">·</span><span class="tb-sub">${sub}</span>`;
+      const onlyAct = R.hand.length > 0 && R.hand.every((c) => isAction(E.setOf(c)));
+      const sub = onlyAct ? 'Tap an Action Card' : multi && R.target ? `Tap a card to ask ${pname(R.target)}` : 'Tap a card';
+      html = `<span class="tb-tag">${tag}</span><span class="tb-sep" aria-hidden="true">·</span><span class="tb-sub">${sub}</span>${bPill}`;
+      isActionable = true;
     }
   } else {
     kind = 'other';
@@ -111,11 +126,17 @@ function paintTurn() {
     html = `<img class="tb-av" src="${BL.iconURI(avatarOf(pid))}" alt=""><span>${pname(pid)}’s turn${away ? ' (away)' : ''}…</span>${skip}`;
   }
   if (R.turnHTML === kind + '|' + html) return;
-  const switchedToMine = kind === 'mine' && R.lastBannerKind !== 'mine';
+  const turnN = st.n || 0;
+  const shouldPop = kind === 'mine' && isActionable && (R.lastBannerKind !== 'mine' || R.lastTurnN !== turnN);
   R.lastBannerKind = kind;
+  if (isActionable) R.lastTurnN = turnN;
   R.turnHTML = kind + '|' + html;
-  els.turn.className = `turn-banner is-${kind}` + (switchedToMine ? ' pop' : '');
+  els.turn.className = `turn-banner is-${kind}`;
   els.turn.innerHTML = html;
+  if (shouldPop && !(BL.util && BL.util.reduce)) {
+    void els.turn.offsetWidth;
+    els.turn.classList.add('pop');
+  }
 }
 function paintMsg(anim) {
   els.msg.innerHTML = R && R.lastText ? R.lastText : '';
@@ -276,7 +297,7 @@ async function joinRoom(code, name) {
 
 async function enterRoom(code) {
   leave(true);
-  R = { code, players: {}, meta: null, state: null, hand: [], prevCards: new Set(), myDraw: null, offs: [], isHost: false, target: null, pendingSet: null,
+  R = { code, players: {}, meta: null, state: null, hand: [], prevCards: new Set(), myDraw: null, myTaken: null, myLost: null, offs: [], isHost: false, target: null, pendingSet: null,
     lastAsked: null, seenN: -1, full: null, busyActions: Promise.resolve(), lastText: '', turnHTML: '', lastBannerKind: '' };
   show();
   if (els.code) { els.code.innerHTML = `<span class="code-lbl">Code</span> <b>${code}</b>`; els.code.hidden = false; }
@@ -310,14 +331,27 @@ async function enterRoom(code) {
   R.offs.push(onValue(roomRef('state'), (s) => { const prev = R.state; R.state = s.val(); onState(prev); }));
   R.offs.push(onValue(roomRef(`hands/${uid}`), (s) => {
     const v = s.val();
-    const obj = v && !Array.isArray(v) && ('c' in v || 'n' in v || 'd' in v);
+    const obj = v && !Array.isArray(v) && ('c' in v || 'n' in v || 'd' in v || 't' in v || 'l' in v);
     R.hand = arr(obj ? v.c : v);
     R.myDraw = obj && v.d ? { d: v.d, n: v.n } : null;
+    R.myTaken = obj && v.t ? { t: arr(v.t), n: v.n } : null;
+    R.myLost = obj && v.l ? { l: arr(v.l), n: v.n } : null;
     R.myWon = obj && v.w ? arr(v.w) : [];
     renderHand();
-    // the public message said "you drew from the Help Stack"; now that my hand arrived, say what it was
+    // refresh description (& Action Spotlight if thief) when private cards arrive after public state
     const last = R.state && R.state.last;
-    if (R.awaitDraw != null && R.myDraw && last && R.myDraw.n === R.awaitDraw && (last.n || 0) === R.awaitDraw) { R.awaitDraw = null; describe(last, R.state); }
+    if (R.awaitDraw != null && last && (last.n || 0) === R.awaitDraw) {
+      const hasPrivate = (R.myDraw && R.myDraw.n === R.awaitDraw)
+        || (R.myTaken && R.myTaken.n === R.awaitDraw)
+        || (R.myLost && R.myLost.n === R.awaitDraw);
+      if (hasPrivate) {
+        R.awaitDraw = null;
+        describe(last, R.state);
+        if (last.kind === 'action' && last.action === 'act_take' && last.by === uid && R.myTaken && R.myTaken.t && R.myTaken.t.length && !arr(last.sets).length) {
+          BL.updateAction && BL.updateAction(board, { result: `★ Took ${R.myTaken.t.map((c) => NAME(E.setOf(c))).join(' & ')}! Keep going!`, good: true, hold: 2100 });
+        }
+      }
+    }
   }));
   if (R.isHost) R.offs.push(onChildAdded(roomRef('actions'), (s) => { R.busyActions = R.busyActions.then(() => hostApply(s.key, s.val())); }));
   refresh();
@@ -389,7 +423,11 @@ function writeAll(s) {
     const h = { c: E.hand(s, p), n: s.n || 0 };
     const d = E.privateDraw(s, p);
     if (d) h.d = d; // the card I just drew
-    if (l && l.kind === 'ask' && l.by === p && l.sets && l.sets.length) h.w = l.sets; // sets I just won (their cards fly to my pile)
+    const t = E.privateTaken && E.privateTaken(s, p);
+    if (t) h.t = t; // cards I just took via Action Card
+    const lost = E.privateLost && E.privateLost(s, p);
+    if (lost) h.l = lost; // cards just taken from me via Action Card
+    if (l && (l.kind === 'ask' || l.kind === 'action') && l.by === p && l.sets && l.sets.length) h.w = l.sets;
     out[`hands/${p}`] = h;
   });
   return out;
@@ -400,8 +438,10 @@ async function hostApply(key, a) {
   const upd = { [`actions/${key}`]: null };
   try {
     if (!R.full) throw new Error('no game');
+    if (a.type !== 'skip' && a.n != null && a.n !== (R.full.n || 0)) throw new Error('stale move');
     let s;
     if (a.type === 'skip') { if (a.by !== uid) throw new Error('only host can skip'); s = E.skip(R.full); }
+    else if (a.type === 'action') s = E.playAction(R.full, a.by, a.action, a.target || null);
     else s = E.ask(R.full, a.by, a.target, a.set);
     R.full = s;
     Object.assign(upd, writeAll(s));
@@ -417,7 +457,7 @@ async function hostRejoin(pid) {
 }
 
 function sendAsk(target, setId) {
-  if (!myTurn() || !R.hand.some((c) => E.setOf(c) === setId)) return;
+  if (!myTurn() || isAction(setId) || !R.hand.some((c) => E.setOf(c) === setId)) return;
   const n = R.state.n || 0;
   R.sending = true;
   R.pendingSet = null;
@@ -433,6 +473,25 @@ function sendAsk(target, setId) {
     refresh();
   }, 12000);
   push(roomRef('actions'), { by: uid, target, set: setId, n, at: serverTimestamp() })
+    .catch((e) => { if (!R) return; R.sending = false; R.lastAsked = null; say(friendly(e.message)); refresh(); });
+}
+function sendAction(actionId, target = null) {
+  if (!myTurn() || !isAction(actionId) || !R.hand.some((c) => E.setOf(c) === actionId)) return;
+  if (actionId === 'act_take' && (!target || !(R.state.counts && R.state.counts[target] > 0))) return;
+  const n = R.state.n || 0;
+  R.sending = true;
+  R.pendingSet = null;
+  R.lastAsked = target ? { target, action: actionId, n } : null;
+  renderOpps(); paintTurn(); renderHandHints();
+  clearTimeout(R.sendT);
+  R.sendT = setTimeout(() => {
+    if (!R || !R.sending || (R.state && (R.state.n || 0) !== n)) return;
+    R.sending = false;
+    R.lastAsked = null;
+    say('Hmm, that didn’t go through. Please try again.');
+    refresh();
+  }, 12000);
+  push(roomRef('actions'), { by: uid, type: 'action', action: actionId, target: target || null, n, at: serverTimestamp() })
     .catch((e) => { if (!R) return; R.sending = false; R.lastAsked = null; say(friendly(e.message)); refresh(); });
 }
 function sendSkip() { if (R && R.isHost) push(roomRef('actions'), { by: uid, type: 'skip', at: serverTimestamp() }); }
@@ -494,7 +553,9 @@ function renderOpps() {
     const isSel = !!(mine && multi && R.target === pid);
     const prevN = (R.prevCounts && R.prevCounts[pid]) || 0, shown = Math.min(count, 10);
     const fan = Array.from({ length: shown }, (_, k) => `<i style="--k:${k - (shown - 1) / 2}"${k >= prevN && st ? ' class="in"' : ''}></i>`).join('');
-    const badge = isTurn ? '<span class="opp-badge is-turn">Turn</span>' : isSel ? '<span class="opp-badge is-sel">Ask</span>' : away ? '<span class="opp-badge is-away">Away</span>' : '';
+    const bonusN = st && st.extraTurns && st.extraTurns[pid] > 0 ? st.extraTurns[pid] : 0;
+    const bonusBadge = bonusN ? `<span class="opp-badge is-bonus" aria-label="${bonusN} bonus turn${bonusN > 1 ? 's' : ''}"><span aria-hidden="true">★</span> +${bonusN}</span>` : '';
+    const badge = (isTurn ? '<span class="opp-badge is-turn">Turn</span>' : isSel ? '<span class="opp-badge is-sel">Ask</span>' : away ? '<span class="opp-badge is-away">Away</span>' : '') + bonusBadge;
     const wsHTML = wonSets.length
       ? `<span class="ws">${wonSets.map((id) => `<i style="background:${BL.set(id).bg}" title="${NAME(id)}"><img src="${BL.iconURI(BL.set(id).icon)}" alt=""></i>`).join('')}</span>`
       : '';
@@ -550,17 +611,43 @@ function groupedHand() {
     if (!map.has(id)) map.set(id, []);
     map.get(id).push(c);
   });
-  return ORDER.filter((id) => map.has(id)).map((id) => [id, map.get(id)]);
+  return ALL_ORDER.filter((id) => map.has(id)).map((id) => [id, map.get(id)]);
 }
 
-/* tapping a set in my hand brings it up big (with all held Connecting Points);
-   on my turn it has a "Help me with…" button (or one button per person) */
+/* tapping a card in my hand brings it up big;
+   for Best Life sets: Connecting Points + "Help me with…"; for Action cards: description + Play button(s) */
 function openCard(gEl, kbd) {
   if (!R || !gEl || !gEl.dataset.set) return;
   BL.hideAction && BL.hideAction(board);
   const set = gEl.dataset.set, can = myTurn();
   const held = R.hand.filter((c) => E.setOf(c) === set);
   if (!held.length) return;
+  const act = BL.action && BL.action(set);
+  if (act) {
+    let buttons = [];
+    let note = !can ? (R.state && status() === 'playing' ? 'Wait for your turn to play this Action Card.' : '') : act.desc;
+    if (can && set === 'act_turn') {
+      buttons = [{ text: 'Play: Take Another Turn!', act: () => { if (myTurn()) sendAction('act_turn', null); } }];
+    } else if (can && set === 'act_take') {
+      syncTarget();
+      const withCards = (R.state ? R.state.order.filter((p) => p !== uid && (R.state.counts[p] || 0) > 0) : []);
+      const pick = R.target && withCards.includes(R.target) ? [R.target] : withCards;
+      if (!pick.length) {
+        note = 'Nobody else has cards right now.';
+      } else if (pick.length === 1) {
+        const k = Math.min(2, R.state.counts[pick[0]] || 0);
+        buttons = [{ text: `Take ${k} card${k > 1 ? 's' : ''} from ${pname(pick[0])}!`, act: () => { if (myTurn()) sendAction('act_take', pick[0]); } }];
+      } else {
+        note = 'Pick a player to take up to 2 random cards from:';
+        buttons = pick.map((pid) => {
+          const k = Math.min(2, R.state.counts[pid] || 0);
+          return { text: `Take ${k} from ${pname(pid)}`, act: () => { if (myTurn()) sendAction('act_take', pid); } };
+        });
+      }
+    }
+    BL.cardPop({ set, fromEl: gEl, kbd, buttons, note, closeText: can ? 'Pick another card' : 'Close' });
+    return;
+  }
   if (can) syncTarget();
   const t = can ? (R.target ? [R.target] : targets()) : [];
   const ask = (pid) => () => { if (myTurn()) sendAsk(pid, set); };
@@ -590,7 +677,7 @@ function renderHand() {
   const before = new Map([...els.hand.children].map((e) => [e.dataset.set, { rect: e.getBoundingClientRect(), count: Number(e.dataset.count || 1) }]));
   R.groupRects = new Map([...before.entries()].map(([k, v]) => [k, v.rect]));
   const prevCards = R.prevCards || new Set();
-  R.hand.sort((a, b) => ORDER.indexOf(E.setOf(a)) - ORDER.indexOf(E.setOf(b)) || (a < b ? -1 : 1));
+  R.hand.sort((a, b) => ALL_ORDER.indexOf(E.setOf(a)) - ALL_ORDER.indexOf(E.setOf(b)) || (a < b ? -1 : 1));
   const groups = groupedHand();
   const keepSets = new Set(groups.map(([id]) => id));
   const setsTarget = els.setsMe.getBoundingClientRect();
@@ -598,11 +685,15 @@ function renderHand() {
   const last = R.state && R.state.last;
   const drawn = R.myDraw && (R.myDraw.n || 0) > (R.revealedN ?? -1) && !prevCards.has(R.myDraw.d) ? R.myDraw.d : null;
   const drawnSet = drawn ? E.setOf(drawn) : null;
+  const takenSetIds = new Set(R.myTaken && R.myTaken.t ? R.myTaken.t.map(E.setOf) : []);
   const sourceForSet = (setId) => {
     if (last && last.kind === 'ask' && last.by === uid && last.got && last.set === setId) {
       return els.opps.querySelector(`[data-pid="${last.target}"]`) || els.pile;
     }
-    if (R.lastAsked && R.lastAsked.set === setId) {
+    if (last && last.kind === 'action' && last.action === 'act_take' && last.by === uid && (takenSetIds.has(setId) || (R.myWon || []).includes(setId))) {
+      return els.opps.querySelector(`[data-pid="${last.target}"]`) || els.pile;
+    }
+    if (R.lastAsked && (R.lastAsked.set === setId || (R.lastAsked.action === 'act_take' && (takenSetIds.has(setId) || (R.myWon || []).includes(setId))))) {
       return els.opps.querySelector(`[data-pid="${R.lastAsked.target}"]`) || els.pile;
     }
     return els.pile;
@@ -764,20 +855,26 @@ addEventListener('bl-fit', () => { if (R) sizeHand(); });
 async function revealDraw(groupEl, cardId, isNewGroup, finalCount, finalQuote) {
   if (isNewGroup) { groupEl.style.visibility = 'hidden'; groupEl.classList.add('dealing'); }
   const setId = E.setOf(cardId);
+  const act = BL.action && BL.action(setId);
   const last = R && R.state && R.state.last;
   const drawN = R && R.myDraw ? (R.myDraw.n || 0) : -1;
   const lastIsMe = !!(last && last.kind === 'ask' && last.by === uid && (drawN < 0 || (last.n || 0) === drawN));
-  const askedSet = lastIsMe ? last.set : (R && R.lastAsked ? R.lastAsked.set : null);
-  const hit = lastIsMe ? !!last.again : !!(askedSet && askedSet === setId);
-  const caption = hit
+  const askedSet = lastIsMe ? last.set : (R && R.lastAsked && R.lastAsked.set ? R.lastAsked.set : null);
+  const hit = !act && (lastIsMe ? !!(last.drewSet && last.drewSet === last.set) : !!(askedSet && askedSet === setId));
+  const bonusUsed = !!(lastIsMe && last.bonusTurn);
+  const caption = act
+    ? `★ Action Card! ${act.short}`
+    : hit
     ? `★ Drew ${NAME(setId)} — Go again!`
+    : bonusUsed
+    ? `★ Bonus turn! You drew ${NAME(setId)} — Go again!`
     : askedSet
     ? `No ${NAME(askedSet)} · You drew ${NAME(setId)}`
     : `You drew ${NAME(setId)}`;
   let big = null;
   try {
     pulse(els.pile);
-    big = await BL.reveal(setId, quoteOf(cardId), els.pile.getBoundingClientRect(), D(1650), { caption, good: hit });
+    big = await BL.reveal(setId, quoteOf(cardId), els.pile.getBoundingClientRect(), D(1650), { caption, good: !!(hit || act || bonusUsed) });
     if (!groupEl.isConnected) return;
     const f = big.getBoundingClientRect(), b = groupEl.getBoundingClientRect();
     if (isNewGroup) {
@@ -857,11 +954,17 @@ function spotlightAsk(last, holdOverride) {
       ? `★ You got ${last.got}! Go again!`
       : `★ ${by} got ${last.got}! Goes again`;
     good = true;
+  } else if (last.drew && last.bonusTurn) {
+    result = `★ Bonus turn! ${by} goes again!`;
+    good = true;
   } else if (last.drew && last.again) {
     result = `★ ${by} drew ${NAME(last.set)}! Goes again!`;
     good = true;
   } else if (last.drew) {
     result = `No luck · ${by} drew from the Help Stack`;
+  } else if (last.bonusTurn) {
+    result = `No luck · ★ Bonus turn! ${by} goes again!`;
+    good = true;
   } else {
     result = 'No luck · Help Stack is empty';
   }
@@ -875,12 +978,47 @@ function spotlightAsk(last, holdOverride) {
   });
 }
 
+/* Big center spotlight when anyone plays an Action Card */
+function spotlightAction(last, holdOverride) {
+  if (!BL.showAction || !last || last.kind !== 'action') return;
+  const by = pname(last.by);
+  const sets = arr(last.sets);
+  let headline, result, good = last.by === uid, cp = '', hold = 2500;
+  if (last.action === 'act_turn') {
+    headline = '<em>Take Another Turn!</em>';
+    result = last.by === uid ? '★ Bonus turn banked · Keep going!' : `${by} banked a bonus turn!`;
+  } else {
+    headline = '<em>Take 2 Cards From Any Player!</em>';
+    const tg = last.target === uid ? 'you' : pname(last.target);
+    if (sets.length) {
+      result = `🏆 SET! ${by} took ${last.took} from ${tg} & won ${NAME(sets[0])}!`;
+      good = true;
+      cp = cpFor(sets[0], last.n);
+      hold = 3400;
+    } else if (last.by === uid) {
+      const taken = R.myTaken && R.myTaken.n === (last.n || 0) ? R.myTaken.t : null;
+      result = taken && taken.length
+        ? `★ Took ${taken.map((c) => NAME(E.setOf(c))).join(' & ')}! Keep going!`
+        : `★ Took ${last.took} card${last.took > 1 ? 's' : ''} from ${tg}! Keep going!`;
+    } else {
+      result = `${by} took ${last.took} card${last.took > 1 ? 's' : ''} from ${tg}!`;
+    }
+  }
+  BL.showAction({
+    boardEl: board,
+    set: last.action,
+    byName: by, byAv: avatarOf(last.by),
+    targetName: last.target ? pname(last.target) : '', targetAv: last.target ? avatarOf(last.target) : '',
+    headline, result, good, cp, hold: holdOverride !== undefined ? holdOverride : hold,
+  });
+}
+
 function onState(prev) {
   if (!R) return;
   const st = R.state;
   R.sending = false;
   clearTimeout(R.sendT);
-  if (!st) { R.seenN = -1; R.lastText = ''; R.awaitDraw = null; R.lastAsked = null; els.msg.innerHTML = ''; BL.hideAction && BL.hideAction(board); refresh(); return; }
+  if (!st) { R.seenN = -1; R.lastText = ''; R.awaitDraw = null; R.lastAsked = null; R.myTaken = null; R.myLost = null; els.msg.innerHTML = ''; BL.hideAction && BL.hideAction(board); refresh(); return; }
   if (!prev || st.n !== prev.n || st.turn !== prev.turn) { R.target = null; R.pendingSet = null; }
   const last = st.last;
   const isNew = last && (last.n || 0) !== R.seenN;
@@ -891,6 +1029,26 @@ function onState(prev) {
     R.seenN = last.n || 0;
     describe(last, st);
     if (last.kind === 'ask') spotlightAsk(last);
+    if (last.kind === 'action') {
+      sound('action');
+      spotlightAction(last);
+      if (last.action === 'act_take' && last.by !== uid && last.took) {
+        const code = R.code;
+        const fromMe = last.target === uid;
+        if (fromMe) pulse(els.meTag);
+        else pulse(els.opps.querySelector(`[data-pid="${last.target}"]`));
+        const myFromRect = fromMe ? els.hand.getBoundingClientRect() : null;
+        setTimeout(() => {
+          if (!R || R.code !== code) return;
+          const toEl = els.opps.querySelector(`[data-pid="${last.by}"]`);
+          if (!toEl) return;
+          if (fromMe) fly(myFromRect, toEl, null, last.took);
+          else fly(els.opps.querySelector(`[data-pid="${last.target}"]`), toEl, null, last.took);
+        }, D(380));
+      } else if (last.action === 'act_turn') {
+        pulse(last.by === uid ? els.meTag : els.opps.querySelector(`[data-pid="${last.by}"]`));
+      }
+    }
     if (last.kind === 'ask' && last.by !== uid) {
       const code = R.code;
       const myGroup = last.got && last.target === uid ? els.hand.querySelector(`.hand-group[data-set="${last.set}"]`) : null;
@@ -973,6 +1131,29 @@ function describe(last, st) {
     t = last.returned
       ? `${pname(last.by)} is still away, so their ${last.returned} card${last.returned === 1 ? '' : 's'} went back into the Help Stack. They’ll be dealt back in when they return.`
       : `${pname(last.by)} was skipped.`;
+  } else if (last.kind === 'action') {
+    const by = pname(last.by);
+    if (last.action === 'act_turn') {
+      t = `<b>ACTION CARD!</b> ${by} played ${chip('act_turn')} — ${last.by === uid ? 'you banked a bonus turn!' : 'they banked a bonus turn!'}`;
+    } else {
+      const tg = last.target === uid ? 'you' : pname(last.target);
+      if (last.by === uid) {
+        const taken = R.myTaken && R.myTaken.n === (last.n || 0) ? R.myTaken.t : null;
+        if (taken && taken.length) t = `<b>ACTION CARD!</b> You played ${chip('act_take')} and took ${taken.map((c) => chip(E.setOf(c))).join(' and ')} from ${tg}!`;
+        else { t = `<b>ACTION CARD!</b> You played ${chip('act_take')} and took ${last.took} card${last.took > 1 ? 's' : ''} from ${tg}!`; R.awaitDraw = last.n || 0; }
+      } else if (last.target === uid) {
+        const lost = R.myLost && R.myLost.n === (last.n || 0) ? R.myLost.l : null;
+        if (lost && lost.length) t = `<b>ACTION CARD!</b> ${by} played ${chip('act_take')} and took ${lost.map((c) => chip(E.setOf(c))).join(' and ')} from you.`;
+        else { t = `<b>ACTION CARD!</b> ${by} played ${chip('act_take')} and took ${last.took} card${last.took > 1 ? 's' : ''} from you.`; R.awaitDraw = last.n || 0; }
+      } else {
+        t = `<b>ACTION CARD!</b> ${by} played ${chip('act_take')} and took ${last.took} card${last.took > 1 ? 's' : ''} from ${tg}!`;
+      }
+      const sets = arr(last.sets);
+      if (sets.length) {
+        t += ` <b>SET!</b> ${by} collected all four ${sets.map((s) => chip(s)).join(' and ')}.`;
+        t += `<span class="cp">“${esc(cpFor(sets[0], last.n))}”</span>`;
+      }
+    }
   } else if (last.kind === 'ask') {
     const by = pname(last.by), tg = last.target === uid ? 'you' : pname(last.target), set = chip(last.set);
     t = last.target === uid ? `${by} looked directly at you: <span class="say">“Help me with ${set}!”</span> ` : `${by} asked ${tg}: <span class="say">“Help me with ${set}!”</span> `;
@@ -980,10 +1161,13 @@ function describe(last, st) {
     else if (last.drew) {
       if (last.by === uid) {
         const mine = R.myDraw && R.myDraw.n === (last.n || 0) ? E.setOf(R.myDraw.d) : last.drewSet;
-        if (mine) t += `No luck, so you drew ${AN(mine)} ${chip(mine)}${last.again ? ', just what you wanted!' : '.'}`;
+        if (mine) t += isAction(mine)
+          ? `No luck, so you drew an Action Card: ${chip(mine)}!`
+          : `No luck, so you drew ${AN(mine)} ${chip(mine)}${last.drewSet === last.set ? ', just what you wanted!' : '.'}`;
         else { t += 'No luck, so you drew from the Help Stack.'; R.awaitDraw = last.n || 0; }
-      } else t += `No luck, so ${by} drew from the Help Stack${last.again ? ` and got the ${chip(last.set)} they wanted!` : '.'}`;
+      } else t += `No luck, so ${by} drew from the Help Stack${last.drewSet === last.set ? ` and got the ${chip(last.set)} they wanted!` : '.'}`;
     } else t += 'No luck, and the Help Stack is empty.';
+    if (last.bonusTurn) t += ` <b>BONUS TURN!</b> ${last.by === uid ? 'Your' : `${by}’s`} ${chip('act_turn')} keeps it ${last.by === uid ? 'your' : 'their'} turn!`;
     const sets = arr(last.sets);
     if (sets.length) {
       t += ` <b>SET!</b> ${by} collected all four ${sets.map((s) => chip(s)).join(' and ')}.`;
@@ -1069,7 +1253,7 @@ if (/[?&]fast\b/.test(location.search)) {
     BL.hideAction && BL.hideAction(board);
     R = {
       code, players: players || {}, meta: { host: isHost ? me : 'host', status: state && state.phase === 'over' ? 'over' : 'playing' },
-      state: state || null, hand: hand.slice(), prevCards: new Set(hand), myDraw: null, offs: [], isHost, target, pendingSet: null,
+      state: state || null, hand: hand.slice(), prevCards: new Set(hand), myDraw: null, myTaken: null, myLost: null, offs: [], isHost, target, pendingSet: null,
       lastAsked: null, seenN: state && state.last ? (state.last.n || 0) : -1, full: null, busyActions: Promise.resolve(), lastText: '', turnHTML: '', lastBannerKind: '',
     };
     show();
@@ -1088,7 +1272,10 @@ if (/[?&]fast\b/.test(location.search)) {
     paintTurn();
     renderHandHints();
     sizeHand();
-    if (showSpotlight && state && state.last) spotlightAsk(state.last, 0);
+    if (showSpotlight && state && state.last) {
+      if (state.last.kind === 'action') spotlightAction(state.last, 0);
+      else spotlightAsk(state.last, 0);
+    }
     if (myDraw) {
       R.myDraw = myDraw;
       R.revealedN = -1;
@@ -1096,15 +1283,17 @@ if (/[?&]fast\b/.test(location.search)) {
       renderHand();
     }
     return {
-      sizeHand, revealDraw, spotlightAsk, fly,
+      sizeHand, revealDraw, spotlightAsk, spotlightAction, fly,
       pushState: (nextState) => { const prev = R.state; R.state = nextState; onState(prev); },
-      pushHand: ({ c, d = null, n = 0, w = [] }) => {
+      pushHand: ({ c, d = null, t = null, l = null, n = 0, w = [] }) => {
         R.hand = arr(c);
         R.myDraw = d ? { d, n } : null;
+        R.myTaken = t ? { t: arr(t), n } : null;
+        R.myLost = l ? { l: arr(l), n } : null;
         R.myWon = arr(w);
         renderHand();
       },
-      setLastAsked: (targetPid, setId, n = 0) => { R.lastAsked = { target: targetPid, set: setId, n }; },
+      setLastAsked: (targetPid, setId, n = 0, action = null) => { R.lastAsked = action ? { target: targetPid, action, n } : { target: targetPid, set: setId, n }; },
     };
   };
 }

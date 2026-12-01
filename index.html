@@ -43,14 +43,14 @@
     @font-face{font-family:'Asap Condensed';font-style:italic;font-weight:600;font-display:swap;src:url(fonts/AsapCondensed-italic-600.woff2) format('woff2');}
     @font-face{font-family:'Asap Condensed';font-style:italic;font-weight:700;font-display:swap;src:url(fonts/AsapCondensed-italic-700.woff2) format('woff2');}
   </style>
-  <link rel="stylesheet" href="styles.css?v=16">
+  <link rel="stylesheet" href="styles.css?v=18">
   <script defer src="js/config.js"></script>
-  <script defer src="js/art.js?v=3"></script>
+  <script defer src="js/art.js?v=4"></script>
   <script defer src="js/stats.js?v=6"></script>
-  <script defer src="js/engine.js"></script>
+  <script defer src="js/engine.js?v=2"></script>
   <script defer src="js/main.js?v=13"></script>
-  <script defer src="js/sound.js?v=2"></script>
-  <script defer src="js/game.js?v=15"></script>
+  <script defer src="js/sound.js?v=3"></script>
+  <script defer src="js/game.js?v=17"></script>
 </head>
 <body>
 
@@ -211,7 +211,7 @@
           <h3>The cards</h3>
           <p class="step-sum">12 sets of 4 Best Life cards, plus 4 Action cards. Every Best Life card has its own Connecting Point, just for fun.</p>
           <div class="rule"><b>52 cards</b> includes <b>12 sets of 4 BEST LIFE CARDS</b> such as 4 <b>MONEY</b> or 4 <b>FOOD</b> (each card with a different Connecting Point) plus <b>4 ACTION CARDS</b>. Read Connecting Points only for wit and wisdom.</div>
-          <p class="plain">12 sets × 4 cards + 4 Action cards = 52.</p>
+          <p class="plain">12 sets × 4 cards + 4 Action cards (Take Another Turn &amp; Take 2 Cards) = 52.</p>
         </article>
         <article class="step" data-scene="1">
           <div class="no">2</div>
@@ -255,7 +255,7 @@
       <div class="kicker">Play a Round</div>
       <h2 class="display yl">Help me with…</h2>
       <p>Play a quick round against Smiley, or start a game with family, each on your own phone, with a join code.</p>
-      <p class="note">A simplified, Go Fish–style version of the game: 48 Best Life cards, no Action cards. The full rules come in the box!</p>
+      <p class="note">Full 52-card Gold Edition deck: 12 Best Life sets plus all 4 Action cards (Take Another Turn &amp; Take 2 Cards).</p>
     </div>
     <div class="play-stage" id="playStage">
       <div class="stage-bar" id="stageBar">
@@ -270,14 +270,14 @@
         <div class="board-opps solo-them">
           <div class="who-tag" id="tagThem">
             <div class="av"><img src="" data-icon="grin" alt=""></div>
-            <div class="who-txt"><div class="who-head"><b>Smiley</b><span class="turn-pill">Turn</span></div><small id="themInfo">7 cards</small></div>
+            <div class="who-txt"><div class="who-head"><b>Smiley</b><span class="turn-pill">Turn</span><span class="bonus-pill" id="themBonus" hidden></span></div><small id="themInfo">7 cards</small></div>
             <div class="score"><div class="sets-won" id="setsThem"></div><span class="sc-n" id="scoreThem"><b>0</b>sets</span></div>
           </div>
           <div class="hand theirs" id="handThem"></div>
         </div>
         <div class="board-pile pile-wrap" id="pileWrap">
           <div class="pile" id="pile"></div>
-          <div class="pile-lbl"><b id="pileCount">34</b><span>Help Stack</span></div>
+          <div class="pile-lbl"><b id="pileCount">38</b><span>Help Stack</span></div>
         </div>
         <div class="board-status">
           <div class="turn-banner" id="turnBanner" aria-live="polite"></div>
