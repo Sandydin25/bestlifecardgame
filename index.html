@@ -29,15 +29,34 @@
   </script>
   <link rel="apple-touch-icon" href="img/icon-180.png">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%233b3d92'/%3E%3Ctext x='50' y='72' font-family='Impact,Arial Narrow,sans-serif' font-size='62' text-anchor='middle' fill='%23ffe31a'%3EBL%3C/text%3E%3C/svg%3E">
-  <script>try{var _f=sessionStorage.getItem('bl-from');if(_f==='onguard'||_f==='stactactoe'||_f==='mastermaze'){document.documentElement.classList.add('from-og');sessionStorage.removeItem('bl-from')}}catch(e){}</script>
-  <link rel="stylesheet" href="fonts.css">
-  <link rel="stylesheet" href="styles.css?v=14">
+  <link rel="preload" href="fonts/Anton-normal-400.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fonts/Archivo-normal-500.woff2" as="font" type="font/woff2" crossorigin>
+  <script>try{var _f=sessionStorage.getItem('bl-from');if(_f==='onguard'||_f==='stactactoe'||_f==='mastermaze'){document.documentElement.classList.add('from-og');sessionStorage.removeItem('bl-from')}}catch(e){}if(!/[?&]join=/.test(location.search)){var _h=document.createElement('link');_h.rel='preload';_h.as='script';_h.href='js/hero3d.js?v=2';document.head.appendChild(_h);}</script>
+  <style>
+    @font-face{font-family:'Anton';font-style:normal;font-weight:400;font-display:swap;src:url(fonts/Anton-normal-400.woff2) format('woff2');}
+    @font-face{font-family:'Archivo Black';font-style:normal;font-weight:400;font-display:swap;src:url(fonts/ArchivoBlack-normal-400.woff2) format('woff2');}
+    @font-face{font-family:'Archivo';font-style:normal;font-weight:500 800;font-display:swap;src:url(fonts/Archivo-normal-500.woff2) format('woff2');}
+    @font-face{font-family:'Archivo';font-style:italic;font-weight:800;font-display:swap;src:url(fonts/Archivo-italic-800.woff2) format('woff2');}
+    @font-face{font-family:'Asap Condensed';font-style:normal;font-weight:500;font-display:swap;src:url(fonts/AsapCondensed-normal-500.woff2) format('woff2');}
+    @font-face{font-family:'Asap Condensed';font-style:normal;font-weight:600;font-display:swap;src:url(fonts/AsapCondensed-normal-600.woff2) format('woff2');}
+    @font-face{font-family:'Asap Condensed';font-style:normal;font-weight:700;font-display:swap;src:url(fonts/AsapCondensed-normal-700.woff2) format('woff2');}
+    @font-face{font-family:'Asap Condensed';font-style:italic;font-weight:600;font-display:swap;src:url(fonts/AsapCondensed-italic-600.woff2) format('woff2');}
+    @font-face{font-family:'Asap Condensed';font-style:italic;font-weight:700;font-display:swap;src:url(fonts/AsapCondensed-italic-700.woff2) format('woff2');}
+  </style>
+  <link rel="stylesheet" href="styles.css?v=16">
+  <script defer src="js/config.js"></script>
+  <script defer src="js/art.js?v=3"></script>
+  <script defer src="js/stats.js?v=6"></script>
+  <script defer src="js/engine.js"></script>
+  <script defer src="js/main.js?v=13"></script>
+  <script defer src="js/sound.js?v=2"></script>
+  <script defer src="js/game.js?v=15"></script>
 </head>
 <body>
 
 <div class="bl-cover" aria-hidden="true"><i class="y"></i><i class="n"><b>BEST LIFE</b></i></div>
 <header class="nav" id="nav">
-  <nav class="game-switch" id="gameSwitch" aria-label="Games">
+  <nav class="game-switch has-og" id="gameSwitch" aria-label="Games">
     <i class="gs-pill" aria-hidden="true"></i>
     <a class="gs-tab gs-bl nav-logo" href="#top" aria-current="page" aria-label="Best Life — back to top">BEST LIFE</a>
     <a class="gs-tab gs-og" href="onguard/" aria-label="On Guard: the tilting marble game"><b class="o1">ON</b><b class="o2">GUARD</b></a>
@@ -58,7 +77,6 @@
     <a href="#family">Game Night</a>
     <a href="#how">How to Play</a>
     <a href="#play">Play a Round</a>
-    <a href="#maker" data-maker>Make your own card</a>
     <a href="onguard/" class="sheet-og"><span class="og-badge mini" aria-hidden="true"><span class="og-on"><b>ON</b></span><span class="og-guard"><b>GUARD</b></span></span> The tilting marble game</a>
     <a href="stactactoe/" class="sheet-stt"><span class="stt-badge mini" aria-hidden="true"><b class="sy"></b><b class="so"></b><span>STAC</span></span> Vertical stacking tic-tac-toe</a>
     <a href="mastermaze/" class="sheet-mm"><span class="mm-badge mini" aria-hidden="true"><b></b><span>MAZE</span></span> The 1972 tilt maze</a>
@@ -131,31 +149,11 @@
     <div class="grid-tools reveal">
       <button class="btn btn-ink" id="shuffleBtn" type="button">Shuffle</button>
       <button class="btn btn-ink" id="flipAllBtn" type="button">Flip all</button>
-      <button class="btn btn-y" id="makeBtn" type="button"><span aria-hidden="true">✎</span> Make your own card</button>
     </div>
     <div class="set-grid" id="setGrid"></div>
     <p class="grid-note">Tap any card to see its set’s next Connecting Point &middot; 48 in all</p>
     <div class="action-head reveal"><h3 class="display">Plus 4 Action cards</h3><p>Two of each, mixed into the deck.</p></div>
     <div class="set-grid action-row" id="actionRow"></div>
-
-    <dialog class="maker" id="maker" aria-labelledby="makerTitle">
-      <form method="dialog" class="mk-wrap" id="makerForm">
-        <button class="mk-x" type="submit" value="close" aria-label="Close">✕</button>
-        <div class="mk-preview"><div class="mk-card" id="mkCard"></div></div>
-        <div class="mk-form">
-          <h3 class="display" id="makerTitle">Make your own card</h3>
-          <p class="mk-sub">Pick a style, name your set, and write your own Connecting Point.</p>
-          <fieldset class="mk-styles"><legend>Style</legend><div class="mk-swatches" id="mkSwatches"></div></fieldset>
-          <label class="mk-field">Set name<input id="mkName" maxlength="12" autocomplete="off" value="GAME NIGHT"><small><span id="mkNameN">10</span>/12</small></label>
-          <label class="mk-field">Connecting Point<textarea id="mkQuote" maxlength="64" rows="3">Every family should play this game.</textarea><small><span id="mkQuoteN">35</span>/64</small></label>
-          <div class="mk-btns">
-            <button class="btn btn-y" type="button" id="mkSave">Save picture</button>
-            <button class="btn btn-ink" type="submit" value="close">Done</button>
-          </div>
-          <p class="mk-note" id="mkNote" role="status"></p>
-        </div>
-      </form>
-    </dialog>
   </section>
 
   <!-- ============================ WISDOM ============================ -->
@@ -359,22 +357,5 @@
   <div class="icons" id="footIcons"></div>
   <p class="legal"><b>Best Selling Games</b> &middot; Gold Edition &middot; 52 Playing Cards + 48 Connecting Points<br>&copy; 2026 SFK and Associates LLC &middot; BEST LIFE&trade;</p>
 </footer>
-
-<script src="js/config.js"></script>
-<script src="js/art.js?v=2"></script>
-<script src="js/stats.js?v=5"></script>
-<script src="js/engine.js"></script>
-<script src="js/main.js?v=12"></script>
-<script src="js/sound.js?v=2"></script>
-<script src="js/game.js?v=13"></script>
-<script>
-  // the 3D box (big): load it right away, except for invite links, which go straight to the game
-  (function () {
-    var s = document.createElement('script');
-    s.src = 'js/hero3d.js';
-    if (/[?&]join=/.test(location.search)) addEventListener('load', function () { setTimeout(function () { document.body.appendChild(s); }, 1200); });
-    else document.body.appendChild(s);
-  })();
-</script>
 </body>
 </html>

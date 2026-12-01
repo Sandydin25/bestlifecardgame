@@ -24,6 +24,8 @@ const ORDER = BL.SETS.map((s) => s.id);
 const AVATARS = ['grin', 'hugface', 'medal', 'apple', 'money', 'globe'];
 const CODE_ABC = 'ABCDEFGHJKMNPQRSTUVWXYZ';
 const sound = (k) => BL.sound && BL.sound(k);
+const D = (ms) => (BL.D ? BL.D(ms) : ms);
+const pulse = (el) => BL.pulseEl && BL.pulseEl(el);
 
 let app, auth, db, uid = null;
 let R = null; // the current room
@@ -54,7 +56,7 @@ const els = {
   hand: $('#oHand'), lobby: $('#oLobby'), end: $('#oEnd'),
 };
 const chip = (id) => (BL.setChip ? BL.setChip(id) : `<em>${NAME(id)}</em>`);
-for (let i = 0; i < 3; i++) els.pile.append(BL.card('money', { cls: 'down', label: false }));
+for (let i = 0; i < 4; i++) els.pile.append(BL.card('money', { cls: 'down', label: false }));
 els.pile.setAttribute('aria-hidden', 'true');
 els.hand.setAttribute('role', 'group');
 els.hand.setAttribute('aria-label', 'Your cards');
@@ -96,7 +98,8 @@ function paintTurn() {
     } else {
       const again = st.last && st.last.kind === 'ask' && st.last.by === uid && st.last.again;
       const tag = again ? 'Go again!' : 'Your turn';
-      const sub = R.target ? `Tap a card to ask ${pname(R.target)}` : 'Tap a card';
+      const multi = targets().length > 1;
+      const sub = multi && R.target ? `Tap a card to ask ${pname(R.target)}` : 'Tap a card';
       html = `<span class="tb-tag">${tag}</span><span class="tb-sep">·</span><span class="tb-sub">${sub}</span>`;
     }
   } else {
@@ -274,7 +277,7 @@ async function joinRoom(code, name) {
 async function enterRoom(code) {
   leave(true);
   R = { code, players: {}, meta: null, state: null, hand: [], prevCards: new Set(), myDraw: null, offs: [], isHost: false, target: null, pendingSet: null,
-    seenN: -1, full: null, busyActions: Promise.resolve(), lastText: '', turnHTML: '', lastBannerKind: '' };
+    lastAsked: null, seenN: -1, full: null, busyActions: Promise.resolve(), lastText: '', turnHTML: '', lastBannerKind: '' };
   show();
   if (els.code) { els.code.innerHTML = `<span class="code-lbl">Code</span> <b>${code}</b>`; els.code.hidden = false; }
   try { history.replaceState(null, '', `${location.pathname}?join=${code}${location.hash}`); } catch (e) {}
@@ -337,6 +340,7 @@ function leave(silent) {
     else set(ref(db, `rooms/${code}/players/${uid}/online`), false).catch(() => {});
   }
   R = null;
+  BL.hideAction && BL.hideAction(board);
   els.turn.className = 'turn-banner';
   els.turn.innerHTML = '';
   els.msg.innerHTML = '';
@@ -417,17 +421,19 @@ function sendAsk(target, setId) {
   const n = R.state.n || 0;
   R.sending = true;
   R.pendingSet = null;
+  R.lastAsked = { target, set: setId, n };
   renderOpps(); paintTurn(); renderHandHints();
   clearTimeout(R.sendT);
   // if the host never answers (lost connection, or they reloaded mid-move), give the turn back
   R.sendT = setTimeout(() => {
     if (!R || !R.sending || (R.state && (R.state.n || 0) !== n)) return;
     R.sending = false;
+    R.lastAsked = null;
     say('Hmm, that didn’t go through. Please try again.');
     refresh();
   }, 12000);
   push(roomRef('actions'), { by: uid, target, set: setId, n, at: serverTimestamp() })
-    .catch((e) => { if (!R) return; R.sending = false; say(friendly(e.message)); refresh(); });
+    .catch((e) => { if (!R) return; R.sending = false; R.lastAsked = null; say(friendly(e.message)); refresh(); });
 }
 function sendSkip() { if (R && R.isHost) push(roomRef('actions'), { by: uid, type: 'skip', at: serverTimestamp() }); }
 
@@ -474,6 +480,7 @@ function renderOpps() {
   syncTarget();
   const st = R.state, order = st && status() !== 'lobby' ? st.order : lobbyOrder();
   const others = order.filter((p) => p !== uid);
+  const multi = others.length > 1;
   const mine = myTurn(), can = mine ? targets() : [];
   els.opps.dataset.opps = String(others.length);
   els.opps.style.setProperty('--n', Math.max(1, Math.min(5, others.length)));
@@ -482,9 +489,9 @@ function renderOpps() {
     const away = !isOnline(pid);
     const count = st && st.counts ? st.counts[pid] || 0 : 0;
     const wonSets = st && st.won ? arr(st.won[pid]) : [];
-    const pick = can.includes(pid);
+    const pick = multi && can.includes(pid);
     const isTurn = !!(st && st.turn === pid && status() === 'playing');
-    const isSel = !!(mine && R.target === pid);
+    const isSel = !!(mine && multi && R.target === pid);
     const prevN = (R.prevCounts && R.prevCounts[pid]) || 0, shown = Math.min(count, 10);
     const fan = Array.from({ length: shown }, (_, k) => `<i style="--k:${k - (shown - 1) / 2}"${k >= prevN && st ? ' class="in"' : ''}></i>`).join('');
     const badge = isTurn ? '<span class="opp-badge is-turn">Turn</span>' : isSel ? '<span class="opp-badge is-sel">Ask</span>' : away ? '<span class="opp-badge is-away">Away</span>' : '';
@@ -550,6 +557,7 @@ function groupedHand() {
    on my turn it has a "Help me with…" button (or one button per person) */
 function openCard(gEl, kbd) {
   if (!R || !gEl || !gEl.dataset.set) return;
+  BL.hideAction && BL.hideAction(board);
   const set = gEl.dataset.set, can = myTurn();
   const held = R.hand.filter((c) => E.setOf(c) === set);
   if (!held.length) return;
@@ -576,23 +584,63 @@ function renderHandHints() {
   els.hand.classList.toggle('locked', !myTurn());
 }
 
-/* my grouped hand, with cards sliding in from whoever gave them (or the Help Stack) */
+/* my grouped hand, with accurate source tracking (Help Stack vs exact opponent) & slow readable arrivals */
 function renderHand() {
   if (!R) return;
   const before = new Map([...els.hand.children].map((e) => [e.dataset.set, { rect: e.getBoundingClientRect(), count: Number(e.dataset.count || 1) }]));
+  R.groupRects = new Map([...before.entries()].map(([k, v]) => [k, v.rect]));
   const prevCards = R.prevCards || new Set();
   R.hand.sort((a, b) => ORDER.indexOf(E.setOf(a)) - ORDER.indexOf(E.setOf(b)) || (a < b ? -1 : 1));
   const groups = groupedHand();
   const keepSets = new Set(groups.map(([id]) => id));
   const setsTarget = els.setsMe.getBoundingClientRect();
 
-  // remove sets no longer in hand; if won, burst 4 cards to my sets bar
+  const last = R.state && R.state.last;
+  const drawn = R.myDraw && (R.myDraw.n || 0) > (R.revealedN ?? -1) && !prevCards.has(R.myDraw.d) ? R.myDraw.d : null;
+  const drawnSet = drawn ? E.setOf(drawn) : null;
+  const sourceForSet = (setId) => {
+    if (last && last.kind === 'ask' && last.by === uid && last.got && last.set === setId) {
+      return els.opps.querySelector(`[data-pid="${last.target}"]`) || els.pile;
+    }
+    if (R.lastAsked && R.lastAsked.set === setId) {
+      return els.opps.querySelector(`[data-pid="${R.lastAsked.target}"]`) || els.pile;
+    }
+    return els.pile;
+  };
+  let usedLastAsked = false;
+
+  // remove sets no longer in hand; if won, fly the completing card in first, then swoop all 4 to my sets bar
   [...els.hand.children].forEach((e) => {
     const sid = e.dataset.set;
     if (!keepSets.has(sid)) {
       const prev = before.get(sid);
       if ((R.myWon || []).includes(sid) && prev && BL.flyVisual) {
-        BL.flyVisual(prev.rect, setsTarget, sid, 4, { arc: true, duration: 720, stagger: 70 });
+        const swoopSet = () => BL.flyVisual(prev.rect, setsTarget, sid, 4, {
+          arc: true, duration: 960, stagger: 120, cardW: Math.min(118, prev.rect.width),
+          onDone: () => pulse(els.meTag),
+        });
+        if (drawn && drawnSet === sid) {
+          R.revealedN = R.myDraw.n || 0;
+          pulse(els.pile);
+          sound('flick');
+          BL.flyVisual(els.pile.getBoundingClientRect(), prev.rect, sid, 1, {
+            duration: 820, cardW: prev.rect.width, onDone: swoopSet,
+          });
+          usedLastAsked = true;
+        } else {
+          const srcEl = sourceForSet(sid);
+          if (srcEl && srcEl !== els.pile) {
+            pulse(srcEl);
+            sound('flick');
+            const needed = Math.max(1, 4 - prev.count);
+            BL.flyVisual(srcEl.getBoundingClientRect(), prev.rect, sid, needed, {
+              duration: 860, stagger: 130, cardW: prev.rect.width, onDone: swoopSet,
+            });
+            usedLastAsked = true;
+          } else {
+            swoopSet();
+          }
+        }
       }
       e.remove();
     }
@@ -609,50 +657,90 @@ function renderHand() {
   nodes.forEach((e) => els.hand.append(e));
   sizeHand();
 
-  const last = R.state && R.state.last;
-  const fromEl = last && last.kind === 'ask' && last.by === uid && last.got ? els.opps.querySelector(`[data-pid="${last.target}"]`) : els.pile;
-  const origin = (fromEl || els.pile).getBoundingClientRect();
   let k = 0;
-  const drawn = R.myDraw && (R.myDraw.n || 0) > (R.revealedN ?? -1) && !prevCards.has(R.myDraw.d) ? R.myDraw.d : null;
-  const drawnSet = drawn ? E.setOf(drawn) : null;
+  let pulsedPile = false;
+  const pulsedOpps = new Set();
 
   nodes.forEach((gEl) => {
     const setId = gEl.dataset.set;
     const prev = before.get(setId);
     const b = gEl.getBoundingClientRect();
     const newCount = Number(gEl.dataset.count || 1);
+    const q = gEl.querySelector('.f-cp p')?.textContent || '';
     if (drawn && setId === drawnSet) {
       R.revealedN = R.myDraw.n || 0;
-      revealDraw(gEl, drawn, !prev);
+      if (prev && newCount > prev.count) BL.syncHandGroup(gEl, setId, q, prev.count);
+      revealDraw(gEl, drawn, !prev, newCount, q);
+      usedLastAsked = true;
       return;
     }
+    const srcEl = sourceForSet(setId);
+    const fromOpp = !!(srcEl && srcEl !== els.pile);
+    const origin = (srcEl || els.pile).getBoundingClientRect();
     if (!prev) {
       const dx = origin.left + (origin.width - b.width) / 2 - b.left;
       const dy = origin.top + (origin.height - b.height) / 2 - b.top;
       if (Math.abs(dx) >= 1 || Math.abs(dy) >= 1) {
-        const delay = k * 85;
+        if (fromOpp) {
+          if (!pulsedOpps.has(srcEl)) { pulse(srcEl); pulsedOpps.add(srcEl); }
+          usedLastAsked = true;
+        } else if (!pulsedPile) {
+          pulse(els.pile); pulsedPile = true;
+        }
+        const dur = fromOpp ? 1080 : 820;
+        const stg = fromOpp ? 160 : 120;
+        const delay = D(k * stg);
         const cardEl = gEl.querySelector('.gcard');
-        if (cardEl) {
+        gEl.classList.add('dealing');
+        gEl.style.zIndex = 80;
+        if (!fromOpp && cardEl) {
           cardEl.classList.add('down');
-          setTimeout(() => cardEl.classList.remove('down'), 160 + delay);
+          BL.flipFaceUp && BL.flipFaceUp(cardEl, delay + D(Math.round(dur * 0.48)));
         }
         if (k < 8) setTimeout(() => sound('flick'), delay);
-        gEl.animate([{ transform: `translate(${dx}px, ${dy}px) rotate(-7deg)` }, { transform: 'none' }],
-          { duration: 560, delay: k++ * 85, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'backwards' });
+        const isWide = origin.width > origin.height * 1.3;
+        const sx = isWide ? 0.68 : Math.max(0.45, Math.min(1.6, origin.width / b.width));
+        const a = gEl.animate([
+          { transform: `translate(${dx}px, ${dy}px) scale(${sx}) rotate(-8deg)`, opacity: 1 },
+          { transform: `translate(${dx * 0.88}px, ${dy * 0.88 - 8}px) scale(${Math.max(sx, 0.88)}) rotate(-5deg)`, opacity: 1, offset: 0.16 },
+          { transform: `translate(${dx * 0.44}px, ${dy * 0.44 - 36}px) scale(1.04) rotate(-2deg)`, opacity: 1, offset: 0.52 },
+          { transform: 'none', opacity: 1 },
+        ], { duration: D(dur), delay, easing: 'cubic-bezier(.42, 0, .28, 1)', fill: 'backwards' });
+        k++;
+        a.finished.then(() => {
+          gEl.style.zIndex = '';
+          gEl.classList.remove('dealing');
+          if (newCount >= 2) BL.bumpBadge && BL.bumpBadge(gEl);
+        }, () => { gEl.style.zIndex = ''; gEl.classList.remove('dealing'); });
       }
     } else {
       const dx = prev.rect.left - b.left, dy = prev.rect.top - b.top;
       if (Math.abs(dx) >= 1 || Math.abs(dy) >= 1) {
         gEl.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'none' }],
-          { duration: 420, easing: 'cubic-bezier(.2,.8,.2,1)' });
+          { duration: D(420), easing: 'cubic-bezier(.22, 1, .36, 1)' });
       }
       if (newCount > prev.count && BL.flyVisual) {
+        if (fromOpp) {
+          if (!pulsedOpps.has(srcEl)) { pulse(srcEl); pulsedOpps.add(srcEl); }
+          usedLastAsked = true;
+        } else if (!pulsedPile) {
+          pulse(els.pile); pulsedPile = true;
+        }
+        BL.syncHandGroup(gEl, setId, q, prev.count);
         sound('flick');
-        BL.flyVisual(origin, b, setId, newCount - prev.count, { duration: 520, stagger: 70, onDone: () => BL.bumpBadge && BL.bumpBadge(gEl) });
+        BL.flyVisual(origin, b, setId, newCount - prev.count, {
+          duration: fromOpp ? 1080 : 820, stagger: 160, cardW: b.width,
+          onDone: () => {
+            if (!gEl.isConnected) return;
+            BL.syncHandGroup(gEl, setId, q, newCount);
+            BL.bumpBadge && BL.bumpBadge(gEl);
+          },
+        });
       }
     }
   });
 
+  if (usedLastAsked) R.lastAsked = null;
   R.prevCards = new Set(R.hand);
   renderMe();
   paintTurn();
@@ -672,53 +760,119 @@ if (typeof ResizeObserver !== 'undefined') {
 addEventListener('resize', () => { if (R) sizeHand(); });
 addEventListener('bl-fit', () => { if (R) sizeHand(); });
 
-/* the card I drew pops up big in the middle (so I can read it), then slides into its group in my hand */
-async function revealDraw(groupEl, cardId, isNewGroup) {
-  if (isNewGroup) groupEl.style.visibility = 'hidden';
+/* the card I drew glides from the Best Life Help Stack to center with a clear caption, then slowly into its group */
+async function revealDraw(groupEl, cardId, isNewGroup, finalCount, finalQuote) {
+  if (isNewGroup) { groupEl.style.visibility = 'hidden'; groupEl.classList.add('dealing'); }
+  const setId = E.setOf(cardId);
+  const last = R && R.state && R.state.last;
+  const drawN = R && R.myDraw ? (R.myDraw.n || 0) : -1;
+  const lastIsMe = !!(last && last.kind === 'ask' && last.by === uid && (drawN < 0 || (last.n || 0) === drawN));
+  const askedSet = lastIsMe ? last.set : (R && R.lastAsked ? R.lastAsked.set : null);
+  const hit = lastIsMe ? !!last.again : !!(askedSet && askedSet === setId);
+  const caption = hit
+    ? `★ Drew ${NAME(setId)} — Go again!`
+    : askedSet
+    ? `No ${NAME(askedSet)} · You drew ${NAME(setId)}`
+    : `You drew ${NAME(setId)}`;
   let big = null;
   try {
-    big = await BL.reveal(E.setOf(cardId), quoteOf(cardId), els.pile.getBoundingClientRect(), 1500);
+    pulse(els.pile);
+    big = await BL.reveal(setId, quoteOf(cardId), els.pile.getBoundingClientRect(), D(1650), { caption, good: hit });
     if (!groupEl.isConnected) return;
     const f = big.getBoundingClientRect(), b = groupEl.getBoundingClientRect();
     if (isNewGroup) {
       groupEl.style.transformOrigin = '0 0';
+      groupEl.style.zIndex = 80;
       groupEl.style.visibility = '';
       big.remove();
       big = null;
-      await groupEl.animate([{ transform: `translate(${f.left - b.left}px, ${f.top - b.top}px) scale(${f.width / b.width})` }, { transform: 'none' }],
-        { duration: 520, easing: 'cubic-bezier(.2,.8,.2,1)' }).finished;
+      const dx = f.left - b.left, dy = f.top - b.top, sc = f.width / b.width;
+      await groupEl.animate([
+        { transform: `translate(${dx}px, ${dy}px) scale(${sc})` },
+        { transform: `translate(${dx * 0.45}px, ${dy * 0.45 - 18}px) scale(${(sc + 1) / 2})`, offset: 0.5 },
+        { transform: 'none' },
+      ], { duration: D(840), easing: 'cubic-bezier(.42, 0, .28, 1)' }).finished;
+      groupEl.style.zIndex = '';
+      groupEl.classList.remove('dealing');
     } else {
       big.style.transformOrigin = '0 0';
-      await big.animate([{ transform: 'none' }, { transform: `translate(${b.left - f.left}px, ${b.top - f.top}px) scale(${b.width / f.width})` }],
-        { duration: 480, easing: 'cubic-bezier(.2,.8,.2,1)' }).finished;
+      const dx = b.left - f.left, dy = b.top - f.top, sc = b.width / f.width;
+      await big.animate([
+        { transform: 'none' },
+        { transform: `translate(${dx * 0.5}px, ${dy * 0.5 - 18}px) scale(${(1 + sc) / 2})`, offset: 0.5 },
+        { transform: `translate(${dx}px, ${dy}px) scale(${sc})` },
+      ], { duration: D(840), easing: 'cubic-bezier(.42, 0, .28, 1)' }).finished;
       big.remove();
       big = null;
+      if (finalCount != null) BL.syncHandGroup(groupEl, setId, finalQuote || quoteOf(cardId), finalCount);
       BL.bumpBadge && BL.bumpBadge(groupEl);
     }
   } catch (err) { /* left the game mid-reveal */ } finally {
     if (big) big.remove();
     groupEl.style.visibility = '';
+    groupEl.style.zIndex = '';
     groupEl.style.transformOrigin = '';
+    groupEl.classList.remove('dealing');
   }
 }
 
-/* a card flying between two players for moves I'm not part of */
-function fly(fromEl, toEl, setId, n = 1) {
-  if (!fromEl || !toEl) return;
-  const a = fromEl.getBoundingClientRect(), b = toEl.getBoundingClientRect();
-  const root = document.fullscreenElement || document.body; // in native full screen only the stage is drawn
+/* slow, easy-to-follow curved flight between Help Stack & players with source/destination highlights */
+function fly(fromTarget, toEl, setId, n = 1, opts = {}) {
+  if (!fromTarget || !toEl || !BL.flyVisual) return;
+  const isEl = typeof fromTarget.getBoundingClientRect === 'function';
+  if (isEl) pulse(fromTarget);
+  const a = isEl ? fromTarget.getBoundingClientRect() : fromTarget;
+  const b = toEl.getBoundingClientRect();
+  const pileW = els.pile.getBoundingClientRect().width || 72;
+  const w = Math.round(Math.max(60, Math.min(132, pileW * 0.88)));
   sound('flick');
-  for (let i = 0; i < Math.min(n, 4); i++) {
-    const c = setId ? BL.card(setId, { mini: true, label: false }) : BL.card('money', { cls: 'down', label: false });
-    c.classList.add('flyer');
-    c.style.setProperty('--cw', '56px');
-    c.style.left = a.left + a.width / 2 - 28 + 'px';
-    c.style.top = a.top + a.height / 2 - 39 + 'px';
-    root.append(c);
-    c.animate([{ transform: 'translate(0,0) rotate(-6deg) scale(.8)', opacity: 0.2 }, { opacity: 1, offset: 0.15 },
-      { transform: `translate(${b.left + b.width / 2 - a.left - a.width / 2}px, ${b.top + b.height / 2 - a.top - a.height / 2}px) rotate(8deg) scale(.7)`, opacity: 0.9 }],
-    { duration: 750, delay: i * 90, easing: 'cubic-bezier(.3,.7,.2,1)', fill: 'forwards' }).finished.then(() => c.remove(), () => c.remove());
+  BL.flyVisual(a, b, setId, n, {
+    faceDown: !setId,
+    duration: opts.duration || 1150,
+    stagger: opts.stagger || 165,
+    fadeOut: true,
+    cardW: w,
+    onDone: () => {
+      if (toEl.isConnected) pulse(toEl);
+    },
+  });
+}
+
+/* Big center spotlight when someone asks for a card */
+function spotlightAsk(last, holdOverride) {
+  if (!BL.showAction || !last || last.kind !== 'ask') return;
+  if (last.by === uid && !last.got && last.drew) return;
+  const by = pname(last.by);
+  const sets = arr(last.sets);
+  let result, good = false, cp = '', hold = 2500;
+  if (sets.length) {
+    result = `🏆 SET! ${last.by === uid ? 'You' : by} got all four ${NAME(sets[0])}!`;
+    good = true;
+    cp = cpFor(sets[0], last.n);
+    hold = 3400;
+  } else if (last.got) {
+    result = last.target === uid
+      ? `You gave ${last.got} · ${by} goes again`
+      : last.by === uid
+      ? `★ You got ${last.got}! Go again!`
+      : `★ ${by} got ${last.got}! Goes again`;
+    good = true;
+  } else if (last.drew && last.again) {
+    result = `★ ${by} drew ${NAME(last.set)}! Goes again!`;
+    good = true;
+  } else if (last.drew) {
+    result = `No luck · ${by} drew from the Help Stack`;
+  } else {
+    result = 'No luck · Help Stack is empty';
   }
+  BL.showAction({
+    boardEl: board,
+    set: last.set,
+    byName: by, byAv: avatarOf(last.by),
+    targetName: pname(last.target), targetAv: avatarOf(last.target),
+    headline: `“Help me with <em>${NAME(last.set)}</em>!”`,
+    result, good, cp, hold: holdOverride !== undefined ? holdOverride : hold,
+  });
 }
 
 function onState(prev) {
@@ -726,27 +880,53 @@ function onState(prev) {
   const st = R.state;
   R.sending = false;
   clearTimeout(R.sendT);
-  if (!st) { R.seenN = -1; R.lastText = ''; R.awaitDraw = null; els.msg.innerHTML = ''; refresh(); return; }
+  if (!st) { R.seenN = -1; R.lastText = ''; R.awaitDraw = null; R.lastAsked = null; els.msg.innerHTML = ''; BL.hideAction && BL.hideAction(board); refresh(); return; }
   if (!prev || st.n !== prev.n || st.turn !== prev.turn) { R.target = null; R.pendingSet = null; }
   const last = st.last;
   const isNew = last && (last.n || 0) !== R.seenN;
+  if (isNew && last.by !== uid) R.lastAsked = null;
+  // Refresh opponent tiles FIRST so source/destination pulses & flights target live DOM elements
+  refresh();
   if (isNew) {
     R.seenN = last.n || 0;
     describe(last, st);
+    if (last.kind === 'ask') spotlightAsk(last);
     if (last.kind === 'ask' && last.by !== uid) {
-      const toEl = els.opps.querySelector(`[data-pid="${last.by}"]`);
-      if (last.got && last.target !== uid) fly(els.opps.querySelector(`[data-pid="${last.target}"]`), toEl, last.set, last.got);
-      if (last.got && last.target === uid) fly(els.hand, toEl, last.set, last.got);
-      if (!last.got && last.drew) fly(els.pile, toEl, null, 1);
+      const code = R.code;
+      const myGroup = last.got && last.target === uid ? els.hand.querySelector(`.hand-group[data-set="${last.set}"]`) : null;
+      if (myGroup) myGroup.classList.add('give');
+      const myFromRect = last.got && last.target === uid
+        ? (myGroup ? myGroup.getBoundingClientRect() : (R.groupRects && R.groupRects.get(last.set)) || els.hand.getBoundingClientRect())
+        : null;
+      // Highlight the source immediately, then launch the card after a short beat so eyes catch the Spotlight & origin
+      if (last.got && last.target !== uid) pulse(els.opps.querySelector(`[data-pid="${last.target}"]`));
+      else if (last.got && last.target === uid) pulse(els.meTag);
+      else if (!last.got && last.drew) pulse(els.pile);
+      setTimeout(() => {
+        if (!R || R.code !== code) return;
+        const toEl = els.opps.querySelector(`[data-pid="${last.by}"]`);
+        if (!toEl) return;
+        if (last.got && last.target !== uid) fly(els.opps.querySelector(`[data-pid="${last.target}"]`), toEl, last.set, last.got);
+        if (last.got && last.target === uid) fly(myFromRect, toEl, last.set, last.got);
+        if (!last.got && last.drew) fly(els.pile, toEl, null, 1);
+      }, D(380));
     }
-    if (last.kind === 'ask') {
-      requestAnimationFrame(() => {
-        const t = els.opps.querySelector(`[data-pid="${last.target}"]`);
-        if (t) t.animate([{ transform: 'none' }, { transform: 'translateY(-5px) scale(1.05)' }, { transform: 'none' }], { duration: 520, easing: 'ease-out' });
+    if (last.kind === 'skip' && last.returned) {
+      const fromTile = els.opps.querySelector(`[data-pid="${last.by}"]`);
+      if (fromTile) fly(fromTile, els.pile, null, Math.min(4, last.returned));
+    }
+    if (last.kind === 'deal') {
+      const oppTiles = [...els.opps.querySelectorAll('.opp')];
+      const perOpp = oppTiles.length <= 2 ? 3 : 2;
+      const code = R.code;
+      oppTiles.forEach((tile, idx) => {
+        setTimeout(() => {
+          if (!R || R.code !== code || !tile.isConnected) return;
+          fly(els.pile, tile, null, perOpp, { duration: 820, stagger: 115 });
+        }, D(idx * 130));
       });
     }
     if (last.kind === 'deal' && arr(last.sets).length) {
-      // after the deal has slid in, the dealt set's four cards fly from the Help Stack to whoever got it
       const ds = arr(last.sets), code = R.code;
       setTimeout(() => {
         if (!R || R.code !== code || !R.state || (R.state.last && R.state.last.kind !== 'deal')) return;
@@ -756,14 +936,21 @@ function onState(prev) {
           fly(els.pile, toEl, x.set, 4);
           if (x.by === uid) BL.confetti && BL.confetti(BL.set(x.set), 60, board);
         });
-      }, 1100);
+        const first = ds[0];
+        BL.showAction && BL.showAction({
+          boardEl: board, set: first.set,
+          byName: pname(first.by), byAv: avatarOf(first.by),
+          headline: `Lucky deal! All four <em>${NAME(first.set)}</em>!`,
+          result: first.by === uid ? '🏆 Set is already yours!' : `🏆 ${pname(first.by)} starts with that set!`,
+          good: true, cp: cpFor(first.set, 0), hold: 3400,
+        });
+      }, D(1150));
     } else if (last.sets && last.sets.length) {
       sound('set');
       if (last.by === uid) BL.confetti && BL.confetti(BL.set(last.sets[0]), 60, board);
     }
   } else if (!R.lastText) paintMsg(false);
   if (st.phase === 'playing' && st.turn === uid && (!prev || prev.turn !== uid)) setTimeout(() => sound('turn'), isNew && last.sets && last.sets.length ? 900 : 350);
-  refresh();
 }
 
 /* a Connecting Point to celebrate a set; everyone sees the same one */
@@ -876,20 +1063,20 @@ BL.online = { openCreate, openJoin, leave: () => leave(), leaveInfo, get room() 
 
 // Local layout/UI test hook (active ONLY with ?fast; never touches Firebase)
 if (/[?&]fast\b/.test(location.search)) {
-  BL._onlineMock = ({ me = 'p1', code = 'TEST', isHost = true, players, state, hand = [], myDraw = null, target = null } = {}) => {
+  BL._onlineMock = ({ me = 'p1', code = 'TEST', isHost = true, players, state, hand = [], myDraw = null, target = null, showSpotlight = false } = {}) => {
     uid = me;
     els.hand.innerHTML = '';
+    BL.hideAction && BL.hideAction(board);
     R = {
       code, players: players || {}, meta: { host: isHost ? me : 'host', status: state && state.phase === 'over' ? 'over' : 'playing' },
       state: state || null, hand: hand.slice(), prevCards: new Set(hand), myDraw: null, offs: [], isHost, target, pendingSet: null,
-      seenN: -1, full: null, busyActions: Promise.resolve(), lastText: '', turnHTML: '', lastBannerKind: '',
+      lastAsked: null, seenN: state && state.last ? (state.last.n || 0) : -1, full: null, busyActions: Promise.resolve(), lastText: '', turnHTML: '', lastBannerKind: '',
     };
     show();
     if (els.code) { els.code.innerHTML = `<span class="code-lbl">Code</span> <b>${code}</b>`; els.code.hidden = false; }
     els.lobby.classList.remove('on');
     els.end.classList.remove('on');
     if (state && state.last) describe(state.last, state);
-    // Pre-populate hand groups without deal-flight delay for instant deterministic layout verification
     const groups = groupedHand();
     groups.forEach(([setId, cards]) => {
       const gEl = BL.buildHandGroup(setId, quoteOf(cards[cards.length - 1]), cards.length);
@@ -901,12 +1088,23 @@ if (/[?&]fast\b/.test(location.search)) {
     paintTurn();
     renderHandHints();
     sizeHand();
+    if (showSpotlight && state && state.last) spotlightAsk(state.last, 0);
     if (myDraw) {
       R.myDraw = myDraw;
       R.revealedN = -1;
       R.hand.push(myDraw.d);
       renderHand();
     }
-    return { sizeHand, revealDraw };
+    return {
+      sizeHand, revealDraw, spotlightAsk, fly,
+      pushState: (nextState) => { const prev = R.state; R.state = nextState; onState(prev); },
+      pushHand: ({ c, d = null, n = 0, w = [] }) => {
+        R.hand = arr(c);
+        R.myDraw = d ? { d, n } : null;
+        R.myWon = arr(w);
+        renderHand();
+      },
+      setLastAsked: (targetPid, setId, n = 0) => { R.lastAsked = { target: targetPid, set: setId, n }; },
+    };
   };
 }

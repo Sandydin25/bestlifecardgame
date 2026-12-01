@@ -13,18 +13,40 @@ export function loadImg(src) {
   return imgCache.get(src);
 }
 
-const FONTS = [
-  '400 20px Anton', '400 20px "Archivo Black"', 'italic 800 20px Archivo', '700 20px Archivo',
-  '500 20px "Asap Condensed"', '600 20px "Asap Condensed"', '700 20px "Asap Condensed"', 'italic 700 20px "Asap Condensed"',
+const BOX_FONTS = [
+  '400 20px Anton', 'italic 800 20px Archivo', '700 20px Archivo',
+  '500 20px "Asap Condensed"', '600 20px "Asap Condensed"', '700 20px "Asap Condensed"',
+];
+const CARD_FONTS = [
+  '400 20px "Archivo Black"', 'italic 700 20px "Asap Condensed"',
 ];
 
-export async function preload() {
-  await Promise.all(FONTS.map((f) => document.fonts.load(f).catch(() => null)));
-  const names = new Set(BL.SETS.map((s) => s.icon).concat(['grin', 'heart', 'apple', 'money']));
+/** Fast parallel preload for frame 1 of the 3D box (only front/side/end fonts & 4 box icons) */
+export async function preloadBox() {
   const icons = {}, bgs = {};
-  await Promise.all([...names].map(async (n) => (icons[n] = await loadImg(BL.iconURI(n)))));
-  await Promise.all(BL.SETS.map(async (s) => (bgs[s.id] = await loadImg(BL.bgURI(s.id)))));
+  const boxIcons = ['grin', 'heart', 'apple', 'money'];
+  await Promise.all([
+    ...BOX_FONTS.map((f) => document.fonts.load(f).catch(() => null)),
+    ...boxIcons.map(async (n) => (icons[n] = await loadImg(BL.iconURI(n)))),
+  ]);
   return { icons, bgs };
+}
+
+/** Parallel preload for remaining card fonts, icons, and set backgrounds (after frame 1) */
+export async function preloadRest(A) {
+  const names = [...new Set(BL.SETS.map((s) => s.icon))].filter((n) => !A.icons[n]);
+  await Promise.all([
+    ...CARD_FONTS.map((f) => document.fonts.load(f).catch(() => null)),
+    ...names.map(async (n) => (A.icons[n] = await loadImg(BL.iconURI(n)))),
+    ...BL.SETS.map(async (s) => (A.bgs[s.id] = await loadImg(BL.bgURI(s.id)))),
+  ]);
+  return A;
+}
+
+/** Full parallel preload (used by 2D fallback) */
+export async function preload() {
+  const A = await preloadBox();
+  return preloadRest(A);
 }
 
 /* ---------- helpers ---------- */

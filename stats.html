@@ -251,7 +251,7 @@
           <div class="tile"><b id="blOnline">–</b><span>Online started</span><small id="blOnlineSub"></small></div>
           <div class="tile"><b id="blFinished">–</b><span>Games finished</span><small id="blCompSub"></small></div>
           <div class="tile"><b id="blRooms">–</b><span>Join codes created</span><small id="blJoinsSub"></small></div>
-          <div class="tile"><b id="blExtra">–</b><span>Connecting Points drawn</span><small id="blCardsSub"></small></div>
+          <div class="tile"><b id="blExtra">–</b><span>Connecting Points drawn</span><small>from the 48-card deck</small></div>
         </div>
         <div class="wr-box">
           <div class="wr-head"><span>Player Win Rate (Solo vs Smiley)</span><span id="blWrMeta"></span></div>
@@ -493,7 +493,6 @@
         set('blRooms', s.onlineRooms);
         txt('blJoinsSub', `${fmt(s.onlineJoins)} player joins`);
         set('blExtra', s.bl_wisdomDraws);
-        txt('blCardsSub', `${fmt(s.bl_cardsMade)} custom cards saved`);
 
         const blW = s.bl_soloWins || 0, blL = s.bl_soloLosses || 0, blT = s.bl_soloTies || 0;
         const blDec = blW + blL + blT;

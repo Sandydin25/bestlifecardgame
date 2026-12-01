@@ -1206,13 +1206,13 @@ function create(opts) {
   // Seamless 3D-noise brushed/burnished steel roughness, albedo sheen, and micro-bump maps sampled on the
   // unit sphere (zero UV seams or pole pinching, no stripes or dots) so rolling is subtly, unmistakably visible.
   const roughCv = document.createElement('canvas');
-  roughCv.width = 256; roughCv.height = 128;
+  roughCv.width = 128; roughCv.height = 64;
   const albedoCv = document.createElement('canvas');
-  albedoCv.width = 256; albedoCv.height = 128;
+  albedoCv.width = 128; albedoCv.height = 64;
   const bumpCv = document.createElement('canvas');
-  bumpCv.width = 256; bumpCv.height = 128;
+  bumpCv.width = 128; bumpCv.height = 64;
   (function paintSteelMaps() {
-    const W = 256, H = 128;
+    const W = 128, H = 64;
     const rc = roughCv.getContext('2d'), rImg = rc.createImageData(W, H), rD = rImg.data;
     const ac = albedoCv.getContext('2d'), aImg = ac.createImageData(W, H), aD = aImg.data;
     const bc = bumpCv.getContext('2d'), bImg = bc.createImageData(W, H), bD = bImg.data;

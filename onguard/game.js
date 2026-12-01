@@ -1360,8 +1360,22 @@
   document.addEventListener('dblclick', (e) => e.preventDefault());
   function releaseAll() { touches.clear(); keys.clear(); recomputeHeld(); }
   window.addEventListener('blur', releaseAll);
+  let frameRaf = 0;
+  function startFrameLoop() {
+    if (frameRaf || document.hidden) return;
+    frameRaf = requestAnimationFrame((t) => { lastT = t; frame(t); });
+  }
+  function stopFrameLoop() {
+    if (frameRaf) { cancelAnimationFrame(frameRaf); frameRaf = 0; }
+  }
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) { releaseAll(); Snd.roll(0); if ((G.mode === 'local' || G.mode === 'cpu') && screen === 'game' && G.phase !== 'over') openPause(); }
+    if (document.hidden) {
+      stopFrameLoop();
+      releaseAll(); Snd.roll(0);
+      if ((G.mode === 'local' || G.mode === 'cpu') && screen === 'game' && G.phase !== 'over') openPause();
+    } else {
+      startFrameLoop();
+    }
   });
 
   function keyCorner(code) {
@@ -1666,7 +1680,9 @@
   const rollPts = new Float32Array(84); // per-substep (x, y) pairs for exact rolling across bounces/coves
   let rollN = 0;
   function frame(now) {
-    requestAnimationFrame(frame);
+    frameRaf = 0;
+    if (document.hidden) return;
+    frameRaf = requestAnimationFrame(frame);
     const dt = Math.min(0.1, (now - lastT) / 1000);
     lastT = now;
     if (TEST) { frames.push(dt); if (frames.length > 600) frames.shift(); }
@@ -2945,7 +2961,7 @@
   applyLayout(false);
   settleSwitch();
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (B3) B3.refreshFonts(); else R.invalidate(); applyLayout(false); settleSwitch(); });
-  requestAnimationFrame((t) => { lastT = t; frame(t); });
+  startFrameLoop();
 
   const joinCode = (location.search.match(/[?&]join=([A-Za-z]{4})/) || [])[1];
   if (joinCode) Net.open(joinCode.toUpperCase());

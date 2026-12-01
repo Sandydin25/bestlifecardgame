@@ -422,18 +422,18 @@
   function frontHTML(s, mini, quote) {
     const ico = ICON_URI[s.icon];
     return `<div class="f-bg"></div>
-      <img class="f-ico-s ico-${s.icon}" src="${ico}" alt="" draggable="false">
+      <img class="f-ico-s ico-${s.icon}" src="${ico}" alt="" draggable="false" decoding="async">
       <div class="f-band"><span>${s.name}</span></div>
-      <img class="f-ico-l ico-${s.icon}" src="${ico}" alt="" draggable="false">
+      <img class="f-ico-l ico-${s.icon}" src="${ico}" alt="" draggable="false" decoding="async">
       ${mini ? '' : `<div class="f-cp"><small>Connecting Point</small><p>${quote || s.quote}</p></div>`}
       <div class="f-sheen"></div>`;
   }
   function backHTML() {
     return `<div class="b-bg"></div>
-      <img class="b-c b-tl" src="${ICON_URI.grin}" alt="" draggable="false">
-      <img class="b-c b-tr" src="${ICON_URI.heart}" alt="" draggable="false">
-      <img class="b-c b-bl" src="${ICON_URI.apple}" alt="" draggable="false">
-      <img class="b-c b-br" src="${ICON_URI.money}" alt="" draggable="false">
+      <img class="b-c b-tl" src="${ICON_URI.grin}" alt="" draggable="false" decoding="async">
+      <img class="b-c b-tr" src="${ICON_URI.heart}" alt="" draggable="false" decoding="async">
+      <img class="b-c b-bl" src="${ICON_URI.apple}" alt="" draggable="false" decoding="async">
+      <img class="b-c b-br" src="${ICON_URI.money}" alt="" draggable="false" decoding="async">
       <div class="b-logo">BEST LIFE<sup>TM</sup></div>
       <div class="f-sheen"></div>`;
   }
@@ -465,7 +465,7 @@
   function actionHTML(a) {
     return `<div class="f-bg" style="background-image:url('${ACTION_BG}')"></div>
       <div class="a-title">ACTION<br>CARD</div>
-      <img class="a-ico" src="${ICON_URI[a.icon]}" alt="" draggable="false">
+      <img class="a-ico" src="${ICON_URI[a.icon]}" alt="" draggable="false" decoding="async">
       <div class="a-text">${a.text.replace('Take 2 Cards ', 'Take 2 Cards<br>').replace('Take Another', 'Take<br>Another')}</div>
       <div class="f-sheen"></div>`;
   }
@@ -479,87 +479,11 @@
     return c;
   };
   BL.flatAction = (id) => el('div', 'flatcard face front action', actionHTML(BL.ACTIONS.find((x) => x.id === id)));
-  /** flat single face (no 3D), used inside the box art */
+  /** flat single face (no 3D), used in the How-to-Play scenes */
   BL.flatCard = function (setId, mini) {
     const s = BY_ID[setId];
     const c = el('div', 'flatcard face front set-' + s.id, frontHTML(s, mini));
     return c;
   };
   BL.flatBack = () => el('div', 'flatcard face back', backHTML());
-
-  /* ------------------------------------------------------------------ */
-  /*  BOX (tuck box) — 3D cuboid with opening lid                        */
-  /* ------------------------------------------------------------------ */
-  BL.buildBox = function (W) {
-    const H = Math.round(W * 1.39), D = Math.round(W * 0.3), F = Math.round(D * 0.75);
-    const box = el('div', 'box3d');
-    box.style.setProperty('--W', W + 'px');
-    box.style.setProperty('--H', H + 'px');
-    box.style.setProperty('--D', D + 'px');
-    const plane = (cls, w, h, tf, html) => {
-      const p = el('div', 'bx-face ' + cls, html || '');
-      p.style.width = w + 'px';
-      p.style.height = h + 'px';
-      p.style.left = -w / 2 + 'px';
-      p.style.top = -h / 2 + 'px';
-      p.style.transform = tf;
-      return p;
-    };
-    const I = ICON_URI;
-    const front = `<div class="bx-front-in">
-        <div class="bx-go">GO FOR YOUR</div>
-        <div class="bx-best">BEST LIFE</div><div class="bx-tm">TM</div>
-        <div class="bx-tag">New Fun<br>Game About Life</div>
-        <div class="bx-icons"><img src="${I.grin}" alt=""><img src="${I.heart}" alt=""><img src="${I.apple}" alt=""><img src="${I.money}" alt=""></div>
-        <div class="bx-foot">2 - 6 Players &bull; Ages 7 to 107</div></div>`;
-    const back = `<div class="bx-back-in"><div class="bx-notch"></div>
-        <div class="bx-fan"></div>
-        <div class="bx-list"><div class="bx-bl">BEST<br>LIFE</div>
-          <p>52 Different<br>Interesting<br>Fun Cards</p><p>12 Sets</p><p>Rules<br>of Play</p><p>Ask<br>to Win!</p></div></div>`;
-
-    // inner cardboard (visible once the lid opens)
-    box.append(
-      plane('inner', W, H, `translateZ(${-D / 2 + 1}px)`),
-      plane('inner', D, H, `rotateY(90deg) translateZ(${-(W / 2 - 1)}px)`),
-      plane('inner', D, H, `rotateY(-90deg) translateZ(${-(W / 2 - 1)}px)`),
-      plane('inner floor', W, D, `rotateX(90deg) translateZ(${-(H / 2 - 1)}px)`),
-      plane('inner', W, H, `rotateY(180deg) translateZ(${-(D / 2 - 1)}px)`)
-    );
-    const fFront = plane('front', W, H, `translateZ(${D / 2}px)`, front);
-    const fBack = plane('back', W, H, `rotateY(180deg) translateZ(${D / 2}px)`, back);
-    const fRight = plane('side right', D, H, `rotateY(90deg) translateZ(${W / 2}px)`, `<span>+48 Connecting Points</span>`);
-    const fLeft = plane('side left', D, H, `rotateY(-90deg) translateZ(${W / 2}px)`, `<span>52 Playing Cards</span>`);
-    const fBottom = plane('end bottom', W, D, `rotateX(-90deg) translateZ(${H / 2}px)`, `<div><b>Best Selling Games</b><i>&copy; 2026 SFK AND ASSOCIATES LLC</i></div>`);
-    box.append(fFront, fBack, fRight, fLeft, fBottom);
-
-    // lid: hinge on the top-back edge
-    const lid = el('div', 'bx-lid');
-    lid.style.transform = `translate3d(0, ${-H / 2}px, ${-D / 2}px) rotateX(0deg)`;
-    lid.append(
-      plane('end top', W, D, `translateZ(${D / 2}px) rotateX(90deg)`, `<div><b class="gold">GOLD EDITION</b></div>`),
-      plane('inner lid-under', W, D, `translateZ(${D / 2}px) rotateX(-90deg)`),
-    );
-    const flap = el('div', 'bx-flap');
-    flap.style.transform = `translate3d(0,0,${D - 1.5}px)`;
-    flap.append(
-      plane('flap-out', W - 4, F, `translate3d(0, ${F / 2}px, 0)`),
-      plane('flap-in', W - 4, F, `translate3d(0, ${F / 2}px, 0) rotateY(180deg)`)
-    );
-    lid.append(flap);
-    box.append(lid);
-
-    // fan of cards printed on the back panel
-    const fan = fBack.querySelector('.bx-fan');
-    [['food', -14, 30, 4], ['family', -22, 8, 22], ['goals', 8, 33, 37], ['friends', -16, 4, 56], ['money', 7, 21, 64]].forEach(([id, rot, x, y], i) => {
-      const c = BL.flatCard(id);
-      c.style.left = x + '%';
-      c.style.top = y + '%';
-      c.style.transform = `rotate(${rot}deg)`;
-      c.style.zIndex = i;
-      fan.append(c);
-    });
-
-    box._parts = { lid, flap, W, H, D, F };
-    return box;
-  };
 })();

@@ -67,99 +67,113 @@
   const curGame = gameOf(location.pathname);
   if (curGame === 'stats') return;
 
-  // 1. Per-game session visit
-  const sessKey = curGame === 'og' ? 'og-visit' : curGame === 'stt' ? 'stt-visit' : curGame === 'mm' ? 'mm-visit' : 'bl-visit';
-  const statKey = curGame === 'og' ? 'og_visits' : curGame === 'stt' ? 'stt_visits' : curGame === 'mm' ? 'mm_visits' : 'visits';
-  try {
-    if (!sessionStorage.getItem(sessKey)) {
-      sessionStorage.setItem(sessKey, '1');
+  // Run initial visit/session beacons once critical load finishes (flushed on pagehide if user leaves early)
+  let sentBoot = false;
+  function sendBootBeacons() {
+    if (sentBoot) return;
+    sentBoot = true;
+    // 1. Per-game session visit
+    const sessKey = curGame === 'og' ? 'og-visit' : curGame === 'stt' ? 'stt-visit' : curGame === 'mm' ? 'mm-visit' : 'bl-visit';
+    const statKey = curGame === 'og' ? 'og_visits' : curGame === 'stt' ? 'stt_visits' : curGame === 'mm' ? 'mm_visits' : 'visits';
+    try {
+      if (!sessionStorage.getItem(sessKey)) {
+        sessionStorage.setItem(sessKey, '1');
+        BL.stats.hit(statKey);
+      }
+    } catch (e) {
       BL.stats.hit(statKey);
     }
-  } catch (e) {
-    BL.stats.hit(statKey);
-  }
 
-  // 2. Cross-game switch tracking (when coming from another game on our own domain)
-  try {
-    // a reload or back/forward keeps the old referrer: only a real click from another game counts as a switch
-    const nav = performance.getEntriesByType && performance.getEntriesByType('navigation')[0];
-    const navType = nav ? nav.type : (performance.navigation && performance.navigation.type === 1 ? 'reload' : 'navigate');
-    if (document.referrer && navType === 'navigate') {
-      const refUrl = new URL(document.referrer);
-      if (OWN_HOST.test(refUrl.hostname)) {
-        const fromGame = gameOf(refUrl.pathname);
-        if (fromGame !== curGame && fromGame !== 'stats') {
-          BL.stats.hit(curGame === 'og' ? 'sw_toOG' : curGame === 'stt' ? 'sw_toSTT' : curGame === 'mm' ? 'sw_toMM' : 'sw_toBL');
-        }
-      }
-    }
-  } catch (e) {}
-
-  // 3. Unique & returning visitors + Daily Active Users (via anonymous localStorage dates)
-  try {
-    const today = todayUTC();
-    const firstDay = localStorage.getItem('bl-first-day');
-    if (!firstDay) {
-      localStorage.setItem('bl-first-day', today);
-      localStorage.setItem('bl-last-day', today);
-      BL.stats.hit('uniqueVisitors');
-      BL.stats.hitDaily('dau');
-      BL.stats.hitDaily('newUsers');
-    } else {
-      const lastDay = localStorage.getItem('bl-last-day');
-      if (lastDay !== today) {
-        localStorage.setItem('bl-last-day', today);
-        BL.stats.hitDaily('dau');
-        if (firstDay !== today) {
-          BL.stats.hitDaily('retUsers');
-          BL.stats.hit('returningSessions');
-          if (!localStorage.getItem('bl-ret-counted')) {
-            localStorage.setItem('bl-ret-counted', '1');
-            BL.stats.hit('returningVisitors');
+    // 2. Cross-game switch tracking (when coming from another game on our own domain)
+    try {
+      // a reload or back/forward keeps the old referrer: only a real click from another game counts as a switch
+      const nav = performance.getEntriesByType && performance.getEntriesByType('navigation')[0];
+      const navType = nav ? nav.type : (performance.navigation && performance.navigation.type === 1 ? 'reload' : 'navigate');
+      if (document.referrer && navType === 'navigate') {
+        const refUrl = new URL(document.referrer);
+        if (OWN_HOST.test(refUrl.hostname)) {
+          const fromGame = gameOf(refUrl.pathname);
+          if (fromGame !== curGame && fromGame !== 'stats') {
+            BL.stats.hit(curGame === 'og' ? 'sw_toOG' : curGame === 'stt' ? 'sw_toSTT' : curGame === 'mm' ? 'sw_toMM' : 'sw_toBL');
           }
         }
       }
-    }
-    const uKey = `bl-u-${curGame}`;
-    if (!localStorage.getItem(uKey)) {
-      localStorage.setItem(uKey, '1');
-      BL.stats.hit(`${curGame}_unique`);
-    }
-  } catch (e) {}
+    } catch (e) {}
 
-  // 4. Site-level session metrics: daily visits, device type, and traffic source
-  try {
-    if (!sessionStorage.getItem('bl-site-sess')) {
-      sessionStorage.setItem('bl-site-sess', '1');
-      BL.stats.hitDaily('visits');
-
-      const isMobile =
-        (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) ||
-        window.innerWidth <= 768;
-      BL.stats.hit(isMobile ? 'dev_mobile' : 'dev_desktop');
-
-      const params = new URLSearchParams(location.search);
-      const utm = (params.get('utm_source') || params.get('ref') || '').trim().toLowerCase();
-      let extRef = '';
-      if (!utm && document.referrer) {
-        try {
-          const r = new URL(document.referrer);
-          if (!OWN_HOST.test(r.hostname)) extRef = r.hostname.toLowerCase();
-        } catch (e) {}
+    // 3. Unique & returning visitors + Daily Active Users (via anonymous localStorage dates)
+    try {
+      const today = todayUTC();
+      const firstDay = localStorage.getItem('bl-first-day');
+      if (!firstDay) {
+        localStorage.setItem('bl-first-day', today);
+        localStorage.setItem('bl-last-day', today);
+        BL.stats.hit('uniqueVisitors');
+        BL.stats.hitDaily('dau');
+        BL.stats.hitDaily('newUsers');
+      } else {
+        const lastDay = localStorage.getItem('bl-last-day');
+        if (lastDay !== today) {
+          localStorage.setItem('bl-last-day', today);
+          BL.stats.hitDaily('dau');
+          if (firstDay !== today) {
+            BL.stats.hitDaily('retUsers');
+            BL.stats.hit('returningSessions');
+            if (!localStorage.getItem('bl-ret-counted')) {
+              localStorage.setItem('bl-ret-counted', '1');
+              BL.stats.hit('returningVisitors');
+            }
+          }
+        }
       }
-      const raw = utm || extRef;
-      let src = 'src_direct';
-      if (raw) {
-        if (/tiktok/.test(raw)) src = 'src_tiktok';
-        else if (/instagram|\big\b/.test(raw)) src = 'src_instagram';
-        else if (/reddit|redd\.it/.test(raw)) src = 'src_reddit';
-        else if (/twitter|t\.co|(^|\.)x\.com$|^x$/.test(raw)) src = 'src_x';
-        else if (/youtube|youtu\.be/.test(raw)) src = 'src_youtube';
-        else if (/facebook|(^|\.)fb\.|messenger|threads/.test(raw)) src = 'src_facebook';
-        else if (/google|bing|duckduckgo|yahoo|ecosia|search\.brave/.test(raw)) src = 'src_google';
-        else src = 'src_referral';
+      const uKey = `bl-u-${curGame}`;
+      if (!localStorage.getItem(uKey)) {
+        localStorage.setItem(uKey, '1');
+        BL.stats.hit(`${curGame}_unique`);
       }
-      BL.stats.hit(src);
-    }
-  } catch (e) {}
+    } catch (e) {}
+
+    // 4. Site-level session metrics: daily visits, device type, and traffic source
+    try {
+      if (!sessionStorage.getItem('bl-site-sess')) {
+        sessionStorage.setItem('bl-site-sess', '1');
+        BL.stats.hitDaily('visits');
+
+        const isMobile =
+          (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) ||
+          window.innerWidth <= 768;
+        BL.stats.hit(isMobile ? 'dev_mobile' : 'dev_desktop');
+
+        const params = new URLSearchParams(location.search);
+        const utm = (params.get('utm_source') || params.get('ref') || '').trim().toLowerCase();
+        let extRef = '';
+        if (!utm && document.referrer) {
+          try {
+            const r = new URL(document.referrer);
+            if (!OWN_HOST.test(r.hostname)) extRef = r.hostname.toLowerCase();
+          } catch (e) {}
+        }
+        const raw = utm || extRef;
+        let src = 'src_direct';
+        if (raw) {
+          if (/tiktok/.test(raw)) src = 'src_tiktok';
+          else if (/instagram|\big\b/.test(raw)) src = 'src_instagram';
+          else if (/reddit|redd\.it/.test(raw)) src = 'src_reddit';
+          else if (/twitter|t\.co|(^|\.)x\.com$|^x$/.test(raw)) src = 'src_x';
+          else if (/youtube|youtu\.be/.test(raw)) src = 'src_youtube';
+          else if (/facebook|(^|\.)fb\.|messenger|threads/.test(raw)) src = 'src_facebook';
+          else if (/google|bing|duckduckgo|yahoo|ecosia|search\.brave/.test(raw)) src = 'src_google';
+          else src = 'src_referral';
+        }
+        BL.stats.hit(src);
+      }
+    } catch (e) {}
+  }
+
+  const scheduleBoot = () => {
+    if (window.requestIdleCallback) requestIdleCallback(sendBootBeacons, { timeout: 1500 });
+    else setTimeout(sendBootBeacons, 500);
+  };
+  if (document.readyState === 'complete') scheduleBoot();
+  else addEventListener('load', scheduleBoot, { once: true });
+  addEventListener('pagehide', sendBootBeacons, { once: true });
 })();

@@ -190,29 +190,43 @@ computeLayout();
 // up from the start instead of popping straight to the end.
 sp = heroP() < 1 ? 0 : 1;
 let renderer = null;
-const gpuOK = (() => {
-  try {
-    const c = document.createElement('canvas');
-    const gl = c.getContext('webgl2', { failIfMajorPerformanceCaveat: true }) || c.getContext('webgl', { failIfMajorPerformanceCaveat: true });
-    if (gl) gl.getExtension('WEBGL_lose_context')?.loseContext();
-    return !!gl;
-  } catch (e) { return false; }
-})();
-if (!forceFlat && gpuOK) {
+if (!forceFlat) {
   try {
     renderer = new WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance', failIfMajorPerformanceCaveat: true });
   } catch (e) { renderer = null; }
 }
 const boot = renderer ? startGL(renderer) : start2D();
 boot.then((draw) => {
-  let visible = true, force = true, size = stage.clientWidth + 'x' + stage.clientHeight;
+  let visible = true, force = true, raf = 0, size = stage.clientWidth + 'x' + stage.clientHeight;
+  const stopLoop = () => { if (raf) { cancelAnimationFrame(raf); raf = 0; } };
+  const startLoop = () => {
+    if (raf || !visible || document.hidden) return;
+    last = performance.now();
+    raf = requestAnimationFrame(loop);
+  };
+  const loop = (now) => {
+    raf = 0;
+    if (!visible || document.hidden) return;
+    const q = step(now);
+    if (q.dirty || force || needDraw) { draw(q); lastDrawnP = q.p; force = needDraw = false; }
+    // Keep ticking only while something is moving (idle bob, spring, hover, scroll);
+    // under reduced motion, stop scheduling rAF once settled and wake on input/scroll.
+    if (q.dirty || needDraw) raf = requestAnimationFrame(loop);
+  };
   new IntersectionObserver((es) => {
     const v = es[0].isIntersecting;
     // coming back into view (scrolling up from below, logo jump): match the page instead of replaying
     if (v && !visible) { sp = heroP(); sv = 0; force = true; }
     visible = v;
-    if (v) last = performance.now();
+    if (v) startLoop();
+    else stopLoop();
   }).observe(hero);
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) stopLoop();
+    else startLoop();
+  });
+  addEventListener('scroll', () => { if (visible) startLoop(); }, { passive: true });
+  addEventListener('pointermove', (e) => { if (visible && e.pointerType === 'mouse') startLoop(); }, { passive: true });
   let rT;
   addEventListener('resize', () => {
     clearTimeout(rT);
@@ -220,17 +234,11 @@ boot.then((draw) => {
       measure();
       const now = stage.clientWidth + 'x' + stage.clientHeight;
       if (now === size) return; // e.g. iPhone address bar: the pinned frame didn't change
-      size = now; computeLayout(); draw.resize(); force = true;
+      size = now; computeLayout(); draw.resize(); force = true; startLoop();
     }, 60);
   });
-  const loop = (now) => {
-    requestAnimationFrame(loop);
-    if (!visible || document.hidden) return;
-    const q = step(now);
-    if (q.dirty || force || needDraw) { draw(q); lastDrawnP = q.p; force = needDraw = false; }
-  };
   draw(step(performance.now()));
-  requestAnimationFrame(loop);
+  startLoop();
 });
 
 /* ================= WebGL renderer ================= */
@@ -253,7 +261,7 @@ async function startGL(renderer) {
   fill.position.set(700, -150, 600);
   scene.add(key, key.target, fill, fill.target, new AmbientLight(0xffffff, 1.05));
 
-  const A = await P.preload();
+  const A = await P.preloadBox();
   const aniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
   const tex = (cv) => {
     const t = new CanvasTexture(cv);
@@ -263,12 +271,13 @@ async function startGL(renderer) {
     return t;
   };
   const mat = (cv, o = {}) => new MeshStandardMaterial({ map: tex(cv), roughness: 0.55, metalness: 0, ...o });
-  const fanCanvases = {};
-  for (const id of ['food', 'family', 'goals', 'friends', 'money']) fanCanvases[id] = P.cardFront(A, BL.set(id), 256);
 
-  const TW = 640, TH = Math.round(TW * 1.39), TD = Math.round(TW * 0.3);
+  const mobile = L.vw < 700;
+  const TW = mobile ? 512 : 640, TH = Math.round(TW * 1.39), TD = Math.round(TW * 0.3);
+  const cardRes = mobile ? 384 : 512;
   const indigo = new MeshStandardMaterial({ color: 0x3a3b8a, roughness: 0.55 });
   const hidden = new MeshBasicMaterial({ visible: false });
+  const backFaceMat = new MeshStandardMaterial({ color: 0xe6e6ea, roughness: 0.55, metalness: 0 });
 
   // ---------- box ----------
   const anchor = new Group();
@@ -276,9 +285,9 @@ async function startGL(renderer) {
   box.rotation.order = 'YZX';
   anchor.add(box);
   scene.add(anchor);
-  box.add(new Mesh(new RoundedBoxGeometry(W0, H0, D0, 4, 2.6), [
+  box.add(new Mesh(new RoundedBoxGeometry(W0, H0, D0, 3, 2.6), [
     mat(P.boxSide(TW, TD, TH, 'right')), mat(P.boxSide(TW, TD, TH, 'left')), hidden,
-    mat(P.boxEnd(TW, TD, 'bottom')), mat(P.boxFront(A, TW, TH)), mat(P.boxBack(A, TW, TH, fanCanvases)),
+    mat(P.boxEnd(TW, TD, 'bottom')), mat(P.boxFront(A, TW, TH)), backFaceMat,
   ]));
   const t = 1.3;
   const wall = new MeshStandardMaterial({ color: 0x23246b, roughness: 0.95, side: BackSide });
@@ -291,7 +300,7 @@ async function startGL(renderer) {
   lidPivot.position.set(0, H0 / 2, -D0 / 2);
   box.add(lidPivot);
   const LT = 2.4;
-  const lid = new Mesh(new RoundedBoxGeometry(W0, LT, D0, 3, 1.1), [
+  const lid = new Mesh(new RoundedBoxGeometry(W0, LT, D0, 2, 1.1), [
     indigo, indigo, mat(P.boxEnd(TW, TD, 'top')), new MeshStandardMaterial({ color: 0x2a2b72, roughness: 0.9 }), indigo, indigo,
   ]);
   lid.position.set(0, LT / 2, D0 / 2);
@@ -305,8 +314,8 @@ async function startGL(renderer) {
   const flapPivot = new Group();
   flapPivot.position.set(0, 0.2, D0 - 2.2);
   lidPivot.add(flapPivot);
-  flapPivot.add(new Mesh(new ShapeGeometry(fs, 8), new MeshStandardMaterial({ color: 0x34357f, roughness: 0.6, side: DoubleSide })));
-  const shadow = new Mesh(new PlaneGeometry(1, 1), new MeshBasicMaterial({ map: new CanvasTexture(P.blob(256)), transparent: true, depthWrite: false }));
+  flapPivot.add(new Mesh(new ShapeGeometry(fs, 6), new MeshStandardMaterial({ color: 0x34357f, roughness: 0.6, side: DoubleSide })));
+  const shadow = new Mesh(new PlaneGeometry(1, 1), new MeshBasicMaterial({ map: new CanvasTexture(P.blob(192)), transparent: true, depthWrite: false }));
   shadow.rotation.x = -Math.PI / 2;
   scene.add(shadow);
 
@@ -318,12 +327,12 @@ async function startGL(renderer) {
   cs.lineTo(hw, hh - cr); cs.quadraticCurveTo(hw, hh, hw - cr, hh);
   cs.lineTo(-hw + cr, hh); cs.quadraticCurveTo(-hw, hh, -hw, hh - cr);
   cs.lineTo(-hw, -hh + cr); cs.quadraticCurveTo(-hw, -hh, -hw + cr, -hh);
-  const cardGeo = new ShapeGeometry(cs, 6);
+  const cardGeo = new ShapeGeometry(cs, 5);
   const uv = cardGeo.attributes.uv, pos = cardGeo.attributes.position;
   for (let i = 0; i < uv.count; i++) uv.setXY(i, pos.getX(i) / CW0 + 0.5, pos.getY(i) / CH0 + 0.5);
-  const backMat = mat(P.cardBack(A, 512), { roughness: 0.6 });
-  // Card fronts aren't seen until the box opens, so paint them in idle time after the first frame
-  // (a solid-colour placeholder stands in until then) instead of blocking start-up.
+  const backMat = new MeshStandardMaterial({ color: 0x4f52a5, roughness: 0.6, metalness: 0 });
+  // Box back, card back & card fronts aren't visible on frame 1, so paint them in idle time
+  // right after the first frame renders instead of blocking start-up.
   const frontMats = [];
   const cards = BL.SETS.map((s, i) => {
     const g = new Group();
@@ -344,18 +353,50 @@ async function startGL(renderer) {
     return { g, front, back };
   });
   const pickables = cards.flatMap((c) => [c.front, c.back]);
-  let painted = 0;
+  let restReady = false, backPainted = false, cardBackPainted = false, painted = 0;
+  function paintBack() {
+    if (backPainted || !restReady) return;
+    backPainted = true;
+    const fanCanvases = {};
+    for (const id of ['food', 'family', 'goals', 'friends', 'money']) fanCanvases[id] = P.cardFront(A, BL.set(id), 220);
+    const bt = tex(P.boxBack(A, TW, TH, fanCanvases));
+    backFaceMat.color.setHex(0xffffff);
+    backFaceMat.map = bt;
+    backFaceMat.needsUpdate = true;
+    renderer.initTexture(bt);
+    needDraw = true;
+  }
+  function paintCardBack() {
+    if (cardBackPainted) return;
+    cardBackPainted = true;
+    const cbt = tex(P.cardBack(A, cardRes));
+    backMat.color.setHex(0xffffff);
+    backMat.map = cbt;
+    backMat.needsUpdate = true;
+    renderer.initTexture(cbt);
+    needDraw = true;
+  }
   function paintFront() {
+    if (!restReady || painted >= N) return;
     const i = painted++;
-    const t = tex(P.cardFront(A, BL.SETS[i], 512));
+    const t = tex(P.cardFront(A, BL.SETS[i], cardRes));
     frontMats[i].map.dispose();
     frontMats[i].map = t;
     renderer.initTexture(t);
     needDraw = true;
   }
-  const idle = (fn) => (window.requestIdleCallback ? requestIdleCallback(fn, { timeout: 500 }) : setTimeout(fn, 40));
-  const paintLater = () => { if (painted < N) { paintFront(); idle(paintLater); } };
-  setTimeout(() => idle(paintLater), 250);
+  const idle = (fn) => (window.requestIdleCallback ? requestIdleCallback(fn, { timeout: 450 }) : setTimeout(fn, 32));
+  const paintLater = () => {
+    if (!backPainted) { paintBack(); idle(paintLater); return; }
+    if (!cardBackPainted) { paintCardBack(); idle(paintLater); return; }
+    if (painted < N) { paintFront(); idle(paintLater); }
+  };
+  P.preloadRest(A).then(() => {
+    restReady = true;
+    if (pose.p > 0.04) paintBack();
+    if (pose.p > 0.45) { paintCardBack(); while (painted < N) paintFront(); }
+    if (!backPainted || !cardBackPainted || painted < N) idle(paintLater);
+  });
 
   // ---------- picking ----------
   const ray = new Raycaster(), ndc = new Vector2();
@@ -395,7 +436,10 @@ async function startGL(renderer) {
   const m = new Matrix4(), tmp = new Matrix4();
   function draw(q) {
     const { g, H } = L;
-    if (q.p > 0.5) while (painted < N) paintFront(); // fast scroller beat the idle painter
+    if (restReady) {
+      if (q.p > 0.04 && !backPainted) paintBack();
+      if (q.p > 0.45) { paintCardBack(); while (painted < N) paintFront(); } // fast scroller beat the idle painter
+    }
     anchor.position.set(q.bx, -q.by, 0);
     anchor.scale.setScalar(q.bs);
     anchor.rotation.x = -q.rx * DEG;

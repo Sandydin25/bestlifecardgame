@@ -1,5 +1,6 @@
 /* Best Life — a quick two-player, Go Fish–style round against "Smiley",
-   plus shared board layout, card pop-up, draw reveal, and full-screen helpers.
+   plus shared board layout, center action spotlight, card pop-up, draw reveal,
+   smooth 2D card animations, and full-screen helpers.
    Simplified: 48 Best Life cards (no Action cards). */
 (function () {
   'use strict';
@@ -21,7 +22,7 @@
   const youInfo = $('#youInfo'), themInfo = $('#themInfo');
   const startScreen = $('#startScreen'), endScreen = $('#endScreen');
 
-  for (let i = 0; i < 3; i++) pileEl.append(BL.card('money', { cls: 'down', label: false }));
+  for (let i = 0; i < 4; i++) pileEl.append(BL.card('money', { cls: 'down', label: false }));
   pileEl.setAttribute('aria-hidden', 'true');
   handThem.setAttribute('aria-hidden', 'true');
   board.tabIndex = -1;
@@ -32,7 +33,8 @@
   // Every pause checks the round is still the same one, so "Menu" mid-game stops Smiley cleanly.
   const ABORT = { abort: true };
   const T = (ms) => { const g = G; return sleep(ms * SPEED).then(() => { if (!g || G !== g) throw ABORT; }); };
-  const D = (ms) => ms * SPEED;
+  BL.D = (ms) => ms * SPEED;
+  const D = (ms) => BL.D(ms);
   const sound = (k) => BL.sound && BL.sound(k);
   BL.touch = matchMedia('(hover: none)').matches;
   addEventListener('unhandledrejection', (e) => { if (e.reason === ABORT || (e.reason && e.reason.name === 'AbortError')) e.preventDefault(); });
@@ -80,13 +82,11 @@
     g.setAttribute('aria-label', `${st.name}, ${count} card${count === 1 ? '' : 's'}`);
     const cpEl = g.querySelector('.gcard .f-cp p');
     if (cpEl && quote && cpEl.textContent !== quote) cpEl.textContent = quote;
-    // layered card-edge peeks behind the top card
     let l1 = g.querySelector('.hg-l1'), l2 = g.querySelector('.hg-l2');
     if (count >= 2 && !l1) { l1 = document.createElement('i'); l1.className = 'hg-layer hg-l1'; l1.setAttribute('aria-hidden', 'true'); g.prepend(l1); }
     if (count < 2 && l1) l1.remove();
     if (count >= 3 && !l2) { l2 = document.createElement('i'); l2.className = 'hg-layer hg-l2'; l2.setAttribute('aria-hidden', 'true'); g.prepend(l2); }
     if (count < 3 && l2) l2.remove();
-    // ×N count badge
     let b = g.querySelector('.hg-badge');
     if (count >= 2) {
       if (!b) { b = document.createElement('span'); b.className = 'hg-badge'; b.setAttribute('aria-hidden', 'true'); g.append(b); }
@@ -99,20 +99,20 @@
   BL.buildHandGroup = buildHandGroup;
   BL.syncHandGroup = syncHandGroup;
 
-  /** Responsive sizing for a grouped hand + Help Stack on any viewport (normal or fullscreen) */
+  /** Responsive sizing for a grouped hand + Help Stack on any viewport (phone, tablet, desktop, ultrawide) */
   function layoutHand(handEl, groupCount, boardEl) {
-    if (!handEl || !boardEl || boardEl.hidden) return { cardW: 82, pileW: 64, twoRow: false };
+    if (!handEl || !boardEl || boardEl.hidden) return { cardW: 82, pileW: 82, twoRow: false };
     const bw = boardEl.clientWidth || innerWidth;
     const bh = boardEl.clientHeight || innerHeight;
     const landscape = innerHeight <= 500 && innerWidth >= 520;
-    const availW = Math.max(120, handEl.clientWidth - (bw < 500 ? 6 : 12));
-    const availH = Math.max(66, handEl.clientHeight - (landscape ? 6 : 10));
+    const availW = Math.max(120, handEl.clientWidth - (bw < 500 ? 6 : 16));
+    const availH = Math.max(66, handEl.clientHeight - (landscape ? 6 : 14));
     const n = Math.max(1, groupCount);
-    const gap = bw < 500 ? (n >= 10 ? 4 : 6) : landscape ? 6 : 10;
+    const gap = bw < 500 ? (n >= 10 ? 4 : 6) : landscape ? 6 : bw >= 1200 ? 14 : 10;
     const rowGap = 8;
 
-    // Generous ceilings on iPad & Desktop (no more 98px cap in a sea of green!)
-    const maxCardW = bw >= 1300 ? 156 : bw >= 980 ? 142 : bw >= 680 ? 128 : 112;
+    // Generous ceilings scaling smoothly up to big desktop & ultrawide screens
+    const maxCardW = bw >= 1700 ? 196 : bw >= 1300 ? 176 : bw >= 980 ? 154 : bw >= 680 ? 134 : 112;
     const maxByH1 = Math.max(44, Math.min(maxCardW, Math.floor(availH / 1.4)));
 
     // Option 1: Single row
@@ -157,11 +157,18 @@
       finalW = cardW1;
     }
 
-    // Help Stack sizing: always balanced against the board & never overshadowing your hand on phones
+    // Help Stack sizing: compact on phones, substantial matching deck on tablet & desktop!
     let pileW;
-    if (landscape) pileW = Math.round(Math.max(30, Math.min(40, bh * 0.14)));
-    else if (bw < 700) pileW = Math.round(Math.max(42, Math.min(54, finalW * 0.72)));
-    else pileW = Math.round(Math.max(66, Math.min(100, Math.min(finalW * 0.74, bw * 0.08))));
+    if (landscape) {
+      pileW = Math.round(Math.max(30, Math.min(40, bh * 0.14)));
+    } else if (bw < 700) {
+      pileW = Math.round(Math.max(46, Math.min(58, finalW * 0.74)));
+    } else {
+      const row2MaxH = Math.min(280, Math.max(150, bh * 0.34));
+      const maxPileByH = Math.floor((row2MaxH - 54) / 1.4);
+      const targetPile = Math.round(finalW * 0.88);
+      pileW = Math.round(Math.max(82, Math.min(156, targetPile, maxPileByH)));
+    }
     boardEl.style.setProperty('--pile-w', pileW + 'px');
 
     return { cardW: finalW, pileW, twoRow: useTwoRows };
@@ -176,35 +183,96 @@
   }
   BL.fitWonSets = fitWonSets;
 
-  /** Fly n visual cards from one bounding rect to another (for arrivals into a group or set collection) */
-  function flyVisual(fromRect, toRect, setId, n = 1, { faceDown = false, duration = 560, stagger = 70, arc = false, onDone = null } = {}) {
+  /** Highlight a source or destination (Help Stack, opponent tile, or player bar) during card flights */
+  function pulseEl(el) {
+    if (!el || !el.isConnected || reduce) return;
+    el.classList.remove('pile-pulse');
+    void el.offsetWidth;
+    el.classList.add('pile-pulse');
+    clearTimeout(el._pulseT);
+    el._pulseT = setTimeout(() => el.classList.remove('pile-pulse'), 620);
+  }
+  BL.pulseEl = pulseEl;
+
+  /** Crisp flat-2D squeeze flip (never ghosts or leaves vertical slivers like 3D rotateY) */
+  function flipFaceUp(cardEl, delayMs = 0) {
+    if (!cardEl || !cardEl.isConnected) return;
+    const inner = cardEl.querySelector('.card-inner');
+    if (!inner || reduce) { cardEl.classList.remove('down'); return; }
+    setTimeout(() => {
+      if (!cardEl.isConnected) return;
+      const shut = inner.animate([{ transform: 'scaleX(1)' }, { transform: 'scaleX(0)' }], { duration: D(125), easing: 'ease-in', fill: 'forwards' });
+      shut.finished.then(() => {
+        if (!cardEl.isConnected) return;
+        cardEl.classList.remove('down');
+        inner.animate([{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }], { duration: D(185), easing: 'cubic-bezier(.22, 1, .36, 1)' });
+        shut.cancel();
+      }, () => {});
+    }, delayMs);
+  }
+  BL.flipFaceUp = flipFaceUp;
+
+  /** Slow, easy-to-track curved card flight from exact source to exact destination */
+  function flyVisual(fromRect, toRect, setId, n = 1, {
+    faceDown = false,
+    duration = 1080,
+    stagger = 160,
+    arc = false,
+    fadeOut = false,
+    cardW = null,
+    startScale = null,
+    lift: liftOverride = null,
+    onDone = null,
+  } = {}) {
     if (!fromRect || !toRect || !fromRect.width || !toRect.width) { if (onDone) onDone(); return Promise.resolve(); }
     const root = document.fullscreenElement || document.body;
-    const w = Math.round(Math.max(44, Math.min(96, toRect.width)));
+    const w = Math.round(cardW || Math.max(58, Math.min(168, toRect.width)));
     const h = w * 1.4;
     const startX = fromRect.left + (fromRect.width - w) / 2;
     const startY = fromRect.top + (fromRect.height - h) / 2;
     const endX = toRect.left + (toRect.width - w) / 2;
     const endY = toRect.top + (toRect.height - h) / 2;
     const dx = endX - startX, dy = endY - startY;
+    const avgY = (fromRect.top + fromRect.height / 2 + toRect.top + toRect.height / 2) / 2;
+    const horiz = Math.abs(dx) > Math.abs(dy) * 1.1;
+    const lift = liftOverride != null ? liftOverride : arc ? (avgY < innerHeight * 0.3 ? 48 : -58) : (horiz && avgY < innerHeight * 0.38 ? 64 : -46);
+    const bowX = Math.abs(dx) < 36 && Math.abs(dy) > 90 && !arc ? (dx >= 0 ? 24 : -24) : 0;
+    const isWideTile = fromRect.width > fromRect.height * 1.3;
+    const s0 = startScale != null ? startScale : isWideTile ? 0.72 : Math.max(0.5, Math.min(2.4, fromRect.width / w));
+    const dur = reduce ? Math.min(duration, 240) : duration;
+    const stg = reduce ? Math.min(stagger, 40) : stagger;
+    const count = Math.min(n, 4);
     const ps = [];
-    for (let i = 0; i < Math.min(n, 4); i++) {
+    for (let i = 0; i < count; i++) {
       const c = BL.card(setId || 'money', { cls: 'flyer' + (faceDown ? ' down' : ''), mini: !faceDown, label: false });
       c.style.setProperty('--cw', w + 'px');
       c.style.left = startX + 'px';
       c.style.top = startY + 'px';
       root.append(c);
+      const spread = (i - (count - 1) / 2) * (arc ? 10 : 6);
       const frames = arc
         ? [
-            { transform: 'none' },
-            { transform: `translate(${dx * 0.32}px, ${dy * 0.32 - 36}px) scale(1.08) rotate(${(i - 1.5) * 8}deg)`, offset: 0.35 },
-            { transform: `translate(${dx}px, ${dy}px) scale(.38)`, opacity: 0.2 },
+            { transform: `translate(0, 0) scale(${s0}) rotate(${spread * 0.4}deg)`, opacity: 1 },
+            { transform: `translate(${dx * 0.12}px, ${dy * 0.12 - 14}px) scale(${Math.max(s0, 0.96)}) rotate(${spread * 0.7}deg)`, opacity: 1, offset: 0.16 },
+            { transform: `translate(${dx * 0.48}px, ${dy * 0.48 + lift}px) scale(1.08) rotate(${spread}deg)`, opacity: 1, offset: 0.5 },
+            { transform: `translate(${dx * 0.9}px, ${dy * 0.9 + lift * 0.18}px) scale(.62) rotate(${spread * 0.5}deg)`, opacity: 1, offset: 0.86 },
+            { transform: `translate(${dx}px, ${dy}px) scale(.32) rotate(${spread * 0.3}deg)`, opacity: 0 },
+          ]
+        : fadeOut
+        ? [
+            { transform: `translate(0, 0) scale(${s0}) rotate(-7deg)`, opacity: 1 },
+            { transform: `translate(${dx * 0.1 + bowX * 0.25}px, ${dy * 0.1 + lift * 0.22}px) scale(${Math.max(s0, 0.92)}) rotate(-4deg)`, opacity: 1, offset: 0.15 },
+            { transform: `translate(${dx * 0.5 + bowX}px, ${dy * 0.5 + lift}px) scale(1.08) rotate(${spread}deg)`, opacity: 1, offset: 0.52 },
+            { transform: `translate(${dx * 0.92 + bowX * 0.15}px, ${dy * 0.92 + lift * 0.12}px) scale(.86) rotate(${spread * 0.4}deg)`, opacity: 1, offset: 0.86 },
+            { transform: `translate(${dx}px, ${dy}px) scale(.54) rotate(3deg)`, opacity: 0 },
           ]
         : [
-            { transform: `translate(0, 0) scale(${Math.max(0.5, fromRect.width / w)}) rotate(-6deg)` },
-            { transform: `translate(${dx}px, ${dy}px) scale(1) rotate(0deg)` },
+            { transform: `translate(0, 0) scale(${s0}) rotate(${startScale != null ? 0 : -7}deg)`, opacity: 1 },
+            { transform: `translate(${dx * 0.1 + bowX * 0.25}px, ${dy * 0.1 + lift * 0.22}px) scale(${startScale != null ? s0 * 0.9 + 0.1 : Math.max(s0, 0.92)}) rotate(${startScale != null ? 0 : -4}deg)`, opacity: 1, offset: 0.15 },
+            { transform: `translate(${dx * 0.52 + bowX}px, ${dy * 0.52 + lift}px) scale(${startScale != null ? (s0 + 1) / 2 : 1.06}) rotate(${startScale != null ? 0 : spread * 0.5}deg)`, opacity: 1, offset: 0.52 },
+            { transform: `translate(${dx}px, ${dy}px) scale(1) rotate(0deg)`, opacity: 1 },
           ];
-      const a = c.animate(frames, { duration: D(duration), delay: D(i * stagger), easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'forwards' });
+      const a = c.animate(frames, { duration: D(dur), delay: D(i * stg), easing: 'cubic-bezier(.42, 0, .28, 1)', fill: 'forwards' });
       ps.push(a.finished.then(() => c.remove(), () => c.remove()));
     }
     return Promise.all(ps).then(() => { if (onDone) onDone(); });
@@ -212,7 +280,11 @@
   BL.flyVisual = flyVisual;
 
   function bumpBadge(groupEl) {
-    const b = groupEl && groupEl.querySelector('.hg-badge');
+    if (!groupEl || !groupEl.isConnected) return;
+    if (!reduce) {
+      groupEl.animate([{ transform: 'translateY(4px) scale(1.04)' }, { transform: 'none' }], { duration: 220, easing: 'cubic-bezier(.22, 1, .36, 1)' });
+    }
+    const b = groupEl.querySelector('.hg-badge');
     if (!b) return;
     b.classList.remove('bump');
     void b.offsetWidth;
@@ -220,12 +292,74 @@
   }
   BL.bumpBadge = bumpBadge;
 
+  /* ---------- Big Center Ask Spotlight (shared by Solo & Online) ---------- */
+  const spotMap = new WeakMap();
+  function hideAction(boardEl) {
+    const b = boardEl || (board.hidden ? oboard : board);
+    const cur = spotMap.get(b);
+    if (!cur) return;
+    clearTimeout(cur.timer);
+    spotMap.delete(b);
+    cur.el.classList.add('out');
+    setTimeout(() => cur.el.remove(), 230);
+  }
+  function showAction({ boardEl, set, byName, byAv, targetName, targetAv, headline, result = '', good = false, wait = false, cp = '', hold = 2600 }) {
+    const b = boardEl || (board.hidden ? oboard : board);
+    const prev = spotMap.get(b);
+    if (prev) { clearTimeout(prev.timer); prev.el.remove(); spotMap.delete(b); }
+    const el = document.createElement('div');
+    el.className = 'action-spot' + (!good && !wait ? ' is-miss' : '');
+    el.setAttribute('role', 'status');
+    el.setAttribute('aria-live', 'polite');
+    const whoHTML = targetName
+      ? `<img src="${BL.iconURI(byAv || 'grin')}" alt=""><span>${byName}</span><span class="as-arr" aria-hidden="true">→</span><img src="${BL.iconURI(targetAv || 'hugface')}" alt=""><span>${targetName}</span>`
+      : `<img src="${BL.iconURI(byAv || 'grin')}" alt=""><span>${byName}</span>`;
+    el.innerHTML = `<div class="as-card"></div>
+      <div class="as-body">
+        <div class="as-who">${whoHTML}</div>
+        <p class="as-ask">${headline}</p>
+        ${result ? `<div class="as-res${good ? ' good' : wait ? ' wait' : ''}">${result}</div>` : ''}
+        ${cp ? `<p class="as-cp">“${cp}”</p>` : ''}
+      </div>`;
+    if (set) el.querySelector('.as-card').append(BL.card(set, { mini: true, label: false }));
+    el.addEventListener('click', () => hideAction(b));
+    b.append(el);
+    const rec = { el, timer: 0 };
+    if (hold > 0) rec.timer = setTimeout(() => hideAction(b), D(hold));
+    spotMap.set(b, rec);
+    return el;
+  }
+  function updateAction(boardEl, { result = '', good = false, cp = '', hold = 1800 } = {}) {
+    const b = boardEl || (board.hidden ? oboard : board);
+    const cur = spotMap.get(b);
+    if (!cur || !cur.el.isConnected) return;
+    clearTimeout(cur.timer);
+    cur.el.classList.toggle('is-miss', !good);
+    let resEl = cur.el.querySelector('.as-res');
+    if (result) {
+      if (!resEl) { resEl = document.createElement('div'); cur.el.querySelector('.as-body').append(resEl); }
+      resEl.className = 'as-res' + (good ? ' good' : '');
+      resEl.innerHTML = result;
+      if (!reduce) resEl.animate([{ transform: 'scale(.9)', opacity: 0.4 }, { transform: 'none', opacity: 1 }], { duration: 220, easing: 'cubic-bezier(.22, 1, .36, 1)' });
+    }
+    if (cp) {
+      let cpEl = cur.el.querySelector('.as-cp');
+      if (!cpEl) { cpEl = document.createElement('p'); cpEl.className = 'as-cp'; cur.el.querySelector('.as-body').append(cpEl); }
+      cpEl.textContent = `“${cp}”`;
+    }
+    if (hold > 0) cur.timer = setTimeout(() => hideAction(b), D(hold));
+  }
+  BL.showAction = showAction;
+  BL.updateAction = updateAction;
+  BL.hideAction = hideAction;
+
   /* ---------- solo game state ---------- */
   function newGame() {
     const deck = [];
     for (const id of ORDER) for (let k = 0; k < 4; k++) deck.push({ key: id + k, set: id, el: null });
     for (let i = deck.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [deck[i], deck[j]] = [deck[j], deck[i]]; }
     handYou.innerHTML = ''; handThem.innerHTML = ''; setsYou.innerHTML = ''; setsThem.innerHTML = '';
+    hideAction(board);
     G = { deck, hands: [[], []], won: [[], []], turn: 0, busy: true, memory: new Set() };
     return G;
   }
@@ -254,7 +388,7 @@
     const bw = board.clientWidth || innerWidth;
     const landscape = innerHeight <= 500 && innerWidth >= 520;
     const m = G ? G.hands[1].length : 7;
-    const baseW = landscape ? 38 : bw < 700 ? 48 : Math.round(Math.max(66, Math.min(98, bw / 12)));
+    const baseW = landscape ? 38 : bw < 700 ? 48 : Math.round(Math.max(70, Math.min(108, bw / 11)));
     const av2 = Math.max(80, handThem.clientWidth - 16 - (m > 2 ? baseW * 0.55 : 0));
     let w2 = baseW;
     if (m > 1 && w2 + (m - 1) * w2 * 0.22 > av2) w2 = Math.max(26, Math.floor(av2 / (1 + (m - 1) * 0.22)));
@@ -263,7 +397,6 @@
     handThem.style.setProperty('--ov2', ov2 + 'px');
     fanOut(handThem);
   }
-  /** spread a row of face-down cards into a gentle fan (pivot above, like a hand held across the table) */
   function fanOut(row) {
     const cards = row.querySelectorAll('.gcard'), m = cards.length, mid = (m - 1) / 2, step = Math.min(5, 22 / Math.max(1, m));
     cards.forEach((e, i) => { e.style.rotate = `${(mid - i) * step}deg`; });
@@ -310,16 +443,16 @@
 
   handYou.addEventListener('click', (e) => {
     const gEl = e.target.closest('.hand-group');
-    if (gEl) { kbd = e.detail === 0; openAsk(gEl.dataset.set, gEl); }
+    if (gEl) { hideAction(board); kbd = e.detail === 0; openAsk(gEl.dataset.set, gEl); }
   });
   handYou.addEventListener('keydown', (e) => {
     if (e.key !== 'Enter' && e.key !== ' ') return;
     const gEl = e.target.closest('.hand-group');
-    if (gEl) { e.preventDefault(); kbd = true; openAsk(gEl.dataset.set, gEl); }
+    if (gEl) { e.preventDefault(); hideAction(board); kbd = true; openAsk(gEl.dataset.set, gEl); }
   });
 
-  /** FLIP groups and Smiley's hand across a state change. New cards fly from `from` (or Help Stack). */
-  async function flip(mutate, { stagger = 0, from = null, grow = false, onStart = null, fromMineSet = null } = {}) {
+  /** Smooth FLIP + slower curved card arrivals without any ghosting or premature ×N badges */
+  async function flip(mutate, { stagger = 0, from = null, duration = null, grow = false, onStart = null } = {}) {
     const g = G;
     const myFirst = new Map([...handYou.children].map((e) => [e.dataset.set, { rect: e.getBoundingClientRect(), count: Number(e.dataset.count || 1) }]));
     const themEls = Array.from(handThem.querySelectorAll('.gcard'));
@@ -327,6 +460,8 @@
     mutate();
     render();
     const origin = from || pileEl.getBoundingClientRect();
+    const dur = duration || (grow ? 840 : from ? 1080 : 820);
+    const flyStagger = stagger || 160;
     const anims = [];
     let k = 0;
 
@@ -338,56 +473,93 @@
       const newCount = Number(gEl.dataset.count || 1);
       if (!prev) {
         const cardEl = gEl.querySelector('.gcard');
+        gEl.classList.add('dealing');
+        const delayMs = D(k * stagger);
         if (!grow && cardEl) {
           cardEl.classList.add('down');
-          setTimeout(() => cardEl.classList.remove('down'), D(k * stagger + 160));
+          flipFaceUp(cardEl, delayMs + D(Math.round(dur * 0.48)));
         }
+        const isWideOrigin = !grow && origin.width > origin.height * 1.3;
+        const sx = grow ? origin.width / last.width : isWideOrigin ? 0.68 : Math.max(0.45, Math.min(1.8, origin.width / last.width));
         const dx = origin.left + (grow ? 0 : (origin.width - last.width) / 2) - last.left;
         const dy = origin.top + (grow ? 0 : (origin.height - last.height) / 2) - last.top;
-        gEl.style.zIndex = 12;
+        gEl.style.zIndex = 80;
         if (grow) gEl.style.transformOrigin = '0 0';
-        const a = gEl.animate(
-          [{ transform: grow ? `translate(${dx}px, ${dy}px) scale(${origin.width / last.width})` : `translate(${dx}px, ${dy}px) rotate(-7deg)` }, { transform: 'none' }],
-          { duration: D(grow ? 520 : 560), delay: D(k * stagger), easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'backwards' }
-        );
-        if (grow) a.finished.then(() => (gEl.style.transformOrigin = ''), () => {});
-        if (!grow) setTimeout(() => sound('flick'), D(k * stagger));
+        const frames = grow
+          ? [
+              { transform: `translate(${dx}px, ${dy}px) scale(${origin.width / last.width})`, opacity: 1 },
+              { transform: `translate(${dx * 0.45}px, ${dy * 0.45 - 18}px) scale(${(origin.width / last.width + 1) / 2})`, opacity: 1, offset: 0.5 },
+              { transform: 'none', opacity: 1 },
+            ]
+          : [
+              { transform: `translate(${dx}px, ${dy}px) scale(${sx}) rotate(-8deg)`, opacity: 1 },
+              { transform: `translate(${dx * 0.88}px, ${dy * 0.88 - 8}px) scale(${Math.max(sx, 0.86)}) rotate(-5deg)`, opacity: 1, offset: 0.14 },
+              { transform: `translate(${dx * 0.42}px, ${dy * 0.42 - 34}px) scale(1.04) rotate(-2deg)`, opacity: 1, offset: 0.52 },
+              { transform: 'none', opacity: 1 },
+            ];
+        const a = gEl.animate(frames, { duration: D(dur), delay: delayMs, easing: 'cubic-bezier(.42, 0, .28, 1)', fill: 'backwards' });
+        if (!grow) setTimeout(() => sound('flick'), delayMs);
         k++;
-        anims.push(a.finished.then(() => (gEl.style.zIndex = '')));
+        anims.push(a.finished.then(() => {
+          gEl.style.zIndex = '';
+          gEl.style.transformOrigin = '';
+          gEl.classList.remove('dealing');
+          if (newCount >= 2) bumpBadge(gEl);
+        }, () => { gEl.style.zIndex = ''; gEl.style.transformOrigin = ''; gEl.classList.remove('dealing'); }));
       } else {
         const dx = prev.rect.left - last.left, dy = prev.rect.top - last.top;
         if (Math.abs(dx) >= 1 || Math.abs(dy) >= 1) {
           const a = gEl.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'none' }],
-            { duration: D(420), easing: 'cubic-bezier(.2,.8,.2,1)' });
+            { duration: D(420), easing: 'cubic-bezier(.22, 1, .36, 1)' });
           anims.push(a.finished.catch(() => {}));
         }
         if (newCount > prev.count) {
           const added = newCount - prev.count;
+          // Hold visual badge/layers at previous count until the flying card lands!
+          const q = gEl.querySelector('.f-cp p')?.textContent || '';
+          syncHandGroup(gEl, setId, q, prev.count);
           if (!grow) sound('flick');
-          anims.push(flyVisual(origin, last, setId, added, { duration: grow ? 460 : 520, stagger: 70, onDone: () => bumpBadge(gEl) }));
+          anims.push(flyVisual(origin, last, setId, added, {
+            duration: dur, stagger: flyStagger, cardW: last.width,
+            startScale: grow ? origin.width / last.width : null,
+            lift: grow ? -18 : null,
+            onDone: () => {
+              if (!gEl.isConnected) return;
+              syncHandGroup(gEl, setId, q, newCount);
+              bumpBadge(gEl);
+            },
+          }));
         }
       }
     });
 
-    // Animate Smiley's hand
-    const mineOrigin = fromMineSet && myFirst.get(fromMineSet) ? myFirst.get(fromMineSet).rect : origin;
+    // Animate Smiley's hand (used during deal & fan reflow)
     let mNew = 0;
     handThem.querySelectorAll('.gcard').forEach((e) => {
       const last = e.getBoundingClientRect();
-      const f = themFirst.get(e) || mineOrigin;
-      const isNew = !themFirst.has(e);
-      const dx = f.left - last.left, dy = f.top - last.top;
+      const prevR = themFirst.get(e);
+      const isNew = !prevR;
+      const dx = isNew ? origin.left + (origin.width - last.width) / 2 - last.left : prevR.left - last.left;
+      const dy = isNew ? origin.top + (origin.height - last.height) / 2 - last.top : prevR.top - last.top;
       if (Math.abs(dx) < 1 && Math.abs(dy) < 1) return;
-      e.style.zIndex = 10;
+      const sx = isNew ? Math.max(0.65, Math.min(2.2, origin.width / Math.max(1, last.width))) : 1;
+      e.style.zIndex = isNew ? 80 : 10;
       const a = e.animate(
-        [{ transform: `translate(${dx}px, ${dy}px) rotate(${isNew ? -8 : 0}deg)` }, { transform: 'none' }],
-        { duration: D(560), delay: isNew ? D(mNew * stagger) : 0, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'backwards' }
+        isNew
+          ? [
+              { transform: `translate(${dx}px, ${dy}px) scale(${sx}) rotate(-8deg)` },
+              { transform: `translate(${dx * 0.88}px, ${dy * 0.88 - 8}px) scale(${Math.max(1, sx * 0.96)}) rotate(-5deg)`, offset: 0.14 },
+              { transform: `translate(${dx * 0.44}px, ${dy * 0.44 - 30}px) scale(1.06) rotate(-2deg)`, offset: 0.52 },
+              { transform: 'none' },
+            ]
+          : [{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'none' }],
+        { duration: D(isNew ? dur : 420), delay: isNew ? D(mNew * stagger) : 0, easing: 'cubic-bezier(.42, 0, .28, 1)', fill: 'backwards' }
       );
       if (isNew) {
         if (mNew < 10) setTimeout(() => sound('flick'), D(mNew * stagger));
         mNew++;
       }
-      anims.push(a.finished.then(() => (e.style.zIndex = '')));
+      anims.push(a.finished.then(() => (e.style.zIndex = ''), () => (e.style.zIndex = '')));
     });
 
     if (onStart) onStart();
@@ -406,7 +578,7 @@
   }
   function say(html) {
     msg.innerHTML = html;
-    if (html) msg.animate([{ transform: 'scale(.97)', opacity: 0.5 }, { transform: 'none', opacity: 1 }], { duration: 240, easing: 'ease-out' });
+    if (html) msg.animate([{ transform: 'scale(.97)', opacity: 0.5 }, { transform: 'none', opacity: 1 }], { duration: 220, easing: 'ease-out' });
   }
 
   /* ---------- sets ---------- */
@@ -418,26 +590,34 @@
       const target = (p === 0 ? setsYou : setsThem).getBoundingClientRect();
       const cp = BL.set(id).quotes[(G.won[0].length + G.won[1].length) % 4];
       say(`<b>SET!</b> ${p === 0 ? 'You' : 'Smiley'} collected all four ${chip(id)} cards.<span class="cp">“${cp}”</span>`);
+      showAction({
+        boardEl: board, set: id,
+        byName: p === 0 ? 'You' : 'Smiley', byAv: p === 0 ? 'hugface' : 'grin',
+        headline: `SET! All four <em>${NAME(id)}</em>!`,
+        result: p === 0 ? '🏆 Set is yours!' : 'Smiley won this set',
+        good: p === 0, cp, hold: 2300,
+      });
       sound('set');
       if (p === 0) {
         const gEl = handYou.querySelector(`.hand-group[data-set="${id}"]`);
         const fromR = gEl ? gEl.getBoundingClientRect() : handYou.getBoundingClientRect();
-        await T(150);
-        await flyVisual(fromR, target, id, 4, { duration: 720, stagger: 70, arc: true });
+        await T(180);
+        await flyVisual(fromR, target, id, 4, { duration: 960, stagger: 120, arc: true, cardW: Math.min(118, fromR.width) });
         await flip(() => { G.hands[0] = G.hands[0].filter((c) => c.set !== id); G.won[0].push(id); });
       } else {
         const cards = G.hands[1].filter((c) => c.set === id);
         cards.forEach((c) => c.el && c.el.classList.remove('down'));
-        await T(450);
+        await T(500);
         await Promise.all(cards.map((c, i) => {
           const r = c.el.getBoundingClientRect();
           const dx = target.left + target.width - 18 - (r.left + r.width / 2), dy = target.top + 18 - (r.top + r.height / 2);
-          c.el.style.zIndex = 20;
+          c.el.style.zIndex = 80;
           return c.el.animate([
-            { transform: 'none' },
-            { transform: `translate(${dx * 0.3}px, ${dy * 0.3 - 36}px) scale(1.1) rotate(${(i - 1.5) * 8}deg)`, offset: 0.35 },
-            { transform: `translate(${dx}px, ${dy}px) scale(.35)`, opacity: 0.2 },
-          ], { duration: D(720), delay: D(i * 70), easing: 'cubic-bezier(.4,0,.2,1)', fill: 'forwards' }).finished;
+            { transform: 'none', opacity: 1 },
+            { transform: `translate(${dx * 0.4}px, ${dy * 0.4 - 36}px) scale(1.08) rotate(${(i - 1.5) * 8}deg)`, opacity: 1, offset: 0.44 },
+            { transform: `translate(${dx * 0.9}px, ${dy * 0.9}px) scale(.62)`, opacity: 1, offset: 0.84 },
+            { transform: `translate(${dx}px, ${dy}px) scale(.35)`, opacity: 0 },
+          ], { duration: D(960), delay: D(i * 120), easing: 'cubic-bezier(.34, .06, .22, 1)', fill: 'forwards' }).finished;
         }));
         await flip(() => { G.hands[1] = G.hands[1].filter((c) => c.set !== id); cards.forEach((c) => c.el && c.el.remove()); G.won[1].push(id); });
       }
@@ -448,64 +628,99 @@
       (p === 0 ? setsYou : setsThem).append(badge);
       G.memory.delete(id);
       render();
+      pulseEl(p === 0 ? tagYou : tagThem);
       if (p === 0) confetti(s, 50);
-      await T(1900);
+      await T(1800);
     }
   }
   const over = () => G.won[0].length + G.won[1].length === 12;
 
-  async function drawFor(p, { stagger = 0, note = null } = {}) {
+  async function drawFor(p, { note = null, askedSet = null } = {}) {
     if (!G.deck.length) return null;
+    const g = G;
     const c = G.deck.pop();
+    pileCount.textContent = G.deck.length;
+    pileWrap.classList.toggle('empty', G.deck.length === 0);
+    pulseEl(pileEl);
     if (p === 0) {
-      const big = await reveal(c.set, quoteOf(c), pileEl.getBoundingClientRect(), D(1600), note && (() => say(note(c))));
-      await flip(() => G.hands[p].push(c), { from: big.getBoundingClientRect(), grow: true, onStart: () => big.remove() });
-    } else await flip(() => G.hands[p].push(c), { stagger });
+      const hit = askedSet && c.set === askedSet;
+      const cap = hit
+        ? `★ Drew ${NAME(c.set)} — Go again!`
+        : askedSet ? `No ${NAME(askedSet)} · You drew ${NAME(c.set)}` : `You drew ${NAME(c.set)}`;
+      const big = await reveal(c.set, quoteOf(c), pileEl.getBoundingClientRect(), D(1650), note && (() => say(note(c))), { caption: cap, good: !!hit });
+      await flip(() => G.hands[p].push(c), { from: big.getBoundingClientRect(), grow: true, duration: 840, onStart: () => big.remove() });
+    } else {
+      const pileR = pileEl.getBoundingClientRect();
+      const themR = handThem.getBoundingClientRect();
+      const cardW = Math.round(Math.max(58, Math.min(122, pileR.width * 0.92)));
+      sound('flick');
+      await flyVisual(pileR, themR, null, 1, { faceDown: true, duration: 1020, fadeOut: true, cardW });
+      if (G !== g) throw ABORT;
+      G.hands[1].push(c);
+      render();
+      pulseEl(tagThem);
+    }
     return c;
   }
 
-  /** a card flies from `from`, flips face up big in the middle of the ACTIVE board, and waits there */
-  async function reveal(setId, quote, from, hold, onShow) {
+  /** a card flies from `from`, flips face up big in the middle of the ACTIVE board with optional caption */
+  async function reveal(setId, quote, from, hold, onShow, { caption = '', good = false } = {}) {
     const g = G;
     const activeBoard = board.hidden ? oboard : board;
+    hideAction(activeBoard);
     const root = document.fullscreenElement || document.body;
     const br = activeBoard.getBoundingClientRect();
-    const maxWByH = Math.floor((innerHeight - 28) / 1.44);
-    const W = Math.round(Math.max(88, Math.min(210, (br.width || innerWidth) * 0.44, maxWByH)));
+    const capH = caption ? 52 : 0;
+    const maxWByH = Math.floor((innerHeight - 36 - capH) / 1.44);
+    const W = Math.round(Math.max(92, Math.min(220, (br.width || innerWidth) * 0.44, maxWByH)));
     const H = W * 1.4;
     const c = BL.card(setId, { cls: 'card-pop down', label: false, quote });
     c.style.setProperty('--cw', W + 'px');
-    const sr = activeBoard.querySelector('.board-status')?.getBoundingClientRect();
     const x = Math.max(8, Math.min(innerWidth - W - 8, (br.width ? br.left + br.width / 2 : innerWidth / 2) - W / 2));
-    const preferredY = sr && sr.bottom + 10 + H <= innerHeight - 8 ? sr.bottom + 10 : (innerHeight - H) / 2;
-    const y = Math.max(8, Math.min(innerHeight - H - 8, preferredY));
+    const y = Math.max(capH + 10, Math.min(innerHeight - H - 10, (innerHeight - H + capH * 0.5) / 2));
     c.style.left = x + 'px';
     c.style.top = y + 'px';
     root.append(c);
+
+    let capEl = null;
+    if (caption) {
+      capEl = document.createElement('div');
+      capEl.className = 'reveal-cap' + (good ? ' good' : '');
+      capEl.textContent = caption;
+      capEl.style.top = Math.max(8, y - 48) + 'px';
+      root.append(capEl);
+    }
+
     const startScale = from && from.width ? Math.max(0.25, from.width / W) : 0.4;
-    const fx = from && from.width ? from.left - x : 0;
-    const fy = from && from.width ? from.top - y : -40;
-    c.animate([{ transform: `translate(${fx}px, ${fy}px) scale(${startScale}) rotate(-8deg)` }, { transform: 'none' }],
-      { duration: D(460), easing: 'cubic-bezier(.2,.8,.2,1)' });
+    const fx = from && from.width ? (from.left + from.width / 2) - (x + W / 2) : 0;
+    const fy = from && from.height ? (from.top + from.height / 2) - (y + H / 2) : -40;
+    c.animate([
+      { transform: `translate(${fx}px, ${fy}px) scale(${startScale}) rotate(-8deg)`, opacity: 1 },
+      { transform: `translate(${fx * 0.88}px, ${fy * 0.88 - 10}px) scale(${startScale * 1.06}) rotate(-6deg)`, opacity: 1, offset: 0.16 },
+      { transform: `translate(${fx * 0.42}px, ${fy * 0.42 - 28}px) scale(${(startScale + 1) / 2}) rotate(-2deg)`, opacity: 1, offset: 0.54 },
+      { transform: 'none', opacity: 1 },
+    ], { duration: D(840), easing: 'cubic-bezier(.42, 0, .28, 1)' });
     sound('flick');
     if (onShow) onShow();
-    // flip face up in flat 2D (Safari ghosts overlapping 3D flips): squeeze to an edge, swap faces, open up
-    const inner = c.querySelector('.card-inner');
-    setTimeout(() => {
-      if (!c.isConnected) return;
-      const shut = inner.animate([{ transform: 'scaleX(1)' }, { transform: 'scaleX(0)' }], { duration: D(150), easing: 'ease-in', fill: 'forwards' });
-      shut.finished.then(() => {
-        if (!c.isConnected) return;
-        c.classList.remove('down');
-        inner.animate([{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }], { duration: D(220), easing: 'cubic-bezier(.2,.8,.2,1)' });
-        shut.cancel();
-      }, () => {});
-    }, D(240));
-    try { await sleep(hold); } finally { if (g && G !== g) c.remove(); }
+    flipFaceUp(c, D(400));
+
+    try {
+      await new Promise((res) => {
+        const tm = setTimeout(res, hold);
+        const early = () => { clearTimeout(tm); res(); };
+        c.style.pointerEvents = 'auto';
+        c.style.cursor = 'pointer';
+        c.addEventListener('click', early, { once: true });
+      });
+    } finally {
+      if (capEl) capEl.remove();
+      c.style.pointerEvents = 'none';
+      if (g && G !== g) c.remove();
+    }
     if (g && G !== g) throw ABORT;
     return c;
   }
-  BL.reveal = (setId, quote, from, hold) => reveal(setId, quote, from, hold);
+  BL.reveal = (setId, quote, from, hold, opts) => reveal(setId, quote, from, hold, null, opts || {});
 
   /* ---------- Ask / Card Pop-up (shared by Solo & Online) ---------- */
   let pop = null, popKbd = false;
@@ -516,8 +731,6 @@
     setTimeout(() => p.remove(), 200);
     if (back && popKbd && back.isConnected) back.focus({ preventScroll: true });
   }
-  /** A card comes up big out of `fromEl`, with buttons beside (landscape) or under (portrait) it.
-      Supports `quotes` array so grouped stacks let you read every card's Connecting Point. */
   function cardPop({ set, quote, quotes, fromEl, buttons = [], note = '', closeText = 'Close', kbd: k = false }) {
     if (pop) { pop.remove(); pop = null; }
     popKbd = k;
@@ -583,12 +796,11 @@
       row.append(el);
     });
     root.append(pop);
-    // the card rises out of your hand
     const r0 = fromEl ? fromEl.getBoundingClientRect() : null, r1 = big.getBoundingClientRect();
     if (!reduce && r0 && r0.width) {
       big.style.transformOrigin = '0 0';
       big.animate([{ transform: `translate(${r0.left - r1.left}px, ${r0.top - r1.top}px) scale(${r0.width / r1.width})` }, { transform: 'none' }],
-        { duration: 280, easing: 'cubic-bezier(.2,.8,.2,1)' });
+        { duration: 260, easing: 'cubic-bezier(.22, 1, .36, 1)' });
     }
     sound('flick');
     pop.querySelector('.ap-x').addEventListener('click', () => closeAsk(fromEl));
@@ -631,28 +843,42 @@
     G.memory.add(set);
     setTurn('mine', '<span class="tb-tag">Your turn</span><span class="tb-sep">·</span><span class="tb-sub">Asking Smiley…</span>');
     say(`You ask Smiley: <span class="say">“Help me with ${chip(set)}!”</span>`);
-    await T(1200);
+    showAction({
+      boardEl: board, set,
+      byName: 'You', byAv: 'hugface', targetName: 'Smiley', targetAv: 'grin',
+      headline: `“Help me with <em>${NAME(set)}</em>!”`,
+      result: 'Smiley is checking…', wait: true, hold: 0,
+    });
+    await T(900);
     const got = G.hands[1].filter((c) => c.set === set);
     if (got.length) {
       say(`Smiley: “Here you go!” You got <b>${got.length}</b> ${chip(set)} card${got.length > 1 ? 's' : ''}.`);
-      await T(450);
-      const fromSmiley = handThem.getBoundingClientRect();
-      await flip(() => { G.hands[1] = G.hands[1].filter((c) => c.set !== set); G.hands[0].push(...got); }, { from: fromSmiley });
-      await T(450);
+      updateAction(board, { result: `★ Smiley gave you ${got.length}! Go again!`, good: true, hold: 1900 });
+      await T(420);
+      const firstCard = got.find((c) => c.el && c.el.isConnected);
+      const fromSmiley = (firstCard ? firstCard.el : handThem).getBoundingClientRect();
+      pulseEl(tagThem);
+      await flip(() => { G.hands[1] = G.hands[1].filter((c) => c.set !== set); G.hands[0].push(...got); }, { from: fromSmiley, duration: 1080, stagger: 160 });
+      await T(350);
       await checkSets(0);
       if (over()) return finish();
       return yourTurn(true);
     }
     if (!G.deck.length) {
       say(`Smiley: “Sorry, no ${chip(set)}.” The Help Stack is empty.`);
-      await T(1500);
+      updateAction(board, { result: 'No luck · Help Stack is empty', good: false, hold: 1500 });
+      await T(1400);
     } else {
       say(`Smiley: “Sorry, no ${chip(set)}.” Drawing from the Help Stack…`);
-      await T(1200);
+      updateAction(board, { result: 'No luck · Draw from Help Stack', good: false, hold: 950 });
+      await T(950);
     }
-    const c = await drawFor(0, { note: (d) => (d.set === set ? `You drew ${AN(set)} ${chip(set)} — just what you asked for!` : `No ${chip(set)} — you drew ${AN(d.set)} ${chip(d.set)}.`) });
+    const c = await drawFor(0, {
+      askedSet: set,
+      note: (d) => (d.set === set ? `You drew ${AN(set)} ${chip(set)} — just what you asked for!` : `No ${chip(set)} — you drew ${AN(d.set)} ${chip(d.set)}.`),
+    });
     if (c) {
-      await T(350);
+      await T(300);
       await checkSets(0);
       if (over()) return finish();
       if (c.set === set) return yourTurn(true);
@@ -668,7 +894,7 @@
       if (G.deck.length) {
         setTurn('mine', '<span class="tb-tag">Your turn</span><span class="tb-sep">·</span><span class="tb-sub">Drawing a card…</span>');
         say('You’re out of cards, so you draw from the Help Stack.');
-        await T(850);
+        await T(800);
         await drawFor(0, { note: (d) => `You drew ${AN(d.set)} ${chip(d.set)}.` });
         await checkSets(0);
         if (over()) return finish();
@@ -701,54 +927,77 @@
   async function aiTurn() {
     G.turn = 1; G.busy = true; render();
     setTurn('other', `<img class="tb-av" src="${BL.iconURI('grin')}" alt=""><span>Smiley’s turn…</span>`);
-    await T(900);
+    await T(700);
     for (;;) {
       if (over()) return finish();
       if (!G.hands[1].length) {
         if (!G.deck.length) break;
         say('Smiley is out of cards and draws from the Help Stack.');
-        await T(1000);
+        await T(900);
         await drawFor(1);
-        await T(550);
+        await T(500);
         await checkSets(1);
         continue;
       }
-      await T(650);
+      await T(550);
       const set = aiPick();
       say(`Smiley asks: <span class="say">“Help me with ${chip(set)}!”</span>`);
       const got = G.hands[0].filter((c) => c.set === set);
       const myGroup = handYou.querySelector(`.hand-group[data-set="${set}"]`);
       if (got.length && myGroup) myGroup.classList.add('give');
-      await T(1800);
+      showAction({
+        boardEl: board, set,
+        byName: 'Smiley', byAv: 'grin', targetName: 'You', targetAv: 'hugface',
+        headline: `“Help me with <em>${NAME(set)}</em>!”`,
+        result: got.length ? `You have ${got.length}…` : 'Checking your hand…',
+        wait: true, hold: 0,
+      });
+      await T(1350);
       if (got.length) {
         say(`You gave Smiley <b>${got.length}</b> ${chip(set)} card${got.length > 1 ? 's' : ''}. Smiley goes again.`);
-        await T(600);
-        await flip(() => { G.hands[0] = G.hands[0].filter((c) => c.set !== set); G.hands[1].push(...got); }, { fromMineSet: set });
+        updateAction(board, { result: `You gave Smiley ${got.length} · Smiley goes again`, good: true, hold: 1900 });
+        await T(480);
+        const myGroupRect = myGroup && myGroup.isConnected ? myGroup.getBoundingClientRect() : handYou.getBoundingClientRect();
+        const themRect = handThem.getBoundingClientRect();
+        const g = G;
+        sound('flick');
+        const flyP = flyVisual(myGroupRect, themRect, set, got.length, {
+          duration: 1080, stagger: 160, fadeOut: true, cardW: Math.min(130, myGroupRect.width),
+        });
+        await flip(() => { G.hands[0] = G.hands[0].filter((c) => c.set !== set); });
+        await flyP;
+        if (G !== g) throw ABORT;
+        G.hands[1].push(...got);
+        render();
+        pulseEl(tagThem);
         G.memory.delete(set);
-        await T(800);
+        await T(650);
         await checkSets(1);
         continue;
       }
       if (!G.deck.length) {
         say(`Smiley asked for ${chip(set)} — no luck, and the Help Stack is empty.`);
-        await T(1400);
+        updateAction(board, { result: 'No luck · Help Stack is empty', good: false, hold: 1500 });
+        await T(1300);
         break;
       }
       say(`Smiley asked for ${chip(set)} — no luck, Smiley draws from the Help Stack.`);
-      await T(1300);
+      updateAction(board, { result: 'No luck · Smiley draws a card', good: false, hold: 1500 });
+      await T(900);
       const c = await drawFor(1);
-      await T(550);
+      await T(500);
       const drewAsked = !!(c && c.set === set);
       if (drewAsked) {
         say(`Smiley drew the ${chip(set)} they asked for! Smiley goes again.`);
-        await T(1500);
+        updateAction(board, { result: `★ Smiley drew ${NAME(set)}! Goes again!`, good: true, hold: 1600 });
+        await T(1400);
       }
       await checkSets(1);
       if (drewAsked) continue;
       break;
     }
     if (over()) return finish();
-    await T(500);
+    await T(400);
     yourTurn(false);
   }
 
@@ -767,12 +1016,13 @@
     render();
     setTurn('deal', '<span>Dealing cards…</span>');
     say('Shuffling and dealing 7 cards each…');
-    await T(400);
+    await T(350);
     if (id !== gameId) return;
+    pulseEl(pileEl);
     await flip(() => {
       for (let r = 0; r < 7; r++) for (const p of [1, 0]) { const c = G.deck.pop(); G.hands[p].push(c); }
-    }, { stagger: 80 });
-    await T(250);
+    }, { stagger: 120, duration: 820 });
+    await T(200);
     const wonBefore = G.won[0].length + G.won[1].length;
     await checkSets(0);
     await checkSets(1);
@@ -789,6 +1039,7 @@
     else BL.stats.hit('bl_soloTies');
     G.busy = true;
     G.done = true;
+    hideAction(board);
     setTurn('', '');
     render();
     syncBar();
@@ -811,6 +1062,7 @@
     G = null;
     starting = false;
     handYou.innerHTML = ''; handThem.innerHTML = ''; setsYou.innerHTML = ''; setsThem.innerHTML = ''; closeAsk();
+    hideAction(board);
     setTurn('', '');
     msg.innerHTML = '';
     BL.playMenu();
@@ -856,7 +1108,7 @@
     catch (e) { done('Couldn’t share on this device'); }
   };
 
-  if (SPEED < 1) window.__BLtest = { render: () => render(), sizeCards, setTurn, say };
+  if (SPEED < 1) window.__BLtest = { render: () => render(), sizeCards, setTurn, say, showAction };
   $('#startBtn').addEventListener('click', start);
   $('#againBtn').addEventListener('click', start);
   $('#shareBtn').addEventListener('click', (e) => BL.shareText(endScreen._share || 'Come play Best Life!', e.currentTarget));
@@ -986,7 +1238,7 @@
     if (!onlineP) {
       onlineP = new Promise((res, rej) => {
         const sc = document.createElement('script');
-        sc.src = 'js/online.js?v=11';
+        sc.src = 'js/online.js?v=13';
         sc.onload = () => (BL.online ? res(BL.online) : rej(new Error('online failed')));
         sc.onerror = () => { onlineP = null; rej(new Error('Couldn’t load online play. Check your connection.')); };
         document.body.append(sc);
@@ -1021,5 +1273,5 @@
     document.getElementById('play').scrollIntoView({ behavior: 'auto' });
     openOnline('join', joinCode);
   }
-  board.style.setProperty('--pile-w', '68px');
+  board.style.setProperty('--pile-w', '110px');
 })();
