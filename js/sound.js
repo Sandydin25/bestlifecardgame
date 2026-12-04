@@ -59,7 +59,6 @@
   }
   const SOUNDS = {
     flick,
-    action: (t) => [69, 73, 76, 81].forEach((m, i) => tone(N(m), t + i * 0.055, 0.36, 'triangle', 0.11)),
     set: (t) => [72, 76, 79, 84].forEach((m, i) => tone(N(m), t + i * 0.08, 0.6, 'triangle', 0.1)),
     turn: (t) => { tone(N(79), t, 0.5, 'sine', 0.12); tone(N(84), t + 0.14, 0.75, 'sine', 0.11); },
     win: (t) => {

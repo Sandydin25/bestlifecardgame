@@ -62,20 +62,9 @@
     grit: ['Life is short and it’s up to you to make it sweet.', 'Winning does not mean always being first.', 'The scariest moment is just before you start.', 'Mistakes are proof that you are trying.'],
   };
   SETS.forEach((s) => { s.quotes = QUOTES[s.id]; s.quote = s.quotes[0]; });
-  // The 4 Action cards (2 of each)
-  BL.ACTIONS = [
-    { id: 'turn', key: 'act_turn', icon: 'point', name: 'TAKE ANOTHER TURN', short: 'Take Another Turn', text: 'Take Another Turn',
-      desc: 'Bank a bonus turn — even if your next ask misses, you go again!', bg: '#d93a2e', count: 2 },
-    { id: 'take2', key: 'act_take', icon: 'thumbs', name: 'TAKE 2 CARDS', short: 'Take 2 Cards', text: 'Take 2 Cards From Any Player',
-      desc: 'Take up to 2 random cards from any player’s hand, then keep your turn!', bg: '#d93a2e', count: 2 },
-  ];
-  const ACTION_BY_ID = {};
-  BL.ACTIONS.forEach((a) => { ACTION_BY_ID[a.id] = a; ACTION_BY_ID[a.key] = a; });
   const BY_ID = Object.fromEntries(SETS.map((s) => [s.id, s]));
   BL.SETS = SETS;
   BL.set = (id) => BY_ID[id];
-  BL.action = (id) => ACTION_BY_ID[id];
-  BL.isAction = (id) => !!ACTION_BY_ID[id];
 
   /* ------------------------------------------------------------------ */
   /*  helpers                                                            */
@@ -269,16 +258,6 @@
       <path d="M31 35 C37 34.5 45 35.5 51 37.5" stroke="#9a5508" stroke-width="2" fill="none" stroke-linecap="round" opacity=".75"/>
       <ellipse cx="77" cy="38.2" rx="9" ry="2.2" fill="#fff" opacity=".5"/>
       <ellipse cx="38" cy="25.5" rx="6.5" ry="2.2" fill="#fff" opacity=".4" transform="rotate(-12 38 25.5)"/>`);
-  ICONS.thumbs = svg('0 0 100 100', HAND + `
-      <path d="M51 42 L76 42 C82.2 42 85.2 45 85.2 48.2 C85.2 51.4 82.2 54.2 76 54.2 L51 54.2 Z" ${HS2}/>
-      <path d="M52 53.5 L78 53.5 C84 53.5 87 56.4 87 59.6 C87 62.8 84 65.5 78 65.5 L52 65.5 Z" ${HS2}/>
-      <path d="M51 64.8 L75 64.8 C80.8 64.8 83.8 67.5 83.8 70.6 C83.8 73.7 80.8 76.2 75 76.2 L51 76.2 Z" ${HS2}/>
-      <path d="M49 75.5 L70 75.5 C75.2 75.5 78.2 78 78.2 80.8 C78.2 83.8 75 86.2 69.5 86.2 L47 86.2 Z" ${HS2}/>
-      <path d="M16 66 C16 51 22 44 31 41 C37 35 39 27 39 18 C39 11.5 49 10.8 52 17.2 C54.5 23 53 33 50 42 L57 42 C52 44 50 51 50 64 C50 75 53 82 59 86.2 L38 86.2 C23 86.2 16 78 16 66 Z" ${HS}/>
-      <path d="M54 54.2 L74 54.2 M54 65.5 L75 65.5 M53 76.2 L71 76.2" stroke="#9a5508" stroke-width="2.1" fill="none" stroke-linecap="round"/>
-      <path d="M50 42 C46 44 43.5 48 43 52" stroke="#9a5508" stroke-width="2" fill="none" stroke-linecap="round" opacity=".7"/>
-      <ellipse cx="44" cy="21" rx="2.6" ry="6.2" fill="#fff" opacity=".48" transform="rotate(6 44 21)"/>
-      <ellipse cx="26" cy="56" rx="3.2" ry="9" fill="#fff" opacity=".32" transform="rotate(-10 26 56)"/>`);
   BL.icon = (name) => ICONS[name];
   const ICON_URI = {};
   for (const k in ICONS) ICON_URI[k] = uri(ICONS[k]);
@@ -448,7 +427,6 @@
 
   /** A two-sided 3D card. opts: {mini, back:false, cls} */
   BL.card = function (setId, opts = {}) {
-    if (ACTION_BY_ID[setId]) return BL.actionCard(setId, opts);
     const s = BY_ID[setId];
     const c = el('div', 'card' + (opts.mini ? ' mini' : '') + (opts.cls ? ' ' + opts.cls : ''));
     c.dataset.set = setId;
@@ -460,34 +438,6 @@
     if (opts.label !== false) c.setAttribute('aria-label', s.name + ' card: ' + (opts.quote || s.quote));
     return c;
   };
-  const ACTION_BG = uri(svg('0 0 100 140', `<defs><radialGradient id="r" cx=".5" cy=".45" r=".8"><stop offset="0" stop-color="#ec4a3b"/><stop offset="1" stop-color="#cf2f27"/></radialGradient></defs>
-    <rect width="100" height="140" fill="url(#r)"/>` + (() => {
-      const r = rng(9); let out = '';
-      for (let row = 0; row < 7; row++) for (let col = 0; col < 4; col++) {
-        const x = col * 30 + (row % 2 ? 15 : 0) + (r() - 0.5) * 8, y = row * 22 + (r() - 0.5) * 8;
-        out += `<polygon points="${star(x, y, 12 + r() * 4, -Math.PI / 2 + (r() - 0.5) * 0.6, 0.46)}" fill="none" stroke="#a91f1a" stroke-width="1.2" stroke-linejoin="round" opacity=".55"/>`;
-      }
-      return out;
-    })(), 'preserveAspectRatio="none"'));
-  BL.actionBgURI = ACTION_BG;
-  function actionHTML(a) {
-    return `<div class="f-bg" style="background-image:url('${ACTION_BG}')"></div>
-      <div class="a-title">ACTION<br>CARD</div>
-      <img class="a-ico" src="${ICON_URI[a.icon]}" alt="" draggable="false" decoding="async">
-      <div class="a-text">${a.text.replace('Take 2 Cards ', 'Take 2 Cards<br>').replace('Take Another', 'Take<br>Another')}</div>
-      <div class="f-sheen"></div>`;
-  }
-  BL.actionCard = function (id, opts = {}) {
-    const a = ACTION_BY_ID[id];
-    const c = el('div', 'card action-card' + (opts.cls ? ' ' + opts.cls : ''));
-    c.dataset.set = a.key;
-    const inner = el('div', 'card-inner');
-    inner.append(el('div', 'face front action', actionHTML(a)), el('div', 'face back', backHTML()));
-    c.append(inner);
-    if (opts.label !== false) c.setAttribute('aria-label', 'Action card: ' + a.text);
-    return c;
-  };
-  BL.flatAction = (id) => el('div', 'flatcard face front action', actionHTML(ACTION_BY_ID[id]));
   /** flat single face (no 3D), used in the How-to-Play scenes */
   BL.flatCard = function (setId, mini) {
     const s = BY_ID[setId];

@@ -293,7 +293,7 @@ export function boxBack(A, W, H, fanCards) {
   ctx.font = `700 ${fs}px "Asap Condensed"`;
   ctx.fillStyle = '#141414';
   let top = blockTop + blockH + 5 * u;
-  for (const p of [['52 Different', 'Interesting', 'Fun Cards'], ['12 Sets'], ['Rules', 'of Play'], ['Ask', 'to Win!']]) {
+  for (const p of [['48 Different', 'Interesting', 'Fun Cards'], ['12 Sets'], ['Rules', 'of Play'], ['Ask', 'to Win!']]) {
     for (const line of p) { spaced(ctx, line, cx, baseline(ctx, top, fs, 1.02), -0.01 * fs); top += fs * 1.02; }
     top += 4.2 * u;
   }
@@ -310,7 +310,7 @@ export function boxSide(W, D, H, which) {
   ctx.font = which === 'right' ? `700 ${fs}px "Asap Condensed"` : `600 ${fs}px "Asap Condensed"`;
   ctx.fillStyle = which === 'right' ? '#ffffff' : '#f2ead2';
   ctx.textBaseline = 'middle';
-  spaced(ctx, which === 'right' ? '+48 Connecting Points' : '52 Playing Cards', 0, fs * 0.04, 0.01 * fs);
+  spaced(ctx, which === 'right' ? '+48 Connecting Points' : '48 Playing Cards', 0, fs * 0.04, 0.01 * fs);
   ctx.restore();
   return c;
 }

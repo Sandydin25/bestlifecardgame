@@ -22,7 +22,7 @@
   {"@context":"https://schema.org","@graph":[
     {"@type":"WebSite","name":"Best Life","url":"https://bestlifecards.com/","inLanguage":"en"},
     {"@type":"Game","name":"Best Life","url":"https://bestlifecards.com/","image":"https://bestlifecards.com/img/share.jpg",
-     "description":"A Go Fish–style card game about life: 52 cards, 12 sets and 48 Connecting Points of wit and wisdom. Play online with family.",
+     "description":"A Go Fish–style card game about life: 48 cards, 12 sets and 48 Connecting Points of wit and wisdom. Play online with family.",
      "author":{"@type":"Person","name":"Sandy F. Kraemer"},"numberOfPlayers":{"@type":"QuantitativeValue","minValue":2,"maxValue":6},
      "audience":{"@type":"PeopleAudience","suggestedMinAge":7},"copyrightHolder":{"@type":"Organization","name":"SFK and Associates LLC"}}
   ]}
@@ -31,7 +31,7 @@
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%233b3d92'/%3E%3Ctext x='50' y='72' font-family='Impact,Arial Narrow,sans-serif' font-size='62' text-anchor='middle' fill='%23ffe31a'%3EBL%3C/text%3E%3C/svg%3E">
   <link rel="preload" href="fonts/Anton-normal-400.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="fonts/Archivo-normal-500.woff2" as="font" type="font/woff2" crossorigin>
-  <script>try{var _f=sessionStorage.getItem('bl-from');if(_f==='onguard'||_f==='stactactoe'||_f==='mastermaze'){document.documentElement.classList.add('from-og');sessionStorage.removeItem('bl-from')}}catch(e){}if(!/[?&]join=/.test(location.search)){var _h=document.createElement('link');_h.rel='preload';_h.as='script';_h.href='js/hero3d.js?v=2';document.head.appendChild(_h);}</script>
+  <script>try{var _f=sessionStorage.getItem('bl-from');if(_f==='onguard'||_f==='stactactoe'||_f==='mastermaze'){document.documentElement.classList.add('from-og');sessionStorage.removeItem('bl-from')}}catch(e){}if(!/[?&]join=/.test(location.search)){var _h=document.createElement('link');_h.rel='preload';_h.as='script';_h.href='js/hero3d.js?v=3';document.head.appendChild(_h);}</script>
   <style>
     @font-face{font-family:'Anton';font-style:normal;font-weight:400;font-display:swap;src:url(fonts/Anton-normal-400.woff2) format('woff2');}
     @font-face{font-family:'Archivo Black';font-style:normal;font-weight:400;font-display:swap;src:url(fonts/ArchivoBlack-normal-400.woff2) format('woff2');}
@@ -43,14 +43,14 @@
     @font-face{font-family:'Asap Condensed';font-style:italic;font-weight:600;font-display:swap;src:url(fonts/AsapCondensed-italic-600.woff2) format('woff2');}
     @font-face{font-family:'Asap Condensed';font-style:italic;font-weight:700;font-display:swap;src:url(fonts/AsapCondensed-italic-700.woff2) format('woff2');}
   </style>
-  <link rel="stylesheet" href="styles.css?v=18">
+  <link rel="stylesheet" href="styles.css?v=19">
   <script defer src="js/config.js"></script>
-  <script defer src="js/art.js?v=4"></script>
+  <script defer src="js/art.js?v=5"></script>
   <script defer src="js/stats.js?v=6"></script>
-  <script defer src="js/engine.js?v=2"></script>
-  <script defer src="js/main.js?v=13"></script>
-  <script defer src="js/sound.js?v=3"></script>
-  <script defer src="js/game.js?v=17"></script>
+  <script defer src="js/engine.js?v=3"></script>
+  <script defer src="js/main.js?v=14"></script>
+  <script defer src="js/sound.js?v=4"></script>
+  <script defer src="js/game.js?v=18"></script>
 </head>
 <body>
 
@@ -98,9 +98,9 @@
       </div>
 
       <div class="cap cap-fact" data-cap="f52">
-        <span class="num">52</span>
+        <span class="num">48</span>
         <h2>Different. Interesting. Fun.</h2>
-        <p>One Gold Edition deck: 48 Best Life cards plus 4 Action cards.</p>
+        <p>One Gold Edition deck: 48 Best Life cards across 12 sets.</p>
       </div>
       <div class="cap cap-fact" data-cap="f12">
         <span class="num">12</span>
@@ -152,8 +152,6 @@
     </div>
     <div class="set-grid" id="setGrid"></div>
     <p class="grid-note">Tap any card to see its set’s next Connecting Point &middot; 48 in all</p>
-    <div class="action-head reveal"><h3 class="display">Plus 4 Action cards</h3><p>Two of each, mixed into the deck.</p></div>
-    <div class="set-grid action-row" id="actionRow"></div>
   </section>
 
   <!-- ============================ WISDOM ============================ -->
@@ -209,9 +207,9 @@
         <article class="step" data-scene="0">
           <div class="no">1</div>
           <h3>The cards</h3>
-          <p class="step-sum">12 sets of 4 Best Life cards, plus 4 Action cards. Every Best Life card has its own Connecting Point, just for fun.</p>
-          <div class="rule"><b>52 cards</b> includes <b>12 sets of 4 BEST LIFE CARDS</b> such as 4 <b>MONEY</b> or 4 <b>FOOD</b> (each card with a different Connecting Point) plus <b>4 ACTION CARDS</b>. Read Connecting Points only for wit and wisdom.</div>
-          <p class="plain">12 sets × 4 cards + 4 Action cards (Take Another Turn &amp; Take 2 Cards) = 52.</p>
+          <p class="step-sum">12 sets of 4 Best Life cards — 48 cards in all. Every card has its own Connecting Point, just for fun.</p>
+          <div class="rule"><b>48 cards</b> includes <b>12 sets of 4 BEST LIFE CARDS</b> such as 4 <b>MONEY</b> or 4 <b>FOOD</b> (each card with a different Connecting Point). Read Connecting Points only for wit and wisdom.</div>
+          <p class="plain">12 sets × 4 cards = 48.</p>
         </article>
         <article class="step" data-scene="1">
           <div class="no">2</div>
@@ -239,7 +237,7 @@
       <div class="how-visual">
         <div class="how-sticky">
           <div class="scene-wrap" id="sceneWrap">
-            <div class="scene on" data-scene="0"><div class="anat" id="anat"></div><div class="scene-cap"><b>12</b> sets × <b>4</b> + <b>4</b> Action = <b>52</b> cards</div></div>
+            <div class="scene on" data-scene="0"><div class="anat" id="anat"></div><div class="scene-cap"><b>12</b> sets × <b>4</b> = <b>48</b> cards</div></div>
             <div class="scene" data-scene="1"><div class="obj" id="obj"><div class="tally" id="tally"></div><div class="stamp">SET!</div></div><div class="scene-cap">Collect all <b>4 MONEY</b> cards and you win the set</div></div>
             <div class="scene" data-scene="2"><div class="deal" id="deal"></div></div>
             <div class="scene" data-scene="3"><div class="ask" id="ask"></div><div class="scene-cap" id="askCap">Look directly at them and say it!</div></div>
@@ -255,7 +253,7 @@
       <div class="kicker">Play a Round</div>
       <h2 class="display yl">Help me with…</h2>
       <p>Play a quick round against Smiley, or start a game with family, each on your own phone, with a join code.</p>
-      <p class="note">Full 52-card Gold Edition deck: 12 Best Life sets plus all 4 Action cards (Take Another Turn &amp; Take 2 Cards).</p>
+      <p class="note">48 Best Life cards across 12 sets — classic Go Fish–style play for 2 to 6 players.</p>
     </div>
     <div class="play-stage" id="playStage">
       <div class="stage-bar" id="stageBar">
@@ -270,14 +268,14 @@
         <div class="board-opps solo-them">
           <div class="who-tag" id="tagThem">
             <div class="av"><img src="" data-icon="grin" alt=""></div>
-            <div class="who-txt"><div class="who-head"><b>Smiley</b><span class="turn-pill">Turn</span><span class="bonus-pill" id="themBonus" hidden></span></div><small id="themInfo">7 cards</small></div>
+            <div class="who-txt"><div class="who-head"><b>Smiley</b><span class="turn-pill">Turn</span></div><small id="themInfo">7 cards</small></div>
             <div class="score"><div class="sets-won" id="setsThem"></div><span class="sc-n" id="scoreThem"><b>0</b>sets</span></div>
           </div>
           <div class="hand theirs" id="handThem"></div>
         </div>
         <div class="board-pile pile-wrap" id="pileWrap">
           <div class="pile" id="pile"></div>
-          <div class="pile-lbl"><b id="pileCount">38</b><span>Help Stack</span></div>
+          <div class="pile-lbl"><b id="pileCount">34</b><span>Help Stack</span></div>
         </div>
         <div class="board-status">
           <div class="turn-banner" id="turnBanner" aria-live="polite"></div>
@@ -355,7 +353,7 @@
   <div class="credit"><small>A game by</small><strong>Sandy Kraemer</strong></div>
   <p class="tagline">A new fun game about life, for 2 to 6 players, ages 7 to 107.</p>
   <div class="icons" id="footIcons"></div>
-  <p class="legal"><b>Best Selling Games</b> &middot; Gold Edition &middot; 52 Playing Cards + 48 Connecting Points<br>&copy; 2026 SFK and Associates LLC &middot; BEST LIFE&trade;</p>
+  <p class="legal"><b>Best Selling Games</b> &middot; Gold Edition &middot; 48 Playing Cards + 48 Connecting Points<br>&copy; 2026 SFK and Associates LLC &middot; BEST LIFE&trade;</p>
 </footer>
 </body>
 </html>

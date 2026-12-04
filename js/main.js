@@ -160,19 +160,6 @@
     return slot;
   });
 
-  const actionRow = $('#actionRow');
-  BL.ACTIONS.forEach((a) => {
-    const slot = BL.el('div', 'slot');
-    const c = BL.actionCard(a.id);
-    c.tabIndex = 0;
-    c.setAttribute('role', 'button');
-    const flip = () => c.classList.toggle('flipped');
-    c.addEventListener('click', flip);
-    c.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); flip(); } });
-    slot.append(c, BL.el('div', 'slot-label', `<i style="--c:#d93a2e"></i>Action card <span class="qn">× ${a.count}</span>`));
-    actionRow.append(slot);
-  });
-
   // deal-in animation when the grid first appears
   let dealt = false;
   new IntersectionObserver((es, ob) => {
@@ -321,12 +308,6 @@
         stk.style.transitionDelay = i * 55 + 'ms';
         anat.append(stk);
       });
-      for (let i = 0; i < 4; i++) {
-        const stk = BL.el('div', 'stk act');
-        stk.append(BL.flatAction(i < 2 ? 'turn' : 'take2'));
-        stk.style.transitionDelay = (12 + i) * 55 + 'ms';
-        anat.append(stk);
-      }
       sceneHooks[0] = {};
     }
 
@@ -378,7 +359,7 @@
     {
       const deal = $('#deal');
       deal.innerHTML = `<div class="deal-ctrl"><span class="lbl">How many players?</span><div class="seg" role="group" aria-label="Number of players">${[2, 3, 4, 5, 6].map((n) => `<button type="button" aria-pressed="${n === 4}" data-n="${n}">${n}</button>`).join('')}</div></div>
-        <div class="deal-table"><div class="deal-stack"></div><div class="deal-help"><b>52</b>Help Stack</div></div><div class="scene-cap" id="dealCap"></div>`;
+        <div class="deal-table"><div class="deal-stack"></div><div class="deal-help"><b>48</b>Help Stack</div></div><div class="scene-cap" id="dealCap"></div>`;
       const table = $('.deal-table', deal);
       const stack = $('.deal-stack', deal);
       for (let i = 0; i < 3; i++) stack.append(BL.flatBack());
@@ -389,7 +370,7 @@
       async function doDeal(id) {
         $$('.deal-seat, .fly', table).forEach((e) => e.remove());
         const per = n <= 4 ? 7 : 5;
-        cap.innerHTML = `<b>${n}</b> players → <b>${per}</b> cards each · <b>${52 - n * per}</b> left in the Help Stack`;
+        cap.innerHTML = `<b>${n}</b> players → <b>${per}</b> cards each · <b>${48 - n * per}</b> left in the Help Stack`;
         const seats = [];
         for (let i = 0; i < n; i++) {
           const a = Math.PI / 2 + (i / n) * Math.PI * 2;
@@ -399,7 +380,7 @@
           table.append(s);
           seats.push({ el: s, x, y, n: 0 });
         }
-        let left = 52;
+        let left = 48;
         helpN.textContent = left;
         await sleep(350);
         for (let r = 0; r < per; r++) {
@@ -572,7 +553,7 @@
   // Load the 3D hero (already preloaded in <head> for normal visits; deferred for ?join= invite links)
   const loadHero = () => {
     const s = document.createElement('script');
-    s.src = 'js/hero3d.js?v=2';
+    s.src = 'js/hero3d.js?v=3';
     document.body.appendChild(s);
   };
   if (/[?&]join=/.test(location.search)) {
