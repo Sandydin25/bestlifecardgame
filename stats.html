@@ -123,6 +123,35 @@
     }
     .utm-tip code { color: var(--bl-y); font-family: ui-monospace, SFMono-Regular, monospace; font-size: 11px; }
 
+    /* Sources by day */
+    .sbd { display: flex; flex-direction: column; }
+    .sbd-head, .sbd-row {
+      display: grid; grid-template-columns: 88px minmax(0, 1fr) minmax(0, 1fr);
+      gap: 6px 14px; align-items: baseline; padding: 6px 0; font-size: 12px;
+    }
+    .sbd-head {
+      padding-top: 0; font: 800 10.5px/1 Archivo, sans-serif; text-transform: uppercase;
+      letter-spacing: .07em; color: rgba(245,243,237,.46);
+    }
+    .sbd-row { border-top: 1px solid rgba(255,255,255,.06); }
+    .sbd-day { font-variant-numeric: tabular-nums; font-weight: 700; color: var(--mute); white-space: nowrap; }
+    .sbd-cell { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; min-width: 0; }
+    .sbd-chip {
+      display: inline-flex; align-items: baseline; gap: 4px; padding: 2px 7px; border-radius: 999px;
+      background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.08);
+      font-size: 11.5px; font-weight: 700; color: var(--ink); max-width: 100%; overflow-wrap: anywhere;
+    }
+    .sbd-chip.hi { background: rgba(255,227,26,.12); border-color: rgba(255,227,26,.28); }
+    .sbd-chip i { font-style: normal; font-variant-numeric: tabular-nums; color: var(--bl-y); }
+    .sbd-chip.ref { background: rgba(255,255,255,.045); color: var(--mute); font-family: ui-monospace, SFMono-Regular, monospace; font-size: 11px; }
+    .sbd-chip.ref i { font-family: Archivo, system-ui, sans-serif; color: var(--ink); }
+    .sbd-empty { grid-column: 2 / -1; color: rgba(245,243,237,.4); font-style: italic; }
+    @media (max-width: 680px) {
+      .sbd-head { display: none; }
+      .sbd-row { grid-template-columns: 1fr; gap: 4px; padding: 8px 0; }
+      .sbd-empty { grid-column: auto; }
+    }
+
     /* Game sections */
     .games { display: grid; grid-template-columns: 1fr; gap: 18px; }
     .game-sec {
@@ -220,6 +249,11 @@
           <div class="bars" id="srcBars"></div>
           <div class="utm-tip">Tag promo links with <code>?utm_source=tiktok</code>, <code>instagram</code>, <code>reddit</code>, <code>youtube</code>, or <code>x</code> to track campaigns automatically.</div>
         </div>
+      </div>
+
+      <div class="panel">
+        <h3><span>Sources by Day</span><span id="dailySrcSub" style="font-weight:700;text-transform:none;letter-spacing:0">Last 14 UTC days</span></h3>
+        <div class="sbd" id="dailySrcList"></div>
       </div>
 
       <div class="mkt-row">
@@ -461,6 +495,51 @@
         const srcSum = srcRows.reduce((a, r) => a + r.val, 0);
         txt('srcTotal', `${fmt(srcSum)} tracked sessions`);
         renderBars('srcBars', srcRows.filter((r, i) => r.val > 0 || i < 5));
+
+        const esc = (str) => String(str).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+        const SRC_LABELS = {
+          none: 'Direct (none)',
+          own: 'Own site',
+          google: 'Google / Search',
+          tiktok: 'TikTok',
+          instagram: 'Instagram',
+          reddit: 'Reddit',
+          x: 'X / Twitter',
+          youtube: 'YouTube',
+          facebook: 'Facebook',
+          referral: 'Other Sites',
+        };
+        const topEntries = (obj) =>
+          obj && typeof obj === 'object'
+            ? Object.entries(obj)
+                .filter(([, v]) => typeof v === 'number' && v > 0)
+                .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+            : [];
+
+        const days14Desc = [...days14].reverse();
+        let dailySrcTotal = 0;
+        const sbdHtml = [
+          `<div class="sbd-head"><span>Day (UTC)</span><span>Sources</span><span>Referrer hosts</span></div>`,
+          ...days14Desc.map((d) => {
+            const row = daily[d] || {};
+            const srcs = topEntries(row.src);
+            const refs = topEntries(row.ref);
+            dailySrcTotal += srcs.reduce((a, [, v]) => a + v, 0);
+            if (!srcs.length && !refs.length) {
+              return `<div class="sbd-row"><span class="sbd-day">${d}</span><span class="sbd-empty">no data yet</span></div>`;
+            }
+            const srcChips = srcs.length
+              ? srcs.map(([k, v]) => `<span class="sbd-chip${k !== 'none' && k !== 'own' ? ' hi' : ''}">${esc(SRC_LABELS[k] || k)} <i>${fmt(v)}</i></span>`).join('')
+              : '<span class="sbd-empty" style="grid-column:auto">–</span>';
+            const refChips = refs.length
+              ? refs.map(([k, v]) => `<span class="sbd-chip ref">${esc(k)} <i>${fmt(v)}</i></span>`).join('')
+              : '<span class="sbd-empty" style="grid-column:auto">–</span>';
+            return `<div class="sbd-row"><span class="sbd-day">${d}</span><div class="sbd-cell">${srcChips}</div><div class="sbd-cell">${refChips}</div></div>`;
+          }),
+        ].join('');
+        const sbdEl = document.getElementById('dailySrcList');
+        if (sbdEl) sbdEl.innerHTML = sbdHtml;
+        txt('dailySrcSub', dailySrcTotal ? `Last 14 UTC days · ${fmt(dailySrcTotal)} sessions` : 'Last 14 UTC days');
 
         renderBars('devBars', [
           { label: 'Mobile', val: s.dev_mobile || 0 },

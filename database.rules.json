@@ -10,6 +10,18 @@
     "statsDaily": {
       ".read": true,
       "$day": {
+        "src": {
+          "$k": {
+            ".write": "newData.exists() && $day.matches(/^\\d{4}-\\d{2}-\\d{2}$/) && $k.matches(/^[a-z0-9_-]{1,60}$/)",
+            ".validate": "newData.isNumber() && newData.val() === (data.exists() ? data.val() : 0) + 1"
+          }
+        },
+        "ref": {
+          "$k": {
+            ".write": "newData.exists() && $day.matches(/^\\d{4}-\\d{2}-\\d{2}$/) && $k.matches(/^[a-z0-9_-]{1,60}$/)",
+            ".validate": "newData.isNumber() && newData.val() === (data.exists() ? data.val() : 0) + 1"
+          }
+        },
         "$key": {
           ".write": "newData.exists() && $day.matches(/^\\d{4}-\\d{2}-\\d{2}$/) && $key.matches(/^(visits|dau|newUsers|retUsers|games|bl|og|stt|mm)$/)",
           ".validate": "newData.isNumber() && newData.val() === (data.exists() ? data.val() : 0) + 1"

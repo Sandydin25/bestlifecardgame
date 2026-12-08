@@ -145,13 +145,16 @@
 
         const params = new URLSearchParams(location.search);
         const utm = (params.get('utm_source') || params.get('ref') || '').trim().toLowerCase();
-        let extRef = '';
-        if (!utm && document.referrer) {
+        let refHost = '';
+        let refIsOwn = false;
+        if (document.referrer) {
           try {
             const r = new URL(document.referrer);
-            if (!OWN_HOST.test(r.hostname)) extRef = r.hostname.toLowerCase();
+            refHost = (r.hostname || '').toLowerCase();
+            refIsOwn = !!refHost && OWN_HOST.test(refHost);
           } catch (e) {}
         }
+        const extRef = !utm && refHost && !refIsOwn ? refHost : '';
         const raw = utm || extRef;
         let src = 'src_direct';
         if (raw) {
@@ -165,6 +168,16 @@
           else src = 'src_referral';
         }
         BL.stats.hit(src);
+
+        try {
+          const sanitizeKey = (s) =>
+            (s || '').toLowerCase().replace(/[^a-z0-9_-]/g, '_').slice(0, 60) || 'other';
+          const dailySrc = !utm ? (refIsOwn ? 'own' : !refHost ? 'none' : src.slice(4)) : src.slice(4);
+          const dailyRef = refIsOwn ? 'own' : !refHost ? 'none' : sanitizeKey(refHost);
+          const day = todayUTC();
+          putInc(`statsDaily/${day}/src/${dailySrc}`);
+          putInc(`statsDaily/${day}/ref/${dailyRef}`);
+        } catch (e) {}
       }
     } catch (e) {}
   }
