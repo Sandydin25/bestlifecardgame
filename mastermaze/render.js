@@ -6,7 +6,7 @@
    frames skip all drawing. No WebGL needed. */
 (function () {
   'use strict';
-  var E = window.MMEngine, L = E.LAYOUT, PHYS = E.PHYS, R = L.marble.r, RC = L.cup.r;
+  var E = window.MMEngine, PHYS = E.PHYS;
   var VIS_TILT = 12;            // degrees of visible tilt at full stick (physical max is PHYS.maxTiltDeg)
   var TAU = Math.PI * 2;
 
@@ -59,7 +59,7 @@
     var cvFx = el('canvas', 'mm-cv mm-cv-fx', well);
     var cvLid = el('canvas', 'mm-cv mm-cv-lid', well);
     var glare = el('div', 'mm-glare', well); var glareIn = el('i', '', glare);
-    el('div', 'mm-chute', well);
+    var chuteEl = el('div', 'mm-chute', well);
     var cvPop = el('canvas', 'mm-cv mm-cv-pop', well);
 
     var lidEdge = el('div', 'mm-lidedge', tray);
@@ -81,6 +81,7 @@
     var ctxP = cvPop.getContext('2d');
     var litFull = document.createElement('canvas'), ctxLit = litFull.getContext('2d');
 
+    var B = E.CLASSIC_BOARD, L = B.layout, R = L.marble.r, RC = L.cup.r;
     var px = 0, k = 1;                               // canvas pixels, pixels per board unit
     var pose = { rx: 0, rz: 0, s: 1, x: 0, y: 0 }, poseTo = POSES.play, poseName = 'play';
     var fxList = [];                                 // ring pulses, score pops, sparks, rail glints, gate flashes
@@ -118,6 +119,21 @@
       return POSES[name] || POSES.play;
     }
 
+    function chuteSpan() {
+      var xL = L.start.x - 56, xR = L.start.x + 56;
+      for (var i = 0; i < L.rails.length; i++) {
+        if (L.rails[i].id === 'chuteL') xL = L.rails[i].a[0];
+        else if (L.rails[i].id === 'chuteR') xR = L.rails[i].a[0];
+      }
+      return { xL: xL, xR: xR };
+    }
+    function syncChute() {
+      var sp = chuteSpan(), bw = L.board.w;
+      chuteEl.style.left = (sp.xL / bw * 100).toFixed(3) + '%';
+      chuteEl.style.width = ((sp.xR - sp.xL) / bw * 100).toFixed(3) + '%';
+    }
+    syncChute();
+
     /* ------------------------------------------------------------ sizing */
     function resize() {
       var cssW = well.clientWidth;
@@ -145,6 +161,7 @@
       px = want; k = px / L.board.w;
       [cvBoard, cvRailSh, cvOcc, cvGlow, cvFx, cvLid, cvPop, litFull].forEach(function (c) { c.width = px; c.height = px; });
       hadPop = false;
+      syncChute();
       buildSphere();
       drawBoard(); drawRailShadows(); drawLid(); drawLitFull();
       occDirty = true; lastOccKey = '';
@@ -154,19 +171,19 @@
     /* ------------------------------------------------------------ helpers */
     function unit(ctx) { ctx.setTransform(k, 0, 0, k, 0, 0); }
     function tracePath(ctx, sMax, sMin) {
-      var P = E.PATH.pts, step = E.PATH.step;
+      var P = B.path.pts, step = B.path.step;
       var i0 = sMin ? Math.min(P.length - 1, Math.ceil(sMin / step)) : 0;
       var n = sMax == null ? P.length - 1 : Math.min(P.length - 1, Math.floor(sMax / step));
       ctx.beginPath();
       if (sMin && sMin > 0) {
-        var p0 = E.pathAt(sMin);
+        var p0 = B.pathAt(sMin);
         ctx.moveTo(p0.x, p0.y);
         for (var j = i0; j <= n; j++) ctx.lineTo(P[j].x, P[j].y);
       } else {
         ctx.moveTo(P[0].x, P[0].y);
         for (var i = 1; i <= n; i++) ctx.lineTo(P[i].x, P[i].y);
       }
-      if (sMax != null && n < P.length - 1) { var q = E.pathAt(sMax); ctx.lineTo(q.x, q.y); }
+      if (sMax != null && n < P.length - 1) { var q = B.pathAt(sMax); ctx.lineTo(q.x, q.y); }
     }
     function capsule(ctx, rl, w, style, ox, oy) {
       ctx.beginPath(); ctx.moveTo(rl.a[0] + (ox || 0), rl.a[1] + (oy || 0)); ctx.lineTo(rl.b[0] + (ox || 0), rl.b[1] + (oy || 0));
@@ -188,43 +205,45 @@
     /* ------------------------------------------------------------ the printed board (static) */
     function drawBoard() {
       var c = ctxB, i, g;
+      var BW = L.board.w, BH = L.board.h, uScale = clamp(BW / 1000, 1, 1.24);
       c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, px, px); unit(c);
       // playfield: burnt orange, slightly warmer/brighter toward the upper-left light
-      g = c.createRadialGradient(360, 270, 50, 500, 500, 880);
+      g = c.createRadialGradient(BW * 0.36, BH * 0.27, BW * 0.05, BW * 0.5, BH * 0.5, BW * 0.88);
       g.addColorStop(0, '#EF732A'); g.addColorStop(0.45, '#E2651E'); g.addColorStop(1, '#CC4D14');
-      c.fillStyle = g; c.fillRect(0, 0, 1000, 1000);
+      c.fillStyle = g; c.fillRect(0, 0, BW, BH);
       if (!grain) grain = makeGrain();
       c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 0.45; c.fillStyle = c.createPattern(grain, 'repeat'); c.fillRect(0, 0, px, px); c.restore();
       // subtle base edge AO (stronger tilt-dependent recess shadows live in .mm-esh-*)
-      var edge = 28, sides = [[0, 0, 0, edge], [0, 1000, 0, 1000 - edge], [0, 0, edge, 0], [1000, 0, 1000 - edge, 0]];
+      var edge = 28 * uScale, sides = [[0, 0, 0, edge], [0, BH, 0, BH - edge], [0, 0, edge, 0], [BW, 0, BW - edge, 0]];
       for (i = 0; i < 4; i++) {
         g = c.createLinearGradient(i < 2 ? 0 : sides[i][0], i < 2 ? sides[i][1] : 0, i < 2 ? 0 : sides[i][2], i < 2 ? sides[i][3] : 0);
         g.addColorStop(0, 'rgba(36,7,0,.22)'); g.addColorStop(1, 'rgba(36,7,0,0)');
-        c.fillStyle = g; c.fillRect(0, 0, 1000, 1000);
+        c.fillStyle = g; c.fillRect(0, 0, BW, BH);
       }
-      // soft shadow under the top chute entry port (x=440..552)
+      // soft shadow under the top chute entry port
+      var cs = chuteSpan();
       g = c.createLinearGradient(0, 0, 0, 22);
       g.addColorStop(0, 'rgba(18,4,0,.44)'); g.addColorStop(1, 'rgba(18,4,0,0)');
-      c.fillStyle = g; c.fillRect(444, 0, 104, 22);
+      c.fillStyle = g; c.fillRect(cs.xL + 4, 0, cs.xR - cs.xL - 8, 22);
 
       // the hand-drawn black path
       c.lineJoin = 'round'; c.lineCap = 'round';
-      tracePath(c); c.lineWidth = 11.8; c.strokeStyle = '#0d0a08'; c.stroke();
-      // 25: the thick black ring at the end of the line
-      var fin = E.cupByN(L.finish.n);
+      tracePath(c); c.lineWidth = 11.8 * uScale; c.strokeStyle = '#0d0a08'; c.stroke();
+      // finish cup: the thick black ring at the end of the line
+      var fin = B.cupByN[L.finish.n];
       c.beginPath(); c.arc(fin.x, fin.y, L.finish.ring_r + 2.5, 0, TAU); c.fillStyle = '#0d0a08'; c.fill();
 
-      // START — tucked between the chute rails (x 446..546), close to the top lip
+      // START — tucked between the chute rails, close to the top lip
       c.fillStyle = '#17100b'; c.textAlign = 'center'; c.textBaseline = 'middle';
-      c.font = '600 16.5px Outfit, Helvetica, Arial, sans-serif';
-      var word = 'START', sp = 16.5;
-      for (i = 0; i < word.length; i++) c.fillText(word[i], L.start.x + (i - 2) * sp, 19);
+      c.font = '600 ' + (16.5 * uScale).toFixed(1) + 'px Outfit, Helvetica, Arial, sans-serif';
+      var word = 'START', sp = 16.5 * uScale;
+      for (i = 0; i < word.length; i++) c.fillText(word[i], L.start.x + (i - 2) * sp, 19 * uScale);
 
       // smoky acrylic cups and their printed numbers
       for (i = 0; i < L.cups.length; i++) drawCup(c, L.cups[i]);
-      c.font = '500 30px Outfit, Helvetica, Arial, sans-serif'; c.fillStyle = '#17100b';
+      c.font = '500 ' + Math.round(30 * uScale) + 'px Outfit, Helvetica, Arial, sans-serif'; c.fillStyle = '#17100b';
       for (i = 0; i < L.cups.length; i++) {
-        var cu = L.cups[i], lb = LABELS[cu.n] || [0, 80];
+        var cu = L.cups[i], lb = cu.label || LABELS[cu.n] || [0, 80];
         c.fillText(String(cu.n), cu.x + lb[0], cu.y + lb[1]);
       }
     }
@@ -375,7 +394,7 @@
         var n = L.cups[i].n;
         if (res[n]) key += res[n] === 1 ? 'w' : 'x';
         else if (occ[n]) key += 'o';
-        else key += (prog > 0.5 && prog >= E.GATES[n] - PHYS.gateSlack ? 'l' : '-');
+        else key += (prog > 0.5 && prog >= B.gates[n] - PHYS.gateSlack ? 'l' : '-');
       }
       return key;
     }
@@ -428,7 +447,7 @@
     function drawGlow(game, key) {
       var c = ctxG, i;
       var prog = (game && game.progress) || 0;
-      var atEnd = prog >= E.PATH.length - 2;
+      var atEnd = prog >= B.path.length - 2;
       var isMini = poseName === 'mini';
       c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = 'source-over'; c.clearRect(0, 0, px, px);
 
@@ -727,7 +746,7 @@
 
       var sp = isCaptured
         ? getCapturedSprite(a, b)
-        : getLiveSprite(a, b, (x - 500) / 1000 * 0.2, (y - 500) / 1000 * 0.2, depth);
+        : getLiveSprite(a, b, (x - L.board.w * 0.5) / L.board.w * 0.2, (y - L.board.h * 0.5) / L.board.h * 0.2, depth);
       var dw = sph.D / k * sxScale;
       var dh = sph.D / k * syScale;
       c.drawImage(sp, x - dw / 2, y - dh / 2, dw, dh);
@@ -735,13 +754,15 @@
 
     /* ------------------------------------------------------------ effects */
     function pulse(n, points, onPath) {
-      var cu = E.cupByN(n); if (!cu) return;
+      var cu = B.cupByN[n]; if (!cu) return;
       var pts = onPath ? (points || 0) : 0;
+      var finN = L.finish.n, isFin = n === finN;
+      var t3Min = Math.ceil(finN * 0.52), t2Min = Math.ceil(finN * 0.24);
       if (!onPath) {
         fxList.push({ type: 'ring', x: cu.x, y: cu.y, t: 0, dur: 0.72, style: 'off', maxR: 54 });
         fxList.push({ type: 'pop', x: cu.x, y: cu.y, t: 0, dur: 1.55, text: '0', sub: 'OFF THE PATH', tier: 0 });
-      } else if (pts >= 25) {
-        // Tier 4 (25): grand moment — triple cream/gold shockwave, radial ticks, whole-path flash, larger +25
+      } else if (isFin) {
+        // Tier 4 (finish): grand moment — triple cream/gold shockwave, radial ticks, whole-path flash, larger +finish
         fxList.push({ type: 'ring', x: cu.x, y: cu.y, t: 0, dur: 0.85, style: 'gold', maxR: 92, baseR: L.finish.ring_r + 6 });
         if (!reduced) {
           fxList.push({ type: 'ring', x: cu.x, y: cu.y, t: -0.11, dur: 0.95, style: 'cream', maxR: 112, baseR: L.finish.ring_r + 6 });
@@ -750,15 +771,15 @@
           pathBoost = 1;
         }
         fxList.push({ type: 'pop', x: cu.x, y: cu.y, t: 0, dur: 1.75, text: '+' + pts, sub: '', tier: 4 });
-      } else if (pts >= 13) {
-        // Tier 3 (13–20): cream + orange double ring + radial spark ticks
+      } else if (pts >= t3Min) {
+        // Tier 3 (upper half): cream + orange double ring + radial spark ticks
         fxList.push({ type: 'ring', x: cu.x, y: cu.y, t: 0, dur: 0.76, style: 'cream', maxR: 72 });
         if (!reduced) {
           fxList.push({ type: 'ring', x: cu.x, y: cu.y, t: -0.12, dur: 0.86, style: 'orange', maxR: 86 });
           fxList.push({ type: 'ticks', x: cu.x, y: cu.y, t: 0, dur: 0.50, count: 10, baseR: RC + 10, color: '#FFF1CC' });
         }
         fxList.push({ type: 'pop', x: cu.x, y: cu.y, t: 0, dur: 1.55, text: '+' + pts, sub: '', tier: 3 });
-      } else if (pts >= 6) {
+      } else if (pts >= t2Min) {
         // Tier 2 (6–12): two crisp cream rings
         fxList.push({ type: 'ring', x: cu.x, y: cu.y, t: 0, dur: 0.72, style: 'cream', maxR: 62 });
         if (!reduced) fxList.push({ type: 'ring', x: cu.x, y: cu.y, t: -0.14, dur: 0.82, style: 'cream', maxR: 70 });
@@ -879,34 +900,38 @@
             : (t < 0.12 ? t / 0.12 : t > 0.72 ? 1 - (t - 0.72) / 0.28 : 1);
           var fSize = f.sub ? 56 : (f.tier === 4 ? 78 : f.tier === 3 ? 68 : f.tier === 2 ? 62 : 54);
           var drift = reduced ? 0 : e * 28;
-          // Place clear of marble (R=46) and printed "10" (y=151); cup 10 pops below at +104 u
-          var below = f.sub ? (f.y < 200) : (f.y < 150);
+          // Place clear of marble (R=46) and printed cup number; scale text consistently on larger boards
+          var BW2 = L.board.w, BH2 = L.board.h, uPop = clamp(BW2 / 1000, 1, 1.32);
+          var fSizeS = Math.round(fSize * uPop);
+          var subFont = Math.round(20 * uPop);
+          var below = f.sub ? (f.y < 200 * uPop) : (f.y < 150 * uPop);
           var yy;
           if (below) {
-            var belowBase = reduced ? 122 : 112;
-            yy = clamp(f.y + belowBase + drift * 0.75, 112, f.sub ? 878 : 930);
+            var belowBase = (reduced ? 122 : 112) * Math.min(1.15, uPop);
+            yy = clamp(f.y + belowBase + drift * 0.75, 112, f.sub ? BH2 - 122 * uPop : BH2 - 70 * uPop);
           } else {
-            yy = clamp(f.y - (f.sub ? 114 : 84) - drift, 70, f.sub ? 878 : 930);
+            yy = clamp(f.y - (f.sub ? 114 : 84) * Math.min(1.15, uPop) - drift, 70 * uPop, f.sub ? BH2 - 122 * uPop : BH2 - 70 * uPop);
           }
           cPop.save(); cPop.globalAlpha = a; cPop.textAlign = 'center'; cPop.textBaseline = 'middle'; cPop.lineJoin = 'round';
-          cPop.font = '800 ' + fSize + 'px Unbounded, Outfit, sans-serif';
+          cPop.font = '800 ' + fSizeS + 'px Unbounded, Outfit, sans-serif';
           var textW = cPop.measureText(f.text).width;
           var pillW = 0;
           if (f.sub) {
-            cPop.font = '500 20px "DM Mono", Menlo, monospace';
-            pillW = cPop.measureText(f.sub).width + 32;
-            cPop.font = '800 ' + fSize + 'px Unbounded, Outfit, sans-serif';
+            cPop.font = '500 ' + subFont + 'px "DM Mono", Menlo, monospace';
+            pillW = cPop.measureText(f.sub).width + Math.round(32 * uPop);
+            cPop.font = '800 ' + fSizeS + 'px Unbounded, Outfit, sans-serif';
           }
           var halfW = Math.max(textW * 0.5, pillW * 0.5) + 10;
-          var xx = clamp(f.x, Math.min(500, 60 + halfW), Math.max(500, 940 - halfW));
+          var xx = clamp(f.x, Math.min(BW2 * 0.5, 60 + halfW), Math.max(BW2 * 0.5, BW2 - 60 - halfW));
 
-          cPop.lineWidth = f.tier === 4 ? 15 : 13; cPop.strokeStyle = '#0d0a08'; cPop.strokeText(f.text, xx, yy);
+          cPop.lineWidth = (f.tier === 4 ? 15 : 13) * uPop; cPop.strokeStyle = '#0d0a08'; cPop.strokeText(f.text, xx, yy);
           cPop.fillStyle = f.sub ? '#F3EBDA' : (f.tier === 4 ? '#FFE9A3' : '#FFF1CC');
           cPop.fillText(f.text, xx, yy);
           if (f.sub) {
-            cPop.font = '500 20px "DM Mono", Menlo, monospace';
-            cPop.fillStyle = '#0d0a08'; roundRect(cPop, xx - pillW / 2, yy + 32, pillW, 34, 17); cPop.fill();
-            cPop.fillStyle = '#F3EBDA'; cPop.fillText(f.sub, xx, yy + 50);
+            var pillY = yy + Math.round(34 * uPop), pillH = Math.round(34 * uPop);
+            cPop.font = '500 ' + subFont + 'px "DM Mono", Menlo, monospace';
+            cPop.fillStyle = '#0d0a08'; roundRect(cPop, xx - pillW / 2, pillY, pillW, pillH, pillH * 0.5); cPop.fill();
+            cPop.fillStyle = '#F3EBDA'; cPop.fillText(f.sub, xx, pillY + pillH * 0.53);
           }
           cPop.restore();
         }
@@ -920,6 +945,7 @@
 
     /* ------------------------------------------------------------ per frame */
     function draw(game, dt) {
+      if (game && game.board && game.board !== B) setBoard(game.board);
       if (!px) { resize(); if (!px) return false; }
       dt = clamp(dt || 0, 0, 0.05);
 
@@ -970,7 +996,7 @@
 
       // Build compact state signature to skip idle frames completely (0 canvas clears, 0 putImageData, 0 style writes)
       // the path head only pulses while the marble is actually moving; a marble resting at START costs 0 repaints
-      var rollingHead = poseName !== 'mini' && mb.state === 'rolling' && (Math.abs(mb.vx || 0) + Math.abs(mb.vy || 0)) > 0.5 && progress > 1 && progress < E.PATH.length - 2;
+      var rollingHead = poseName !== 'mini' && mb.state === 'rolling' && (Math.abs(mb.vx || 0) + Math.abs(mb.vy || 0)) > 0.5 && progress > 1 && progress < B.path.length - 2;
       var sig = tx.toFixed(4) + ',' + ty.toFixed(4) + '|' +
         pose.rx.toFixed(2) + ',' + pose.rz.toFixed(2) + ',' + pose.s.toFixed(4) + ',' + pose.x.toFixed(4) + ',' + pose.y.toFixed(4) + '|' +
         mb.state + ',' + (mb.x || 0).toFixed(2) + ',' + (mb.y || 0).toFixed(2) + ',' + (mb.z || 0).toFixed(2) + ',' + (mb.cup || 0) + '|' +
@@ -1082,7 +1108,7 @@
 
       // Comet head glow at frontier (hides at end & mini pose; ~20% tighter diffuse radius on phones)
       if (rollingHead && fadeHold === null) {
-        var hp = E.pathAt(progress);
+        var hp = B.pathAt(progress);
         var pr = 17.5 + (reduced ? 0 : Math.sin(gtime * 7) * 2.4);
         var outerR = pr * (k < 0.9 ? 1.48 : 1.85);
         var midStop = k < 0.9 ? 0.42 : 0.36;
@@ -1193,6 +1219,21 @@
       dirty = true;
     }
 
+    function setBoard(board) {
+      var next = board || E.CLASSIC_BOARD;
+      if (next === B) return;
+      B = next; L = B.layout; R = L.marble.r; RC = L.cup.r;
+      syncChute();
+      if (px) {
+        k = px / L.board.w;
+        buildSphere();
+        drawBoard(); drawRailShadows(); drawLid(); drawLitFull();
+      }
+      resetGlow();
+      clearFx();
+      dirty = true;
+    }
+
     function invalidate() {
       dirty = true;
     }
@@ -1204,12 +1245,13 @@
 
     return {
       el: stage, well: well, tray: tray,
-      resize: resize, draw: draw, setPose: setPose, pulse: pulse, spark: spark,
+      resize: resize, draw: draw, setPose: setPose, setBoard: setBoard, pulse: pulse, spark: spark,
       resetGlow: resetGlow, invalidate: invalidate,
       redraw: function () { if (px) { drawBoard(); drawRailShadows(); drawLid(); drawLitFull(); capDirty = true; liveDirty = true; occDirty = true; glowDirty = true; dirty = true; } },
       clearFx: clearFx,
       setReducedMotion: function (v) { reduced = !!v; dirty = true; },
-      get pose() { return poseName; }
+      get pose() { return poseName; },
+      get board() { return B; }
     };
   }
 

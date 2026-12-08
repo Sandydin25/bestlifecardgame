@@ -729,10 +729,12 @@
       } catch (e) {}
     },
 
-    score: function (points) {
+    score: function (points, maxPts) {
       try {
         if (!isReady()) return;
-        var pts = Math.round(clamp(points, 1, 25));
+        var fin = maxPts > 0 ? maxPts : 25;
+        var pts = Math.round(clamp(points, 1, fin));
+        var ratio = pts / fin;
         var t = ctx.currentTime + 0.05;
         var notes;
         var step;
@@ -740,23 +742,23 @@
         var bright;
         var vol = 0.165;
 
-        if (pts >= 25) {
+        if (pts >= fin) {
           notes = [72, 76, 79, 84];
           step = 0.068;
           dur = 1.15;
           bright = 1.5;
           vol = 0.175;
-        } else if (pts >= 19) {
+        } else if (ratio >= 0.76) {
           notes = [72, 76, 79, 84];
           step = 0.075;
           dur = 0.95;
           bright = 1.2;
-        } else if (pts >= 13) {
+        } else if (ratio >= 0.52) {
           notes = [72, 76, 79];
           step = 0.082;
           dur = 0.85;
           bright = 1.1;
-        } else if (pts >= 7) {
+        } else if (ratio >= 0.28) {
           notes = [72, 79];
           step = 0.092;
           dur = 0.75;

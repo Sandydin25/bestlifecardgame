@@ -20,7 +20,7 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='10' fill='%230b0b0c'/%3E%3Crect x='7' y='7' width='50' height='50' rx='4' fill='%23e2651e'/%3E%3Cpath d='M32 9c0 12-16 6-16 20s20 6 20 18' fill='none' stroke='%230d0a08' stroke-width='4' stroke-linecap='round'/%3E%3Ccircle cx='36' cy='47' r='9' fill='%230b0b0c'/%3E%3Ccircle cx='33' cy='44' r='2.4' fill='%23fff'/%3E%3C/svg%3E">
 <link rel="preload" href="fonts/Unbounded-var.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/Outfit-var.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="mastermaze.css?v=4">
+<link rel="stylesheet" href="mastermaze.css?v=7">
 <link rel="stylesheet" href="tray.css?v=3">
 <script>try{var _f=sessionStorage.getItem('mm-from');if(_f){document.documentElement.classList.add('from-other');sessionStorage.removeItem('mm-from')}}catch(e){}</script>
 </head>
@@ -49,20 +49,25 @@
 
     <div class="t-grid">
       <div class="t-brand">
-        <p class="kicker"><span class="k-num">1972</span><i class="k-rule"></i>The tilt maze</p>
+        <p class="kicker"><span class="k-num" id="titleKickerNum">1972</span><i class="k-rule"></i><span id="titleKickerText">The tilt maze</span></p>
         <h1 id="markText" class="mark" aria-label="Master Maze"><span aria-hidden="true">MASTER</span><span aria-hidden="true">MAZE</span></h1>
-        <p class="lede">Guide five Mazarbles, one at a time, from START to&nbsp;25. <em>Bet you can&rsquo;t play it just once.</em></p>
+        <p class="lede" id="titleLede">Guide five Mazarbles, one at a time, from START to&nbsp;25. <em>Bet you can&rsquo;t play it just once.</em></p>
       </div>
 
       <div class="board-slot t-slot" data-slot="title"></div>
 
       <div class="t-menu">
-        <button class="btn btn-primary" type="button" data-act="solo"><span>Play solo</span><small>5 Mazarbles</small></button>
+        <div class="board-toggle" id="boardToggle" role="group" aria-label="Maze edition">
+          <button class="bt-opt" type="button" data-act="board-classic" aria-pressed="true"><b>Classic</b><small>17 cups</small></button>
+          <button class="bt-opt bt-daily" type="button" data-act="board-daily" aria-pressed="false"><b><i class="bt-dot" aria-hidden="true"></i>Daily Maze</b><small id="dailyTag">Larger &middot; 22 cups</small></button>
+        </div>
+        <button class="btn btn-primary" type="button" data-act="solo"><span id="soloLabel">Play solo</span><small id="soloSub">5 Mazarbles</small></button>
         <div class="btn-row">
           <button class="btn" type="button" data-act="party"><span>Pass &amp; Play</span></button>
           <button class="btn" type="button" data-act="how"><span>How to play</span></button>
         </div>
-        <p class="best-line" id="bestLine" hidden><span>Your best</span><b id="bestVal">0</b><span id="bestAward"></span></p>
+        <p class="best-line" id="bestLine" hidden><span id="bestLabel">Your best</span><b id="bestVal">0</b><span id="bestAward"></span><span class="streak-pill" id="bestStreak" hidden></span></p>
+        <button class="today-jump" id="todayJump" type="button" data-act="today-daily" hidden>Play today&rsquo;s maze &rarr;</button>
       </div>
 
       <p class="credit">Master Maze was created by Sandy F. Kraemer and first published by 3M in 1972.</p>
@@ -104,7 +109,7 @@
     </div>
     <div class="g-score" aria-live="polite" aria-atomic="true">
       <span class="lbl">Total</span>
-      <div class="odo" id="odo" aria-hidden="true"><i class="odo-d"><b></b></i><i class="odo-d"><b></b></i></div>
+      <div class="odo" id="odo" aria-hidden="true"><i class="odo-d odo-h" id="odoH" hidden><b></b></i><i class="odo-d"><b></b></i><i class="odo-d"><b></b></i></div>
       <span class="sr" id="odoSr">0 points</span>
     </div>
     <ol class="rack g-rack" id="rack" aria-label="Mazarbles"></ol>
@@ -148,14 +153,17 @@
         <div class="r-stripes stripes" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
         <span class="r-stamp" aria-hidden="true">Impossible!</span>
         <p class="r-kicker" id="rKicker">Solo &middot; five Mazarbles</p>
-        <div class="r-total"><b id="rTotal">0</b><span>points<br>of 89</span></div>
+        <div class="r-total"><b id="rTotal">0</b><span>points<br>of <span id="rMax">89</span></span></div>
         <p class="r-pre" id="rPre">You have earned the</p>
         <h2 id="rAward" class="r-award">&ldquo;Feather Finger&rdquo; Award</h2>
         <p class="r-quip" id="rQuip"></p>
         <ol class="rack r-rack" id="rRack" aria-label="Your five Mazarbles"></ol>
         <ol class="standings r-standings" id="rStandings" hidden></ol>
         <p class="r-tap" id="rTap" hidden>Tap a player to see their board</p>
-        <p class="r-best" id="rBest"></p>
+        <div class="r-meta-row">
+          <p class="r-best" id="rBest"></p>
+          <button class="r-share" id="rShare" type="button" data-act="share-daily" hidden>Share daily</button>
+        </div>
         <p class="r-recent" id="rRecent" hidden></p>
       </div>
       <div class="r-boardwrap">
@@ -209,7 +217,8 @@
       <li><b>Tilt the maze.</b> <span id="howCtl">Drag anywhere to tilt the tray, or use the arrow keys.</span> Gently: do not jerk or lift the maze.</li>
       <li><b>Follow the path.</b> The black line lights up behind your Mazarble. A cup only pays out once the light has reached it. Cut across the board and the cup pays&nbsp;0.</li>
       <li><b>Drop into a cup</b> to score its number. Once a Mazarble rolls into a cup it stays there, and the next one has to get around it.</li>
-      <li><b>Five Mazarbles, one at a time.</b> Add them up. The best possible is 89, and to the inventor&rsquo;s knowledge the maze cannot be humanly mastered.</li>
+      <li><b>Five Mazarbles, one at a time.</b> Add them up. <span id="howGoal">The best possible is 89, and to the inventor&rsquo;s knowledge the maze cannot be humanly mastered.</span></li>
+      <li><b>Daily Maze.</b> Switch to Daily Maze on the title screen for a fresh, larger 22-cup layout every day&mdash;the same maze for everyone that day, up to 125 points.</li>
     </ol>
     <h3 class="h-sub">Awards</h3>
     <ol class="ladder how-ladder" id="howLadder"></ol>
@@ -245,10 +254,10 @@
 
 <script src="../js/config.js"></script>
 <script src="../js/stats.js?v=6"></script>
-<script src="engine.js?v=5"></script>
-<script src="sound.js?v=4"></script>
+<script src="engine.js?v=8"></script>
+<script src="sound.js?v=5"></script>
 <script src="input.js?v=3"></script>
-<script src="render.js?v=4"></script>
-<script src="game.js?v=5"></script>
+<script src="render.js?v=6"></script>
+<script src="game.js?v=8"></script>
 </body>
 </html>

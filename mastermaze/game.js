@@ -10,14 +10,14 @@
      ticks behind the pause sheet and nothing fires after its screen has gone. */
 (function () {
   'use strict';
-  var E = window.MMEngine, S = window.MMSound, L = E.LAYOUT;
+  var E = window.MMEngine, S = window.MMSound;
   var TEST = /[?&]test\b/.test(location.search);
   var $ = function (q, r) { return (r || document).querySelector(q); };
   var $$ = function (q, r) { return Array.prototype.slice.call((r || document).querySelectorAll(q)); };
   var app = $('#app'), stage = $('#stage'), stick = $('#stick');
   var reducedMQ = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
   var reduced = !!reducedMQ.matches;
-  var MARBLES = L.marble.count;
+  var MARBLES = E.LAYOUT.marble.count;
 
   /* ------------------------------------------------------------ storage */
   var store = {
@@ -27,6 +27,70 @@
   };
   function readBest() { return Math.max(0, Math.min(E.BEST_POSSIBLE, parseInt(store.get('mm-best', 0), 10) || 0)); }
   function readRecent() { var r = store.get('mm-recent', []); return Array.isArray(r) ? r.filter(function (x) { return x && typeof x.t === 'number'; }) : []; }
+  function readDailyDay(key) {
+    var d = store.get('mm-daily-' + key, null);
+    if (!d || typeof d.best !== 'number' || !isFinite(d.best)) return null;
+    return {
+      best: Math.max(0, Math.min(125, Math.floor(d.best) || 0)),
+      plays: Math.max(1, Math.min(9999, Math.floor(d.plays) || 1)),
+      last: Math.max(0, Math.min(125, Math.floor(d.last) || 0)),
+      bestResults: Array.isArray(d.bestResults) ? d.bestResults.slice(0, MARBLES) : null
+    };
+  }
+  function readDailyMeta() {
+    var m = store.get('mm-daily-meta', null), today = E.todayKey();
+    if (!m || typeof m !== 'object') return { bestEver: 0, streak: 0, lastDate: null };
+    var ld = E.parseDateKey(m.lastDate);
+    if (ld && dateDiffDays(today, ld) > 0) ld = null; // ignore corrupt/future stored lastDate
+    var streak = Math.max(0, Math.min(9999, Math.floor(Number(m.streak)) || 0));
+    if (!ld) streak = 0;
+    return { bestEver: Math.max(0, Math.min(125, Math.floor(Number(m.bestEver)) || 0)), streak: streak, lastDate: ld };
+  }
+  function dateDiffDays(a, b) {
+    if (!a || !b) return 9999;
+    var pa = a.split('-'), pb = b.split('-');
+    var ta = Date.UTC(+pa[0], +pa[1] - 1, +pa[2]), tb = Date.UTC(+pb[0], +pb[1] - 1, +pb[2]);
+    return Math.round((tb - ta) / 86400000);
+  }
+  function pruneOldDailyKeys() {
+    try {
+      var keys = [];
+      for (var i = 0; i < localStorage.length; i++) {
+        var k = localStorage.key(i);
+        if (k && k.indexOf('mm-daily-') === 0 && E.parseDateKey(k.slice(9))) keys.push(k);
+      }
+      if (keys.length <= 60) return;
+      keys.sort();
+      for (var j = 0; j < keys.length - 60; j++) localStorage.removeItem(keys[j]);
+    } catch (e) {}
+  }
+  function recordDailyFinish(key, total, results) {
+    var prev = readDailyDay(key), today = E.todayKey();
+    var isToday = key === today;
+    var isBest = !prev || total > prev.best;
+    var dayBest = prev ? Math.max(prev.best, total) : total;
+    var plays = Math.min(9999, prev ? prev.plays + 1 : 1);
+    var ptsArr = results.map(function (r) { return r.points; });
+    var bestResults = isBest ? ptsArr : (prev && prev.bestResults ? prev.bestResults : ptsArr);
+    store.set('mm-daily-' + key, { best: dayBest, plays: plays, last: total, bestResults: bestResults, lastResults: ptsArr });
+    pruneOldDailyKeys();
+    var meta = readDailyMeta();
+    var streak = meta.streak;
+    // Streaks only advance when completing today's real maze (archived or future dates never alter streak)
+    if (isToday) {
+      if (meta.lastDate !== key) {
+        var diff = dateDiffDays(meta.lastDate, key);
+        streak = diff === 1 ? Math.min(9999, meta.streak + 1) : 1;
+        meta.lastDate = key;
+      } else if (streak < 1) {
+        streak = 1;
+      }
+      meta.streak = streak;
+    }
+    meta.bestEver = Math.max(meta.bestEver, dayBest);
+    store.set('mm-daily-meta', meta);
+    return { isBest: isBest, dayBest: dayBest, plays: plays, streak: isToday ? meta.streak : 0, bestEver: meta.bestEver, isToday: isToday };
+  }
   var best = readBest();
 
   /* ------------------------------------------------------------ analytics (never in the demo) */
@@ -34,13 +98,35 @@
   function hit(key) {
     if (st.mode === 'demo') return;
     if (TEST) hits.push(key);
+    // Keep Classic Firebase counters pure (database.rules.json whitelists Classic keys only)
+    if (st.boardKind === 'daily') return;
     try { if (window.BL && BL.stats) BL.stats.hit(key); } catch (e) {}
   }
 
   /* ------------------------------------------------------------ state */
+  var initParams = (function () {
+    var today = E.todayKey();
+    try {
+      var sp = new URLSearchParams(location.search);
+      if (sp.has('daily')) {
+        var v = sp.get('daily');
+        var pinned = E.parseDateKey(v);
+        // Reject future pinned dates (clamp to today so tomorrow's maze cannot be pre-played or fake streaks)
+        if (pinned && dateDiffDays(today, pinned) > 0) pinned = null;
+        return { kind: 'daily', dateKey: pinned || today, pinned: pinned && pinned !== today ? pinned : null };
+      }
+    } catch (e) {}
+    var savedKind = store.raw('mm-board-kind') === 'daily' ? 'daily' : 'classic';
+    return { kind: savedKind, dateKey: today, pinned: null };
+  })();
+
   var st = {
     screen: 'title', mode: 'demo',
-    game: E.createGame(),
+    boardKind: initParams.kind,
+    dailyDate: initParams.dateKey,
+    pinnedDate: initParams.pinned,
+    board: initParams.kind === 'daily' ? E.getDailyBoard(initParams.dateKey) : E.CLASSIC_BOARD,
+    game: null,
     viewGame: null,                   // a finished board shown on the results screen
     players: [], turn: 0, partyCount: 2, shown: 0,
     paused: false, sheet: null,
@@ -51,7 +137,9 @@
     demo: { target: 0, wait: 0, order: [], stuck: 0 },
     count: null, freshWait: null, turnPending: false
   };
+  st.game = E.createGame(st.board);
   var view = window.MMRender.create(stage);
+  view.setBoard(st.board);
   view.setReducedMotion(reduced);
   function viewCall(name) { if (typeof view[name] === 'function') view[name].apply(view, Array.prototype.slice.call(arguments, 1)); }
 
@@ -120,7 +208,7 @@
   }
 
   function setScreen(name, opts) {
-    if (st.screen === 'results' && name !== 'results') { st.count = null; st.viewGame = null; }
+    if (st.screen === 'results' && name !== 'results') { st.count = null; st.viewGame = null; clearShareTimer(); }
     st.screen = name;
     app.setAttribute('data-screen', name);
     app.setAttribute('data-mode', st.mode);
@@ -133,20 +221,33 @@
   function syncInput() { input.setEnabled(live()); app.setAttribute('data-live', live() ? '1' : '0'); }   // gestures are only suppressed on the live board
 
   /* ------------------------------------------------------------ HUD */
-  var odo = $('#odo'), rack = $('#rack'), lamp = $('#lamp'), lampText = $('#lampText'), statusEl = $('#status'), meterFill = $('#meterFill');
+  var odo = $('#odo'), odoH = $('#odoH'), rack = $('#rack'), lamp = $('#lamp'), lampText = $('#lampText'), statusEl = $('#status'), meterFill = $('#meterFill');
   $$('.odo-d b', odo).forEach(function (b) { var h = ''; for (var i = 0; i < 10; i++) h += '<span>' + i + '</span>'; b.innerHTML = h; });
   /* The counter rolls once, smoothly, to the new total; the score is announced once. */
   function setOdo(n, quiet) {
     var d = $$('.odo-d b', odo);
-    d[0].style.setProperty('--n', Math.floor(n / 10) % 10); d[1].style.setProperty('--n', n % 10);
+    if (odoH) odoH.hidden = st.board.bestPossible < 100;
+    if (d.length >= 3) {
+      d[0].style.setProperty('--n', Math.floor(n / 100) % 10);
+      d[1].style.setProperty('--n', Math.floor(n / 10) % 10);
+      d[2].style.setProperty('--n', n % 10);
+    } else {
+      d[0].style.setProperty('--n', Math.floor(n / 10) % 10);
+      d[1].style.setProperty('--n', n % 10);
+    }
     $('#odoSr').textContent = n + (n === 1 ? ' point' : ' points');
     if (!quiet) S.tick();
   }
-  (function () {            // milestone ticks on the path meter: where the big cups' rims light
-    var h = '';
-    [5, 10, 13, 20, 25].forEach(function (n) { h += '<b style="left:' + (Math.max(0, E.GATES[n] - E.PHYS.gateSlack) / E.PATH.length * 100).toFixed(2) + '%" data-n="' + n + '"></b>'; });
+  function buildMeterTicks() {            // milestone ticks on the path meter: where the big cups' rims light
+    var h = '', B = st.board;
+    B.milestones.forEach(function (n) {
+      var g = B.gates[n];
+      if (!isFinite(g)) return;
+      h += '<b style="left:' + (Math.max(0, g - E.PHYS.gateSlack) / B.path.length * 100).toFixed(2) + '%" data-n="' + n + '"></b>';
+    });
     $('#meterTicks').innerHTML = h;
-  })();
+  }
+  buildMeterTicks();
   /* Paused: the wheels stop where they are (mid-roll if need be) and carry on from there. */
   function freezeOdo(on) {
     $$('.odo-d b', odo).forEach(function (b) {
@@ -154,7 +255,10 @@
       else if (b.style.transition) { b.style.transition = ''; void b.offsetWidth; b.style.transform = ''; }   // rolls on from where it stopped
     });
   }
-  function chipClass(r) { return r.points > 0 ? 'done' + (r.points >= 25 ? ' top' : r.points >= 17 ? ' big' : '') : 'zero'; }
+  function chipClass(r) {
+    var fin = st.board.layout.finish.n, big = Math.round(fin * 0.66);
+    return r.points > 0 ? 'done' + (r.points >= fin ? ' top' : r.points >= big ? ' big' : '') : 'zero';
+  }
   function rackHTML(results, liveIndex) {
     var h = '';
     for (var i = 0; i < MARBLES; i++) {
@@ -170,14 +274,14 @@
     if (popIndex != null && rack.children[popIndex]) rack.children[popIndex].classList.add('pop');
   }
   function ladderHTML(total, full) {
-    var cur = total == null ? null : E.awardFor(total);
-    return E.AWARDS.slice().reverse().map(function (a) {
+    var B = st.board, cur = total == null ? null : B.awardFor(total);
+    return B.awards.slice().reverse().map(function (a) {
       return '<li class="' + (cur === a ? 'on' : '') + '" data-tier="' + a.tier + '"><span class="rg">' + awardRange(a) + '</span><span>' + esc(full ? a.label : a.name) + '</span></li>';
     }).join('');
   }
   var ladderTier = -1;
   function drawLadder(fresh) {
-    var el = $('#ladder'), tier = E.awardFor(st.game.total).tier;
+    var el = $('#ladder'), tier = st.board.awardFor(st.game.total).tier;
     el.innerHTML = ladderHTML(st.game.total, false);
     if (!fresh && tier > ladderTier) { var row = $('li.on', el); if (row) row.classList.add('up'); }   // climbed a bracket
     ladderTier = tier;
@@ -188,12 +292,12 @@
   /* The lamp tells the truth about where the marble is: near the lit line or a lit cup (on), or
      strayed (off). After a drop it keeps that drop's verdict until the next marble rolls in. */
   function updateLamp(force) {
-    var g = st.game, on = g.marble.state === 'none' || g.marble.state === 'spawning' ? true : !!g.onPath;
+    var g = st.game, B = st.board, on = g.marble.state === 'none' || g.marble.state === 'spawning' ? true : !!g.onPath;
     if (on !== lampOn || force) { lampOn = on; lamp.setAttribute('data-on', on ? '1' : '0'); lampText.textContent = on ? 'On the path' : 'Off the path'; }
-    var p = Math.round(g.progress / E.PATH.length * 200) / 200;
+    var p = Math.round(g.progress / B.path.length * 200) / 200;
     if (p !== lastMeter) {
       lastMeter = p; meterFill.style.setProperty('--p', p);
-      $$('#meterTicks b').forEach(function (b) { b.classList.toggle('on', g.progress > 0.5 && g.progress >= E.GATES[+b.getAttribute('data-n')] - E.PHYS.gateSlack); });
+      $$('#meterTicks b').forEach(function (b) { b.classList.toggle('on', g.progress > 0.5 && g.progress >= B.gates[+b.getAttribute('data-n')] - E.PHYS.gateSlack); });
     }
   }
   function ctlHint() {
@@ -222,31 +326,146 @@
     $('#pauseSound span').textContent = on ? 'Sound on' : 'Sound off';
   }
 
-  /* ------------------------------------------------------------ title + demo */
+  /* ------------------------------------------------------------ title + board edition + demo */
+  function isArchiveDaily() { return st.boardKind === 'daily' && st.dailyDate !== E.todayKey(); }
+  function refreshDailyDate() {
+    if (st.pinnedDate) return false;
+    var nowKey = E.todayKey();
+    if (nowKey !== st.dailyDate) {
+      st.dailyDate = nowKey;
+      if (st.boardKind === 'daily') st.board = E.getDailyBoard(st.dailyDate);
+      return true;
+    }
+    return false;
+  }
+  function checkMidnightRollover() {
+    if (!refreshDailyDate()) return false;
+    if (st.screen === 'title') {
+      view.setBoard(st.board);
+      refreshBoardChrome();
+      if (st.boardKind === 'daily') demoReset();
+    } else if (st.screen === 'results' && st.boardKind === 'daily') {
+      refreshBoardChrome();
+    }
+    return true;
+  }
+  function refreshBoardChrome() {
+    var daily = st.boardKind === 'daily', arch = isArchiveDaily(), B = st.board, fin = B.layout.finish.n;
+    var dateLbl = E.formatDateKey(st.dailyDate);
+    app.setAttribute('data-board', st.boardKind);
+    var bClassic = $('[data-act="board-classic"]'), bDaily = $('[data-act="board-daily"]');
+    if (bClassic) bClassic.setAttribute('aria-pressed', daily ? 'false' : 'true');
+    if (bDaily) bDaily.setAttribute('aria-pressed', daily ? 'true' : 'false');
+    if ($('#titleKickerNum')) $('#titleKickerNum').textContent = daily ? (arch ? 'Archive' : 'Daily') : '1972';
+    if ($('#titleKickerText')) $('#titleKickerText').textContent = daily ? (dateLbl + ' · ' + B.layout.cups.length + ' cups') : 'The tilt maze';
+    if ($('#dailyTag')) $('#dailyTag').textContent = dateLbl + ' · 22 cups';
+    if ($('#soloLabel')) $('#soloLabel').textContent = daily ? (arch ? 'Play ' + dateLbl + ' maze' : 'Play daily maze') : 'Play solo';
+    if ($('#soloSub')) $('#soloSub').textContent = daily ? (dateLbl + ' · 5 Mazarbles') : '5 Mazarbles';
+    if ($('#titleLede')) {
+      $('#titleLede').innerHTML = daily
+        ? (arch ? esc(dateLbl) + ' archive: larger ' : 'Today\u2019s larger ') + B.layout.cups.length + '-cup maze from START to\u00a0' + fin + '. <em>New layout every day.</em>'
+        : 'Guide five Mazarbles, one at a time, from START to\u00a025. <em>Bet you can\u2019t play it just once.</em>';
+    }
+    if ($('#todayJump')) $('#todayJump').hidden = !arch;
+    stage.setAttribute('aria-label', daily
+      ? 'The Daily Master Maze board for ' + dateLbl + ': a larger orange playfield with a black path from START to cup ' + fin + ', ' + B.layout.cups.length + ' numbered cups and clear rails'
+      : 'The Master Maze board: an orange playfield with a black path from START to cup 25, seventeen numbered cups and clear rails');
+    if ($('#rMax')) $('#rMax').textContent = String(B.bestPossible);
+    if ($('#howGoal')) $('#howGoal').textContent = 'The best possible on this board is ' + B.bestPossible + ', and to the inventor\u2019s knowledge the maze cannot be humanly mastered.';
+    if (odoH) odoH.hidden = B.bestPossible < 100;
+    $('#howLadder').innerHTML = ladderHTML(null, true);
+    buildMeterTicks();
+    refreshBest();
+  }
+  function setBoardKind(kind, dateKey) {
+    var nextKind = kind === 'daily' ? 'daily' : 'classic', today = E.todayKey();
+    if (dateKey && E.parseDateKey(dateKey)) {
+      var parsed = E.parseDateKey(dateKey);
+      // Reject future dates outside ?test mode so normal users cannot pre-play tomorrow
+      if (!TEST && dateDiffDays(today, parsed) > 0) parsed = today;
+      st.dailyDate = parsed;
+      st.pinnedDate = parsed !== today ? parsed : null;
+    } else refreshDailyDate();
+    var nextBoard = nextKind === 'daily' ? E.getDailyBoard(st.dailyDate) : E.CLASSIC_BOARD;
+    var changed = nextKind !== st.boardKind || nextBoard !== st.board;
+    st.boardKind = nextKind;
+    st.board = nextBoard;
+    if (!st.pinnedDate) { try { localStorage.setItem('mm-board-kind', nextKind); } catch (e) {} }
+    view.setBoard(st.board);
+    refreshBoardChrome();
+    if (changed && st.screen === 'title') demoReset();
+  }
+  function jumpToTodayDaily() {
+    st.pinnedDate = null;
+    st.dailyDate = E.todayKey();
+    st.boardKind = 'daily';
+    st.board = E.getDailyBoard(st.dailyDate);
+    try {
+      localStorage.setItem('mm-board-kind', 'daily');
+      if (history.replaceState) {
+        var sp = new URLSearchParams(location.search);
+        if (sp.has('daily')) {
+          sp.delete('daily');
+          var q = sp.toString();
+          history.replaceState(null, '', location.pathname + (q ? '?' + q : '') + location.hash);
+        }
+      }
+    } catch (e) {}
+    view.setBoard(st.board);
+    refreshBoardChrome();
+    if (st.screen === 'title') demoReset();
+  }
   function refreshBest() {
-    $('#bestLine').hidden = !(best > 0);
-    $('#bestVal').textContent = best;
-    $('#bestAward').textContent = best > 0 ? E.awardFor(best).name : '';
+    var streakEl = $('#bestStreak');
+    if (st.boardKind === 'daily') {
+      var d = readDailyDay(st.dailyDate), meta = readDailyMeta(), arch = isArchiveDaily();
+      $('#bestLine').hidden = !(d && d.best > 0);
+      if (d && d.best > 0) {
+        $('#bestLabel').textContent = arch ? ('Best on ' + E.formatDateKey(st.dailyDate)) : 'Today\u2019s best';
+        $('#bestVal').textContent = d.best;
+        $('#bestAward').textContent = st.board.awardFor(d.best).name;
+        if (streakEl) {
+          var showStreak = !arch && meta.streak >= 2;
+          streakEl.hidden = !showStreak;
+          streakEl.textContent = showStreak ? meta.streak + '-day streak' : '';
+        }
+      } else if (streakEl) {
+        streakEl.hidden = true;
+      }
+    } else {
+      $('#bestLine').hidden = !(best > 0);
+      $('#bestLabel').textContent = 'Your best';
+      $('#bestVal').textContent = best;
+      $('#bestAward').textContent = best > 0 ? E.awardFor(best).name : '';
+      if (streakEl) { streakEl.hidden = true; streakEl.textContent = ''; }
+    }
   }
   // another tab finished a better game: take it (never lower)
   window.addEventListener('storage', function (e) {
-    if (e.key && e.key !== 'mm-best') return;
-    var b = readBest(); if (b > best) { best = b; refreshBest(); }
+    if (e.key && e.key !== 'mm-best' && e.key !== 'mm-daily-' + st.dailyDate && e.key !== 'mm-daily-meta') return;
+    var b = readBest(); if (b > best) best = b;
+    refreshBest();
   });
   function demoReset() {
-    st.game = E.createGame();
-    st.demo.order = [3, 5, 8, 12, 9, 13, 20, 17, 25, 11, 7].sort(function () { return Math.random() - 0.5; });
+    var B = st.board;
+    st.game = E.createGame(B);
+    view.setBoard(B);
+    var pool = B.layout.cups.filter(function (c) { return c.n >= 3; }).map(function (c) { return c.n; });
+    st.demo.order = pool.sort(function () { return Math.random() - 0.5; });
     st.demo.wait = 0.5; st.demo.target = 0; st.demo.stuck = 0;
     view.clearFx(); viewCall('resetGlow');
-    if (reduced) { [5, 12, 20].forEach(function (n) { st.game.dropInto(n); st.game.stepN(400); }); st.game.takeEvents(); }
+    if (reduced) {
+      var picks = [B.layout.cups[Math.floor(B.layout.cups.length * 0.25)].n, B.layout.cups[Math.floor(B.layout.cups.length * 0.58)].n, B.layout.cups[B.layout.cups.length - 2].n];
+      picks.forEach(function (n) { st.game.dropInto(n); st.game.stepN(400); }); st.game.takeEvents();
+    }
   }
   function demoStep(dt) {
-    var g = st.game, d = st.demo;
+    var g = st.game, d = st.demo, fin = st.board.layout.finish.n;
     if (reduced) return;
     if (g.done) { d.wait += dt; if (d.wait > 3.2) demoReset(); return; }
     if (g.canLaunch()) {
       d.wait -= dt;
-      if (d.wait <= 0) { d.target = d.order.pop() || 25; while (g.occupied[d.target] && d.order.length) d.target = d.order.pop(); g.launch(); d.stuck = 0; }
+      if (d.wait <= 0) { d.target = d.order.pop() || fin; while (g.occupied[d.target] && d.order.length) d.target = d.order.pop(); g.launch(); d.stuck = 0; }
       g.step(dt); return;
     }
     var a = E.autopilot(g, d.target, { speed: 330 });
@@ -256,13 +475,15 @@
       if (ev[i].type === 'capture') view.pulse(ev[i].cup, ev[i].points, ev[i].onPath);
       else if (ev[i].type === 'settled') d.wait = 0.9;
     }
-    d.stuck += dt; if (d.stuck > 45) demoReset();        // the autopilot is no master either
+    d.stuck += dt; if (d.stuck > (st.boardKind === 'daily' ? 60 : 45)) demoReset();        // the autopilot is no master either
   }
   function goTitle() {
     clearTimers(); closeSheet(true);
     freezeOdo(false); st.freshWait = null; st.turnPending = false;
     st.mode = 'demo'; st.paused = false; st.players = []; st.testTilt = null; st.testAuto = 0; st.startPending = null; st.ctlPending = null; st.awaitingLaunch = false; st.turnToken++;
-    demoReset(); refreshBest();
+    refreshDailyDate();
+    refreshBoardChrome();
+    demoReset();
     setScreen('title');
     S.roll(0, 0);
   }
@@ -271,15 +492,21 @@
   function player() { return st.players[st.turn]; }
   function startSolo() {
     clearTimers();
+    var rolled = refreshDailyDate();
+    if (rolled) refreshBoardChrome();
     st.mode = 'solo'; st.players = [{ name: 'You' }]; st.turn = 0; st.ctlKind = null; st.ctlPending = null;
-    st.startPending = 'mm_soloStarted';
+    st.startPending = st.boardKind === 'daily' ? 'mm_dailyStarted' : 'mm_soloStarted';
+    st.rolledNote = rolled && st.boardKind === 'daily';
     maybeAskTilt(beginTurn);
   }
   function startParty(names) {
     clearTimers();
+    var rolled = refreshDailyDate();
+    if (rolled) refreshBoardChrome();
     st.mode = 'party'; st.turn = 0; st.ctlKind = null; st.ctlPending = null;
     st.players = names.map(function (n) { return { name: n }; });
-    st.startPending = 'mm_partyStarted';
+    st.startPending = st.boardKind === 'daily' ? 'mm_dailyPartyStarted' : 'mm_partyStarted';
+    st.rolledNote = rolled && st.boardKind === 'daily';
     maybeAskTilt(showHandoff);
   }
   /* On a phone, offer real tilt the first time; remember the answer. iOS needs the permission
@@ -313,11 +540,16 @@
   function beginTurn(isRestart, waitFresh) {
     clearTimers();
     st.turnToken++;
-    st.game = E.createGame(); st.paused = false; st.testTilt = null; st.testAuto = 0; st.viewGame = null; st.farthest = 0;
+    st.game = E.createGame(st.board); st.paused = false; st.testTilt = null; st.testAuto = 0; st.viewGame = null; st.farthest = 0;
+    view.setBoard(st.board);
     input.resetFirstUse(); view.clearFx(); viewCall('resetGlow');
     if (st.mode === 'party' && isRestart !== true) st.turnPending = true;            // counted once, when this turn's first marble rolls
     st.freshWait = waitFresh && input.tiltState === 'on' ? { left: 1.5 } : null;
-    $('#gWho').innerHTML = st.mode === 'party' ? '<b>' + esc(player().name) + '</b> &middot; ' + (st.turn + 1) + ' of ' + st.players.length : '<b>Solo</b>';
+    var daily = st.boardKind === 'daily', dLbl = E.formatDateKey(st.dailyDate);
+    $('#gWho').innerHTML = st.mode === 'party'
+      ? '<b>' + esc(player().name) + '</b> &middot; ' + (daily ? 'Daily &middot; ' : '') + (st.turn + 1) + ' of ' + st.players.length
+      : (daily ? '<b>Daily</b> &middot; ' + esc(dLbl) : '<b>Solo</b>');
+    buildMeterTicks();
     setOdo(0, true); drawRack(); ladderTier = -1; drawLadder(true); refreshTiltKeys();
     lampOn = null; lastMeter = -1; updateLamp(true);
     $('#hint').classList.remove('gone');
@@ -325,6 +557,7 @@
     st.awaitingLaunch = false;
     if (st.permWait) setStatus('Waiting for motion permission…');          // nothing rolls behind the prompt
     else if (st.freshWait) setStatus('Hold steady: <b>setting level…</b>');
+    else if (st.rolledNote) { st.rolledNote = false; setStatus('New day — <b>' + esc(dLbl) + ' maze!</b>'); }
     else setStatus(marbleLine());
     later(reduced ? 250 : 950, launchNext);
   }
@@ -386,7 +619,7 @@
         S.drop(); S.haptic(e.onPath ? [18, 40, 12] : 30);
         view.pulse(e.cup, e.points, e.onPath);
         drawRack(e.index); drawLadder(); updateLamp(true);
-        if (e.onPath) { setStatus('<b>+' + e.points + '</b> in cup ' + e.cup + '.'); S.score(e.points); setOdo(g.total); }
+        if (e.onPath) { setStatus('<b>+' + e.points + '</b> in cup ' + e.cup + '.'); S.score(e.points, (g.board || st.board).layout.finish.n); setOdo(g.total); }
         else { setStatus('<b>Off the path.</b> Cup ' + e.cup + ' pays 0.'); S.offPath(); }
         if (g.results.length >= MARBLES) commitTurn();        // the fifth score is safe the moment it is recorded
       } else if (e.type === 'settled') {
@@ -399,21 +632,28 @@
   }
   /* Exactly once per finished player-game, on the engine's gameover. */
   function commitTurn() {
-    var g = st.game, p = player();
+    var g = st.game, p = player(), B = g.board || st.board;
     if (!p || p.done || g.results.length < MARBLES) return;
-    var aw = E.awardFor(g.total);
+    var aw = B.awardFor(g.total);
     p.done = true; p.total = g.total; p.results = g.results.slice(); p.award = aw;
-    p.board = { occupied: Object.keys(g.occupied).map(Number), progress: Math.max(st.farthest || 0, g.progress) };
+    p.board = { occupied: Object.keys(g.occupied).map(Number), progress: Math.max(st.farthest || 0, g.progress), ref: B };
     hit('mm_aw' + aw.key);
     if (st.mode === 'solo') {
-      hit('mm_soloFinished');
-      best = Math.max(best, readBest());                     // another tab may have raised it
-      p.isBest = g.total > best;
-      if (p.isBest) { best = g.total; hit('mm_newBest'); }
-      store.set('mm-best', best);
-      var recent = readRecent(); recent.unshift({ t: g.total, d: Date.now() }); store.set('mm-recent', recent.slice(0, 8));
+      if (B.kind === 'daily') {
+        hit('mm_dailyFinished');
+        var rec = recordDailyFinish(B.dateKey || st.dailyDate, g.total, g.results);
+        p.isBest = rec.isBest;
+        p.dailyRec = rec;
+      } else {
+        hit('mm_soloFinished');
+        best = Math.max(best, readBest());                     // another tab may have raised it
+        p.isBest = g.total > best;
+        if (p.isBest) { best = g.total; hit('mm_newBest'); }
+        store.set('mm-best', best);
+        var recent = readRecent(); recent.unshift({ t: g.total, d: Date.now() }); store.set('mm-recent', recent.slice(0, 8));
+      }
     } else if (st.turn >= st.players.length - 1) {
-      hit('mm_partyFinished');
+      hit(B.kind === 'daily' ? 'mm_dailyPartyFinished' : 'mm_partyFinished');
     }
   }
   function afterTurn() {
@@ -458,12 +698,14 @@
   /* ------------------------------------------------------------ results */
   /* A read-only board for the renderer: the cups a player filled and how far their last light got. */
   function boardOf(p) {
+    var B = (p.board && p.board.ref) || st.board;
     var occ = {}; (p.board ? p.board.occupied : []).forEach(function (n) { occ[n] = true; });
-    return { tilt: { x: 0, y: 0 }, marble: { state: 'none', x: L.start.x, y: -99, vx: 0, vy: 0, z: 0, cup: 0, contact: 0 }, occupied: occ, results: p.results || [], progress: p.board ? p.board.progress : 0, onPath: true, bumps: [], time: 0, total: p.total || 0 };
+    return { board: B, tilt: { x: 0, y: 0 }, marble: { state: 'none', x: B.layout.start.x, y: -99, vx: 0, vy: 0, z: 0, cup: 0, contact: 0 }, occupied: occ, results: p.results || [], progress: p.board ? p.board.progress : 0, onPath: true, bumps: [], time: 0, total: p.total || 0 };
   }
   function showBoard(i) {
     var p = st.players[i]; if (!p || !p.done) return;
     st.shown = i; st.viewGame = boardOf(p);
+    view.setBoard(st.viewGame.board);
     view.clearFx(); viewCall('resetGlow'); viewCall('invalidate');
     $('#rWhose').hidden = st.mode !== 'party';
     $('#rWhose').innerHTML = '<b>' + esc(p.name) + '</b>&rsquo;s board &middot; ' + p.results.map(function (r) { return r.points; }).join(' + ') + ' = ' + p.total;
@@ -473,17 +715,53 @@
       else rows.forEach(function (b) { var on = +b.getAttribute('data-i') === i; b.setAttribute('aria-pressed', on ? 'true' : 'false'); b.parentNode.classList.toggle('cur', on); });   // in place: focus stays put
     }
   }
+  var SHARE_LBL = 'Share daily', shareTimer = null;
+  function clearShareTimer() {
+    if (shareTimer) { clearTimeout(shareTimer); shareTimer = null; }
+  }
+  function shareDailyResult(btn) {
+    var p = player();
+    if (!p || !p.done) return;
+    var B = (p.board && p.board.ref) || st.board;
+    var dKey = B.dateKey || st.dailyDate, dLbl = E.formatDateKey(dKey);
+    var shots = p.results.map(function (r) { return r.points; }).join(' + ');
+    var text = 'Master Maze Daily (' + dLbl + '): ' + p.total + '/' + B.bestPossible + ' — ' + p.award.name + ' [' + shots + ']';
+    var url = location.origin + location.pathname + '?daily=' + dKey;
+    var showMsg = function (lbl) {
+      if (!btn) return;
+      clearShareTimer();
+      btn.textContent = lbl;
+      shareTimer = setTimeout(function () { shareTimer = null; if (btn) btn.textContent = SHARE_LBL; }, 2200);
+    };
+    var copyFallback = function () {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text + '\n' + url).then(function () { showMsg('Copied!'); }, function () { showMsg('Copy unavailable'); });
+      } else {
+        showMsg('Copy unavailable');
+      }
+    };
+    if (navigator.share) {
+      navigator.share({ title: 'Master Maze Daily · ' + dLbl, text: text, url: url }).catch(function (err) {
+        if (err && err.name === 'AbortError') return;
+        copyFallback();
+      });
+      return;
+    }
+    copyFallback();
+  }
   function showResults() {
-    var scr = $('#resultsScreen'), party = st.mode === 'party', p, aw, total;
+    var scr = $('#resultsScreen'), party = st.mode === 'party', daily = st.boardKind === 'daily', arch = isArchiveDaily(), dLbl = E.formatDateKey(st.dailyDate), p, aw, total;
+    clearShareTimer();
+    if ($('#rMax')) $('#rMax').textContent = String(st.board.bestPossible);
     if (party) {
       var order = ranked(); p = order[0].p; total = p.total; aw = p.award;
       var tied = order.filter(function (o) { return o.rank === 1; });
-      $('#rKicker').textContent = 'Pass & Play · ' + st.players.length + ' players';
+      $('#rKicker').textContent = (daily ? 'Daily Pass & Play · ' + dLbl + ' · ' : 'Pass & Play · ') + st.players.length + ' players';
       $('#rPre').textContent = tied.length > 1 ? (tied.length === 2 ? tied[0].p.name + ' and ' + tied[1].p.name + ' share the maze and the' : tied.length + ' players share the maze and the') : p.name + ' takes the maze and the';
       st.shown = order[0].i;
     } else {
       p = player(); total = p.total; aw = p.award; st.shown = st.turn;
-      $('#rKicker').textContent = 'Solo · five Mazarbles';
+      $('#rKicker').textContent = daily ? ('Daily · ' + dLbl + ' · five Mazarbles') : 'Solo · five Mazarbles';
       $('#rPre').textContent = 'You have earned the';
     }
     $('#rStandings').hidden = !party; $('#rRack').hidden = party; $('#rTap').hidden = !party;
@@ -492,10 +770,31 @@
     $('#rAward').textContent = aw.label;
     $('#rQuip').textContent = aw.quip;
     $('#rBest').hidden = party;
-    $('#rBest').innerHTML = party ? '' : (p.isBest ? '<b>New best</b>' : '') + 'Personal best ' + best;
-    var rec = party ? [] : readRecent().slice(1, 6).map(function (r) { return r.t; });
-    $('#rRecent').hidden = !rec.length;
-    $('#rRecent').textContent = rec.length ? 'Recent: ' + rec.join(' · ') : '';
+    if (party) {
+      $('#rBest').innerHTML = '';
+      $('#rRecent').hidden = true;
+      $('#rRecent').textContent = '';
+    } else if (daily) {
+      var dr = p.dailyRec || readDailyDay(st.dailyDate) || { dayBest: total, plays: 1, streak: 0 };
+      var dBestVal = dr.dayBest != null ? dr.dayBest : dr.best;
+      $('#rBest').innerHTML = arch
+        ? (p.isBest ? '<b>New best</b>' : '') + 'Best on ' + esc(dLbl) + ' ' + dBestVal
+        : (p.isBest ? '<b>New daily best</b>' : '') + 'Today\u2019s best ' + dBestVal;
+      var info = [];
+      if (dr.plays > 1) info.push('Attempt #' + dr.plays + (arch ? '' : ' today'));
+      if (!arch && dr.streak >= 2) info.push(dr.streak + '-day streak');
+      $('#rRecent').hidden = !info.length;
+      $('#rRecent').textContent = info.join(' · ');
+    } else {
+      $('#rBest').innerHTML = (p.isBest ? '<b>New best</b>' : '') + 'Personal best ' + best;
+      var rec = readRecent().slice(1, 6).map(function (r) { return r.t; });
+      $('#rRecent').hidden = !rec.length;
+      $('#rRecent').textContent = rec.length ? 'Recent: ' + rec.join(' · ') : '';
+    }
+    if ($('#rShare')) {
+      $('#rShare').hidden = !daily || party;
+      $('#rShare').textContent = SHARE_LBL;
+    }
     scr.setAttribute('data-tier', aw.tier); app.setAttribute('data-tier', aw.tier);
     scr.classList.remove('show', 'reveal');
     showBoard(st.shown);
@@ -599,7 +898,7 @@
   function act(name, ev, el) {
     S.unlock();
     trigger = el || null;
-    var need = { solo: 'title', party: 'title', fewer: 'setup', more: 'setup', 'party-go': 'setup', ready: 'handoff', again: 'results', board: 'results', pause: 'game', zero: 'game', tilt: 'game' }[name];
+    var need = { solo: 'title', party: 'title', 'board-classic': 'title', 'board-daily': 'title', 'today-daily': 'title', fewer: 'setup', more: 'setup', 'party-go': 'setup', ready: 'handoff', again: 'results', board: 'results', 'share-daily': 'results', pause: 'game', zero: 'game', tilt: 'game' }[name];
     if (need && st.screen !== need) return;
     if (need && st.sheet && !(name === 'zero' && st.sheet === 'pause')) return;
     if ((name === 'resume' || name === 'restart' || name === 'quit') && st.sheet !== 'pause') return;
@@ -609,6 +908,10 @@
     var f;
     switch (name) {
       case 'sound': S.setEnabled(!S.isEnabled()); refreshSound(); S.click(); return;
+      case 'board-classic': S.click(); return setBoardKind('classic');
+      case 'board-daily': S.click(); return setBoardKind('daily');
+      case 'today-daily': S.click(); return jumpToTodayDaily();
+      case 'share-daily': S.click(); return shareDailyResult(el);
       case 'solo': S.click(); return startSolo();
       case 'party': S.click(); st.partyCount = Math.max(2, Math.min(6, st.partyCount)); st.mode = 'demo'; drawNames(); return setScreen('setup');
       case 'fewer': S.click(); st.partyCount = Math.max(2, st.partyCount - 1); return drawNames();
@@ -625,7 +928,7 @@
       case 'resume': S.click(); return resume();
       case 'restart': S.click(); sheetReturn = null; closeSheet(true); st.paused = false; freezeOdo(false);
         if (st.mode === 'party' && player() && player().done) { clearTimers(); return afterTurn(); }   // "Continue": this turn is already in the book
-        if (st.mode === 'solo') { st.players = [{ name: 'You' }]; st.turn = 0; st.startPending = 'mm_soloStarted'; st.ctlKind = null; st.ctlPending = null; }   // a fresh game, a fresh record
+        if (st.mode === 'solo') { st.players = [{ name: 'You' }]; st.turn = 0; st.startPending = st.boardKind === 'daily' ? 'mm_dailyStarted' : 'mm_soloStarted'; st.ctlKind = null; st.ctlPending = null; }   // a fresh game, a fresh record
         return beginTurn(true);
       case 'quit': S.click(); return goTitle();
       case 'menu': S.click(); return goTitle();
@@ -719,13 +1022,17 @@
   })();
 
   /* ------------------------------------------------------------ frame loop */
-  var lastT = 0, rafId = 0, hidden = !!document.hidden;
+  var lastT = 0, rafId = 0, hidden = !!document.hidden, dateCheckAcc = 0;
   function frame(t) {
     rafId = 0;
     if (hidden) return;
     rafId = requestAnimationFrame(frame);
     var dt = lastT ? Math.min(0.05, (t - lastT) / 1000) : 1 / 60; lastT = t;
     tickTimers(dt); tickCount(dt); tickFresh(dt);
+    if (st.screen === 'title' && !st.pinnedDate) {
+      dateCheckAcc += dt;
+      if (dateCheckAcc >= 15) { dateCheckAcc = 0; checkMidnightRollover(); }
+    }
     var g = st.game;
     if (st.screen === 'game') {
       input.update(dt);
@@ -763,7 +1070,7 @@
       S.roll(0, 0);
       if (st.screen === 'game' && !st.paused && !st.sheet) pause();
       S.suspend();
-    } else { S.resume(); startLoop(); }
+    } else { S.resume(); checkMidnightRollover(); startLoop(); }
   });
   window.addEventListener('pagehide', function () { S.roll(0, 0); });
   // a screen that scrolls (six-player results on a small phone) carries the board with it
@@ -781,20 +1088,23 @@
   Object.defineProperty(MM, 'state', {
     enumerable: true,
     get: function () {
-      var g = st.game, mb = g.marble;
+      var g = st.game, mb = g.marble, B = st.board;
+      var dRec = readDailyDay(st.dailyDate), dMeta = readDailyMeta();
       return {
         mode: st.mode, screen: st.screen, paused: st.paused, sheet: st.sheet,
+        boardKind: st.boardKind, boardId: B.id, dailyDate: st.dailyDate, bestPossible: B.bestPossible,
         marbleIndex: g.marbleIndex,
         results: g.results.map(function (r) { return { cup: r.cup, points: r.points, onPath: r.onPath }; }),
         total: g.total, done: g.done,
         marble: { state: mb.state, x: mb.x, y: mb.y, vx: mb.vx, vy: mb.vy, cup: mb.cup },
         tilt: { x: g.tilt.x, y: g.tilt.y }, tiltDeg: { x: g.tilt.x * E.PHYS.maxTiltDeg, y: g.tilt.y * E.PHYS.maxTiltDeg },
-        progress: g.progress, pathLength: E.PATH.length, onPath: g.onPath, lamp: lampOn !== false,
+        progress: g.progress, pathLength: B.path.length, onPath: g.onPath, lamp: lampOn !== false,
         occupied: Object.keys(g.occupied).map(Number).sort(function (a, b) { return a - b; }),
         player: st.mode === 'party' && st.players[st.turn] ? st.players[st.turn].name : null, turn: st.turn,
         players: st.players.map(function (p) { return { name: p.name, total: p.done ? p.total : null, award: p.done ? p.award.label : null }; }),
         shownBoard: st.viewGame ? { player: st.players[st.shown] ? st.players[st.shown].name : null, occupied: Object.keys(st.viewGame.occupied).map(Number).sort(function (a, b) { return a - b; }), total: st.viewGame.total } : null,
-        best: best, control: st.ctlKind, inputMode: input.mode, sound: S.isEnabled(),
+        best: best, dailyBest: dRec ? dRec.best : 0, dailyStreak: dMeta.streak,
+        control: st.ctlKind, inputMode: input.mode, sound: S.isEnabled(),
         waitingForPermission: !!st.permWait, waitingForSample: !!st.freshWait, awaitingLaunch: !!st.awaitingLaunch, counting: !!st.count, timers: st.timers.length, looping: !!rafId
       };
     }
@@ -806,6 +1116,7 @@
     MM.dropInto = function (n, offPath) { if (st.screen !== 'game' || st.paused) return false; var ok = st.game.dropInto(n, !!offPath); if (ok) onEvents(st.game.takeEvents()); return ok; };
     MM.advance = function (seconds) { if (st.screen !== 'game') return; var n = Math.round(seconds * 240); for (var i = 0; i < n; i += 4) { applyTilt(st.game); onEvents(st.game.stepN(4)); } };
     MM.auto = function (n) { st.testAuto = n || 0; };
+    MM.setBoardKind = function (kind, dateKey) { setBoardKind(kind, dateKey); };
     MM.hits = hits;
     MM.engine = E;
     MM.input = input;
@@ -816,7 +1127,7 @@
 
   /* ------------------------------------------------------------ go */
   refreshSound(); refreshTiltKeys(); drawNames();
-  demoReset(); refreshBest();
+  refreshBoardChrome(); demoReset();
   setScreen('title', { snap: true });
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { placeStage(false); }).catch(function () {});
   window.addEventListener('load', function () { placeStage(false); });
