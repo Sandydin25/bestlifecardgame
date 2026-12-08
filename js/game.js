@@ -21,11 +21,56 @@
   const tagYou = $('#tagYou'), tagThem = $('#tagThem');
   const youInfo = $('#youInfo'), themInfo = $('#themInfo');
   const startScreen = $('#startScreen'), endScreen = $('#endScreen');
+  const smileyAv = $('#smileyAv'), menuSmileyIco = $('#menuSmileyIco'), menuMultiIco = $('#menuMultiIco'), endBot = $('#endBot');
 
   for (let i = 0; i < 4; i++) pileEl.append(BL.card('money', { cls: 'down', label: false }));
   pileEl.setAttribute('aria-hidden', 'true');
   handThem.setAttribute('aria-hidden', 'true');
   board.tabIndex = -1;
+
+  // Mount the animated Smiley Bot and non-emoji multiplayer icon
+  if (smileyAv) smileyAv.innerHTML = BL.smileyBotHTML('idle');
+  if (menuSmileyIco) menuSmileyIco.innerHTML = BL.smileyBotHTML('idle');
+  if (menuMultiIco) menuMultiIco.innerHTML = BL.multiIconHTML();
+
+  let smileyMood = 'idle', smileyMoodT = 0;
+  function setSmileyMood(mood = 'idle', revertMs = 0) {
+    clearTimeout(smileyMoodT);
+    smileyMoodT = 0;
+    smileyMood = mood;
+    const bots = [
+      smileyAv && smileyAv.querySelector('.smiley-bot'),
+      turnBanner.querySelector('.tb-bot .smiley-bot'),
+      ...board.querySelectorAll('.action-spot .as-bot .smiley-bot'),
+    ];
+    bots.forEach((b) => { if (b) b.dataset.mood = mood; });
+    if (revertMs > 0) {
+      smileyMoodT = setTimeout(() => {
+        smileyMoodT = 0;
+        if (G && G.done) return;
+        setSmileyMood('idle');
+      }, D(revertMs));
+    }
+  }
+  BL.setSmileyMood = setSmileyMood;
+
+  const menuSmileyCard = $('#menuSmileyCard');
+  if (menuSmileyCard && menuSmileyIco) {
+    const setMenuMood = (m) => { const b = menuSmileyIco.querySelector('.smiley-bot'); if (b) b.dataset.mood = m; };
+    menuSmileyCard.addEventListener('pointerenter', () => setMenuMood('happy'));
+    menuSmileyCard.addEventListener('pointerleave', () => setMenuMood('idle'));
+    menuSmileyCard.addEventListener('focusin', () => setMenuMood('happy'));
+    menuSmileyCard.addEventListener('focusout', () => setMenuMood('idle'));
+  }
+  if (smileyAv) {
+    smileyAv.addEventListener('click', () => {
+      if (G && G.done) return;
+      const prev = smileyMood === 'happy' ? 'idle' : smileyMood;
+      setSmileyMood('happy');
+      clearTimeout(smileyMoodT);
+      smileyMoodT = setTimeout(() => { if (!G || !G.done) setSmileyMood(prev); }, D(950));
+    });
+  }
 
   let G = null, gameId = 0, starting = false, kbd = false;
   // ?fast speeds everything up (used for automated play-testing)
@@ -316,7 +361,12 @@
     cur.el.classList.add('out');
     setTimeout(() => cur.el.remove(), 230);
   }
-  function showAction({ boardEl, set, byName, byAv, targetName, targetAv, headline, result = '', good = false, wait = false, cp = '', hold = 2600 }) {
+  function spotAvHTML(av, botMood) {
+    if (!av) return '';
+    if (av === 'smiley') return `<span class="as-bot">${BL.smileyBotHTML(botMood || smileyMood || 'idle')}</span>`;
+    return `<img src="${BL.iconURI(av)}" alt="">`;
+  }
+  function showAction({ boardEl, set, byName, byAv = '', targetName, targetAv = '', headline, result = '', good = false, wait = false, cp = '', hold = 2600, botMood = '' }) {
     const b = boardEl || (board.hidden ? oboard : board);
     const prev = spotMap.get(b);
     if (prev) { clearTimeout(prev.timer); prev.el.remove(); spotMap.delete(b); }
@@ -325,8 +375,8 @@
     el.setAttribute('role', 'status');
     el.setAttribute('aria-live', 'polite');
     const whoHTML = targetName
-      ? `<img src="${BL.iconURI(byAv || 'grin')}" alt=""><span>${byName}</span><span class="as-arr" aria-hidden="true">→</span><img src="${BL.iconURI(targetAv || 'hugface')}" alt=""><span>${targetName}</span>`
-      : `<img src="${BL.iconURI(byAv || 'grin')}" alt=""><span>${byName}</span>`;
+      ? `${spotAvHTML(byAv, botMood)}<span>${byName}</span><span class="as-arr" aria-hidden="true">→</span>${spotAvHTML(targetAv, botMood)}<span>${targetName}</span>`
+      : `${spotAvHTML(byAv, botMood)}<span>${byName}</span>`;
     el.innerHTML = `<div class="as-card"></div>
       <div class="as-body">
         <div class="as-who">${whoHTML}</div>
@@ -342,12 +392,13 @@
     spotMap.set(b, rec);
     return el;
   }
-  function updateAction(boardEl, { result = '', good = false, cp = '', hold = 1800 } = {}) {
+  function updateAction(boardEl, { result = '', good = false, cp = '', hold = 1800, botMood = '' } = {}) {
     const b = boardEl || (board.hidden ? oboard : board);
     const cur = spotMap.get(b);
     if (!cur || !cur.el.isConnected) return;
     clearTimeout(cur.timer);
     cur.el.classList.toggle('is-miss', !good);
+    if (botMood) cur.el.querySelectorAll('.as-bot .smiley-bot').forEach((s) => (s.dataset.mood = botMood));
     let resEl = cur.el.querySelector('.as-res');
     if (result) {
       if (!resEl) { resEl = document.createElement('div'); cur.el.querySelector('.as-body').append(resEl); }
@@ -373,6 +424,7 @@
     for (let i = deck.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [deck[i], deck[j]] = [deck[j], deck[i]]; }
     handYou.innerHTML = ''; handThem.innerHTML = ''; setsYou.innerHTML = ''; setsThem.innerHTML = '';
     hideAction(board);
+    setSmileyMood('idle');
     G = { deck, hands: [[], []], won: [[], []], turn: 0, busy: true, memory: new Set() };
     return G;
   }
@@ -610,9 +662,11 @@
       const target = (p === 0 ? setsYou : setsThem).getBoundingClientRect();
       const cp = BL.set(id).quotes[(G.won[0].length + G.won[1].length) % 4];
       say(`<b>SET!</b> ${p === 0 ? 'You' : 'Smiley'} collected all four ${chip(id)} cards.<span class="cp">“${cp}”</span>`);
+      setSmileyMood(p === 0 ? 'gg' : 'celebrate');
       showAction({
         boardEl: board, set: id,
-        byName: p === 0 ? 'You' : 'Smiley', byAv: p === 0 ? 'hugface' : 'grin',
+        byName: p === 0 ? 'You' : 'Smiley', byAv: p === 0 ? '' : 'smiley',
+        botMood: p === 0 ? '' : 'celebrate',
         headline: `SET! All four <em>${NAME(id)}</em>!`,
         result: p === 0 ? '🏆 Set is yours!' : 'Smiley won this set',
         good: p === 0, cp, hold: 2300,
@@ -863,9 +917,10 @@
     G.memory.add(set);
     setTurn('mine', '<span class="tb-tag">Your turn</span><span class="tb-sep" aria-hidden="true">·</span><span class="tb-sub">Asking Smiley…</span>');
     say(`You ask Smiley: <span class="say">“Help me with ${chip(set)}!”</span>`);
+    setSmileyMood('thinking');
     showAction({
       boardEl: board, set,
-      byName: 'You', byAv: 'hugface', targetName: 'Smiley', targetAv: 'grin',
+      byName: 'You', byAv: '', targetName: 'Smiley', targetAv: 'smiley', botMood: 'thinking',
       headline: `“Help me with <em>${NAME(set)}</em>!”`,
       result: 'Smiley is checking…', wait: true, hold: 0,
     });
@@ -873,7 +928,8 @@
     const got = G.hands[1].filter((c) => c.set === set);
     if (got.length) {
       say(`Smiley: “Here you go!” You got <b>${got.length}</b> ${chip(set)} card${got.length > 1 ? 's' : ''}.`);
-      updateAction(board, { result: `★ Smiley gave you ${got.length}! Go again!`, good: true, hold: 1900 });
+      setSmileyMood('oops');
+      updateAction(board, { result: `★ Smiley gave you ${got.length}! Go again!`, good: true, hold: 1900, botMood: 'oops' });
       await T(420);
       const firstCard = got.find((c) => c.el && c.el.isConnected);
       const fromSmiley = (firstCard ? firstCard.el : handThem).getBoundingClientRect();
@@ -884,13 +940,14 @@
       if (over()) return finish();
       return yourTurn(true);
     }
+    setSmileyMood('idle');
     if (!G.deck.length) {
       say(`Smiley: “Sorry, no ${chip(set)}.” The Help Stack is empty.`);
-      updateAction(board, { result: 'No luck · Help Stack is empty', good: false, hold: 1500 });
+      updateAction(board, { result: 'No luck · Help Stack is empty', good: false, hold: 1500, botMood: 'idle' });
       await T(1400);
     } else {
       say(`Smiley: “Sorry, no ${chip(set)}.” Drawing from the Help Stack…`);
-      updateAction(board, { result: 'No luck · Draw from Help Stack', good: false, hold: 950 });
+      updateAction(board, { result: 'No luck · Draw from Help Stack', good: false, hold: 950, botMood: 'idle' });
       await T(950);
     }
     const c = await drawFor(0, {
@@ -898,6 +955,7 @@
       note: (d) => (d.set === set ? `You drew ${AN(set)} ${chip(set)} — just what you asked for!` : `No ${chip(set)} — you drew ${AN(d.set)} ${chip(d.set)}.`),
     });
     if (c) {
+      if (c.set === set) setSmileyMood('oops', 1400);
       await T(300);
       await checkSets(0);
       if (over()) return finish();
@@ -925,6 +983,7 @@
       }
     }
     G.busy = false;
+    if (!smileyMoodT) setSmileyMood('idle');
     setTurn('mine', again
       ? '<span class="tb-tag">Go again!</span><span class="tb-sep" aria-hidden="true">·</span><span class="tb-sub">Tap a card</span>'
       : '<span class="tb-tag">Your turn</span><span class="tb-sep" aria-hidden="true">·</span><span class="tb-sub">Tap a card</span>', true);
@@ -947,12 +1006,14 @@
 
   async function aiTurn() {
     G.turn = 1; G.busy = true; render();
-    setTurn('other', `<img class="tb-av" src="${BL.iconURI('grin')}" alt=""><span>Smiley’s turn…</span>`);
+    setTurn('other', `<span class="tb-bot">${BL.smileyBotHTML('thinking')}</span><span>Smiley’s turn…</span>`);
+    setSmileyMood('thinking');
     await T(700);
     for (;;) {
       if (over()) return finish();
       if (!G.hands[1].length) {
         if (!G.deck.length) break;
+        setSmileyMood('thinking');
         say('Smiley is out of cards and draws from the Help Stack.');
         await T(900);
         await drawFor(1);
@@ -960,15 +1021,17 @@
         await checkSets(1);
         continue;
       }
+      setSmileyMood('thinking');
       await T(550);
       const set = aiPick();
       say(`Smiley asks: <span class="say">“Help me with ${chip(set)}!”</span>`);
       const got = G.hands[0].filter((c) => c.set === set);
       const myGroup = handYou.querySelector(`.hand-group[data-set="${set}"]`);
       if (got.length && myGroup) myGroup.classList.add('give');
+      setSmileyMood('asking');
       showAction({
         boardEl: board, set,
-        byName: 'Smiley', byAv: 'grin', targetName: 'You', targetAv: 'hugface',
+        byName: 'Smiley', byAv: 'smiley', targetName: 'You', targetAv: '', botMood: 'asking',
         headline: `“Help me with <em>${NAME(set)}</em>!”`,
         result: got.length ? `You have ${got.length}…` : 'Checking your hand…',
         wait: true, hold: 0,
@@ -976,7 +1039,8 @@
       await T(1350);
       if (got.length) {
         say(`You gave Smiley <b>${got.length}</b> ${chip(set)} card${got.length > 1 ? 's' : ''}. Smiley goes again.`);
-        updateAction(board, { result: `You gave Smiley ${got.length} · Smiley goes again`, good: true, hold: 1900 });
+        setSmileyMood('happy');
+        updateAction(board, { result: `You gave Smiley ${got.length} · Smiley goes again`, good: true, hold: 1900, botMood: 'happy' });
         await T(480);
         const myGroupRect = myGroup && myGroup.isConnected ? myGroup.getBoundingClientRect() : handYou.getBoundingClientRect();
         const themRect = handThem.getBoundingClientRect();
@@ -996,21 +1060,23 @@
         await checkSets(1);
         continue;
       }
+      setSmileyMood('oops');
       if (!G.deck.length) {
         say(`Smiley asked for ${chip(set)} — no luck, and the Help Stack is empty.`);
-        updateAction(board, { result: 'No luck · Help Stack is empty', good: false, hold: 1500 });
+        updateAction(board, { result: 'No luck · Help Stack is empty', good: false, hold: 1500, botMood: 'oops' });
         await T(1300);
         break;
       }
       say(`Smiley asked for ${chip(set)} — no luck, Smiley draws from the Help Stack.`);
-      updateAction(board, { result: 'No luck · Smiley draws a card', good: false, hold: 1500 });
+      updateAction(board, { result: 'No luck · Smiley draws a card', good: false, hold: 1500, botMood: 'oops' });
       await T(900);
       const c = await drawFor(1);
       await T(500);
       const drewAsked = !!(c && c.set === set);
       if (drewAsked) {
         say(`Smiley drew the ${chip(set)} they asked for! Smiley goes again.`);
-        updateAction(board, { result: `★ Smiley drew ${NAME(set)}! Goes again!`, good: true, hold: 1600 });
+        setSmileyMood('happy');
+        updateAction(board, { result: `★ Smiley drew ${NAME(set)}! Goes again!`, good: true, hold: 1600, botMood: 'happy' });
         await T(1400);
       }
       await checkSets(1);
@@ -1037,6 +1103,7 @@
     render();
     setTurn('deal', '<span>Dealing cards…</span>');
     say('Shuffling and dealing 7 cards each…');
+    setSmileyMood('happy');
     await T(350);
     if (id !== gameId) return;
     pulseEl(pileEl);
@@ -1061,9 +1128,13 @@
     G.busy = true;
     G.done = true;
     hideAction(board);
+    setSmileyMood('idle');
     setTurn('', '');
     render();
     syncBar();
+    const endMood = a < b ? 'celebrate' : 'gg';
+    setSmileyMood(endMood);
+    if (endBot) endBot.innerHTML = BL.smileyBotHTML(endMood);
     $('#endTitle').textContent = a > b ? 'You win!' : a < b ? 'Smiley wins!' : 'It’s a tie!';
     $('#endText').textContent = `You collected ${a} set${a === 1 ? '' : 's'}, Smiley collected ${b}. ${a >= b ? 'That’s living your Best Life!' : 'Ask again next time!'}`;
     const pool = G.won[0].length ? G.won[0] : ORDER;
@@ -1084,6 +1155,7 @@
     starting = false;
     handYou.innerHTML = ''; handThem.innerHTML = ''; setsYou.innerHTML = ''; setsThem.innerHTML = ''; closeAsk();
     hideAction(board);
+    setSmileyMood('idle');
     setTurn('', '');
     msg.innerHTML = '';
     BL.playMenu();
@@ -1129,7 +1201,7 @@
     catch (e) { done('Couldn’t share on this device'); }
   };
 
-  if (SPEED < 1) window.__BLtest = { render: () => render(), sizeCards, setTurn, say, showAction, humanAsk, yourTurn };
+  if (SPEED < 1) window.__BLtest = { render: () => render(), sizeCards, setTurn, say, showAction, humanAsk, yourTurn, setSmileyMood };
   $('#startBtn').addEventListener('click', start);
   $('#againBtn').addEventListener('click', start);
   $('#shareBtn').addEventListener('click', (e) => BL.shareText(endScreen._share || 'Come play Best Life!', e.currentTarget));
@@ -1259,7 +1331,7 @@
     if (!onlineP) {
       onlineP = new Promise((res, rej) => {
         const sc = document.createElement('script');
-        sc.src = 'js/online.js?v=15';
+        sc.src = 'js/online.js?v=16';
         sc.onload = () => (BL.online ? res(BL.online) : rej(new Error('online failed')));
         sc.onerror = () => { onlineP = null; rej(new Error('Couldn’t load online play. Check your connection.')); };
         document.body.append(sc);

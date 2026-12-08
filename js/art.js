@@ -445,4 +445,80 @@
     return c;
   };
   BL.flatBack = () => el('div', 'flatcard face back', backHTML());
+
+  /* ------------------------------------------------------------------ */
+  /*  SMILEY — reactive companion orb (pure SVG + CSS, no robot parts)  */
+  /*  A clean round smiley whose face slides across the sphere surface  */
+  /*  (clipped to the orb) so it looks like it turns its round head.    */
+  /* ------------------------------------------------------------------ */
+  let botSeq = 0;
+  BL.smileyBotHTML = function (mood = 'idle', extraCls = '') {
+    const k = ++botSeq;
+    const INK = '#1f1d4f';
+    const star4 = (cx, cy, r, f = 0.42) => {
+      const i = r * f;
+      return `${cx},${cy - r} ${cx + i},${cy - i} ${cx + r},${cy} ${cx + i},${cy + i} ${cx},${cy + r} ${cx - i},${cy + i} ${cx - r},${cy} ${cx - i},${cy - i}`;
+    };
+    const eye = (side, cx) => {
+      const d = side === 'l' ? 1 : -1; // mirrors the > < wince
+      return `<g class="sb-eye sb-eye-${side}"><g class="sb-blink">
+              <rect class="sb-e-norm" x="${cx - 4.9}" y="33.5" width="9.8" height="19" rx="4.9" fill="${INK}"/>
+              <path class="sb-e-happy" d="M${cx - 6.5} 47 Q${cx} 35.5 ${cx + 6.5} 47" fill="none" stroke="${INK}" stroke-width="4.8" stroke-linecap="round"/>
+              <path class="sb-e-oops" d="M${cx - 4.5 * d} 37 L${cx + 4.5 * d} 43 L${cx - 4.5 * d} 49" fill="none" stroke="${INK}" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+              <polygon class="sb-e-star" points="${star4(cx, 43, 10.5)}" fill="${INK}" stroke="${INK}" stroke-width="1.6" stroke-linejoin="round"/>
+            </g></g>`;
+    };
+    return `<svg class="smiley-bot${extraCls ? ' ' + extraCls : ''}" data-mood="${mood}" viewBox="0 0 100 100" aria-hidden="true" focusable="false">
+      <defs>
+        <radialGradient id="sbg${k}" cx=".36" cy=".3" r=".8">
+          <stop offset="0%" stop-color="#fff59a"/>
+          <stop offset="34%" stop-color="#ffe31a"/>
+          <stop offset="76%" stop-color="#ffd41a"/>
+          <stop offset="100%" stop-color="#f4ae00"/>
+        </radialGradient>
+        <clipPath id="sbc${k}"><circle cx="50" cy="49" r="39.2"/></clipPath>
+      </defs>
+      <ellipse class="sb-shadow" cx="50" cy="94.5" rx="23" ry="3.6" fill="#0a0c2a"/>
+      <g class="sb-bob">
+        <g class="sb-squash">
+          <circle class="sb-orb" cx="50" cy="49" r="40" fill="url(#sbg${k})"/>
+          <ellipse class="sb-gloss" cx="34" cy="26.5" rx="9.5" ry="5" transform="rotate(-34 34 26.5)" fill="#fff" opacity=".5"/>
+          <g clip-path="url(#sbc${k})">
+            <g class="sb-face">
+              <g class="sb-cheeks" fill="#ff7d54">
+                <ellipse cx="25.5" cy="56.5" rx="6" ry="3.7"/>
+                <ellipse cx="74.5" cy="56.5" rx="6" ry="3.7"/>
+              </g>
+              ${eye('l', 38)}
+              ${eye('r', 62)}
+              <g class="sb-mouth">
+                <path class="sb-m-smile" d="M39.5 60 Q50 70 60.5 60" fill="none" stroke="${INK}" stroke-width="4.2" stroke-linecap="round"/>
+                <ellipse class="sb-m-think" cx="50" cy="64" rx="3.7" ry="3.3" fill="${INK}"/>
+                <path class="sb-m-ask" d="M41.5 59.5 Q50 62 58.5 59.5 Q58 70.5 50 70.5 Q42 70.5 41.5 59.5 Z" fill="${INK}" stroke="${INK}" stroke-width="2.4" stroke-linejoin="round"/>
+                <g class="sb-m-beam">
+                  <path d="M37 57.5 Q50 61 63 57.5 Q61.5 75 50 75 Q38.5 75 37 57.5 Z" fill="${INK}" stroke="${INK}" stroke-width="2.6" stroke-linejoin="round"/>
+                  <path d="M43.2 70.6 Q50 64.6 56.8 70.6 Q54 74.6 50 74.6 Q46 74.6 43.2 70.6 Z" fill="#ff7d6b"/>
+                </g>
+                <path class="sb-m-oops" d="M40.5 64.5 Q45.2 59.5 50 63.8 T59.5 63.2" fill="none" stroke="${INK}" stroke-width="4" stroke-linecap="round"/>
+              </g>
+            </g>
+          </g>
+          <path class="sb-drop" d="M80 17 Q84.6 23.4 84.6 26.2 A4.6 4.6 0 0 1 75.4 26.2 Q75.4 23.4 80 17 Z" fill="#bfe8ff"/>
+        </g>
+        <g class="sb-sparks" fill="#fff8c4">
+          <polygon class="sb-spark" points="${star4(9, 20, 7.5, 0.32)}"/>
+          <polygon class="sb-spark" points="${star4(93, 27, 6, 0.32)}"/>
+          <polygon class="sb-spark" points="${star4(84, 4, 4.8, 0.32)}"/>
+          <polygon class="sb-spark" points="${star4(6, 62, 4.4, 0.32)}"/>
+        </g>
+      </g>
+    </svg>`;
+  };
+  BL.multiIconHTML = function () {
+    return `<svg class="menu-multi-ico" viewBox="0 0 100 100" aria-hidden="true" focusable="false">
+      <g transform="rotate(-16 36 58)"><rect x="16" y="24" width="36" height="50" rx="6" fill="#ec3319" stroke="#fff" stroke-width="3"/><rect x="19" y="34" width="30" height="8" rx="2" fill="#fff"/></g>
+      <g transform="rotate(15 64 58)"><rect x="48" y="24" width="36" height="50" rx="6" fill="#8550ab" stroke="#fff" stroke-width="3"/><rect x="51" y="34" width="30" height="8" rx="2" fill="#fff"/></g>
+      <g><rect x="32" y="18" width="36" height="52" rx="6" fill="#2c8f86" stroke="#ffe31a" stroke-width="3.4"/><rect x="35" y="29" width="30" height="8.5" rx="2" fill="#fff"/><circle cx="50" cy="51" r="7.5" fill="#ffe31a"/></g>
+    </svg>`;
+  };
 })();

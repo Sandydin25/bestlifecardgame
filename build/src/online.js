@@ -52,7 +52,7 @@ const board = $('#oboard');
 const els = {
   code: $('#oCode'), opps: $('#oOpps'), pile: $('#oPile'), pileWrap: $('#oPileWrap'), pileCount: $('#oPileCount'),
   turn: $('#oTurnBanner'), msg: $('#oMsg'),
-  setsMe: $('#oSetsMe'), scoreMe: $('#oScoreMe'), meTag: $('#oTagMe'), meName: $('#oMeName'), meInfo: $('#oMeInfo'), meAv: $('#oMeAv'),
+  setsMe: $('#oSetsMe'), scoreMe: $('#oScoreMe'), meTag: $('#oTagMe'), meName: $('#oMeName'), meInfo: $('#oMeInfo'),
   hand: $('#oHand'), lobby: $('#oLobby'), end: $('#oEnd'),
 };
 const chip = (id) => (BL.setChip ? BL.setChip(id) : `<em>${NAME(id)}</em>`);
@@ -145,7 +145,7 @@ const saveName = (n) => { try { localStorage.setItem('bl-name', n); } catch (e) 
 
 function openCreate() {
   show();
-  lobby(`<h3>Start a game</h3><p>You’ll get a join code to send to family. 2 to 6 players, each on their own phone.</p>
+  lobby(`<h3>Start a game</h3><p>You’ll get a join code to share with anyone. 2 to 6 players, each on their own device.</p>
     <form id="oCreateForm" class="o-form"><label>Your name<input id="oName" maxlength="16" autocomplete="nickname" value="${esc(savedName())}" required placeholder="e.g. Sam"></label>
     <button class="btn btn-y" type="submit">Create game</button></form>
     <button class="o-link" type="button" data-act="back">Back</button>`);
@@ -223,7 +223,7 @@ els.lobby.addEventListener('click', (e) => {
 function renderWaiting() {
   const order = lobbyOrder();
   const host = R.meta && R.meta.host;
-  const list = order.map((pid) => `<li><img src="${BL.iconURI(avatarOf(pid))}" alt=""><span>${pname(pid)}${pid === host ? ' <em>host</em>' : ''}</span>${isOnline(pid) ? '' : '<small>offline</small>'}</li>`).join('');
+  const list = order.map((pid) => `<li${pid === uid ? ' class="is-me"' : ''}>${pid === uid ? '' : `<img src="${BL.iconURI(avatarOf(pid))}" alt="">`}<span>${pname(pid)}${pid === host ? ' <em>host</em>' : ''}</span>${isOnline(pid) ? '' : '<small>offline</small>'}</li>`).join('');
   const n = Math.min(6, onlineOrder().length);
   const startBtn = R.isHost
     ? `<button class="btn btn-y" type="button" data-act="start" ${n < 2 ? 'disabled' : ''}>${n < 2 ? 'Waiting for players…' : `Start game (${n} players)`}</button>`
@@ -231,7 +231,7 @@ function renderWaiting() {
   lobby(`<h3>Your join code</h3>
     <div class="o-bigcode" aria-label="Join code ${R.code.split('').join(' ')}">${R.code}</div>
     <button class="btn btn-ghost o-share" type="button" data-act="share">Send the invite</button>
-    <p class="o-tip">Family can open <b>bestlifecards.com</b>, tap <b>Join with a code</b>, and type <b>${R.code}</b>.</p>
+    <p class="o-tip">Anyone can open <b>bestlifecards.com</b>, tap <b>Join with a code</b>, and type <b>${R.code}</b>.</p>
     <ul class="o-players">${list}</ul>
     ${startBtn}
     <button class="o-link" type="button" data-act="leave">${R.isHost ? 'Close this game' : 'Leave'}</button>`, true);
@@ -536,7 +536,6 @@ els.opps.addEventListener('click', (e) => {
 
 function renderMe() {
   const st = R.state;
-  els.meAv.src = BL.iconURI(avatarOf(uid));
   els.meName.textContent = (R.players[uid] && R.players[uid].name) || 'You';
   const mine = st && st.won ? arr(st.won[uid]) : [];
   els.meInfo.textContent = `${R.hand.length} card${R.hand.length === 1 ? '' : 's'}`;
@@ -876,8 +875,8 @@ function spotlightAsk(last, holdOverride) {
   BL.showAction({
     boardEl: board,
     set: last.set,
-    byName: by, byAv: avatarOf(last.by),
-    targetName: pname(last.target), targetAv: avatarOf(last.target),
+    byName: by, byAv: last.by === uid ? '' : avatarOf(last.by),
+    targetName: pname(last.target), targetAv: last.target === uid ? '' : avatarOf(last.target),
     headline: `“Help me with <em>${NAME(last.set)}</em>!”`,
     result, good, cp, hold: holdOverride !== undefined ? holdOverride : hold,
   });
@@ -947,7 +946,7 @@ function onState(prev) {
         const first = ds[0];
         BL.showAction && BL.showAction({
           boardEl: board, set: first.set,
-          byName: pname(first.by), byAv: avatarOf(first.by),
+          byName: pname(first.by), byAv: first.by === uid ? '' : avatarOf(first.by),
           headline: `Lucky deal! All four <em>${NAME(first.set)}</em>!`,
           result: first.by === uid ? '🏆 Set is already yours!' : `🏆 ${pname(first.by)} starts with that set!`,
           good: true, cp: cpFor(first.set, 0), hold: 3400,
@@ -1023,10 +1022,10 @@ function showEnd(st) {
   const host = R.isHost
     ? `<button class="btn btn-y" type="button" data-end="again" ${live < 2 ? 'disabled' : ''}>${live < 2 ? 'Waiting for players…' : 'Play again'}</button>
        <button class="btn btn-ghost" type="button" data-end="table">Back to the table</button>
-       <p class="o-tip">Back to the table keeps code <b>${R.code}</b> open so more family can join.</p>`
+       <p class="o-tip">Back to the table keeps code <b>${R.code}</b> open so more players can join.</p>`
     : `<p class="o-wait">Waiting for ${pname(R.meta.host)} to start another round…</p>`;
   const html = `<div class="o-panel"><h3>${title}</h3>
-    <ol class="o-results">${order.map((p) => `<li${winners.includes(p) ? ' class="win"' : ''}><img src="${BL.iconURI(avatarOf(p))}" alt=""><span>${pname(p)}</span><b>${arr(st.won[p]).length} set${arr(st.won[p]).length === 1 ? '' : 's'}</b></li>`).join('')}</ol>
+    <ol class="o-results">${order.map((p) => `<li${winners.includes(p) ? ' class="win"' : ''}>${p === uid ? '' : `<img src="${BL.iconURI(avatarOf(p))}" alt="">`}<span>${pname(p)}</span><b>${arr(st.won[p]).length} set${arr(st.won[p]).length === 1 ? '' : 's'}</b></li>`).join('')}</ol>
     <p class="end-cp">“${esc(cpFor(cpSet, st.n))}”<small>${NAME(cpSet)} Connecting Point</small></p>
     <div class="o-end-btns">${host}</div>
     <button class="btn btn-ghost o-share-res" type="button" data-end="share">Share results</button>
