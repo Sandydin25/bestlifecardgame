@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Best Life — The Fun Card Game About Life</title>
-  <meta name="description" content="Go for your Best Life! A fun card game for anyone, ages 7 to 107: 12 sets, 48 Connecting Points of wit and wisdom, and one way to win: just ask. Play a round free, right here.">
+  <meta name="description" content="Go for your Best Life! A fun card game for anyone: 12 sets, 48 Connecting Points of wit and wisdom, and one way to win: just ask. Play a round free, right here.">
   <meta name="theme-color" content="#23246a">
   <meta property="og:title" content="Go for your Best Life">
   <meta property="og:description" content="The fun card game about life for 2 to 6 players. 12 sets · 48 Connecting Points · Ask to win!">
@@ -24,14 +24,14 @@
     {"@type":"Game","name":"Best Life","url":"https://bestlifecards.com/","image":"https://bestlifecards.com/img/share.jpg",
      "description":"A Go Fish–style card game about life: 48 cards, 12 sets and 48 Connecting Points of wit and wisdom. Play online with anyone.",
      "author":{"@type":"Person","name":"Sandy F. Kraemer"},"numberOfPlayers":{"@type":"QuantitativeValue","minValue":2,"maxValue":6},
-     "audience":{"@type":"PeopleAudience","suggestedMinAge":7},"copyrightHolder":{"@type":"Organization","name":"SFK and Associates LLC"}}
+     "copyrightHolder":{"@type":"Organization","name":"SFK and Associates LLC"}}
   ]}
   </script>
   <link rel="apple-touch-icon" href="img/icon-180.png">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%233b3d92'/%3E%3Ctext x='50' y='72' font-family='Impact,Arial Narrow,sans-serif' font-size='62' text-anchor='middle' fill='%23ffe31a'%3EBL%3C/text%3E%3C/svg%3E">
   <link rel="preload" href="fonts/Anton-normal-400.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="fonts/Archivo-normal-500.woff2" as="font" type="font/woff2" crossorigin>
-  <script>try{var _f=sessionStorage.getItem('bl-from');if(_f==='onguard'||_f==='stactactoe'||_f==='mastermaze'){document.documentElement.classList.add('from-og');sessionStorage.removeItem('bl-from')}}catch(e){}if(!/[?&]join=/.test(location.search)){var _h=document.createElement('link');_h.rel='preload';_h.as='script';_h.href='js/hero3d.js?v=3';document.head.appendChild(_h);}</script>
+  <script>try{var _f=sessionStorage.getItem('bl-from');if(_f==='onguard'||_f==='stactactoe'||_f==='mastermaze'){document.documentElement.classList.add('from-og');sessionStorage.removeItem('bl-from')}}catch(e){}if(!/[?&]join=/.test(location.search)){var _h=document.createElement('link');_h.rel='preload';_h.as='script';_h.href='js/hero3d.js?v=5';document.head.appendChild(_h);}</script>
   <style>
     @font-face{font-family:'Anton';font-style:normal;font-weight:400;font-display:swap;src:url(fonts/Anton-normal-400.woff2) format('woff2');}
     @font-face{font-family:'Archivo Black';font-style:normal;font-weight:400;font-display:swap;src:url(fonts/ArchivoBlack-normal-400.woff2) format('woff2');}
@@ -43,14 +43,15 @@
     @font-face{font-family:'Asap Condensed';font-style:italic;font-weight:600;font-display:swap;src:url(fonts/AsapCondensed-italic-600.woff2) format('woff2');}
     @font-face{font-family:'Asap Condensed';font-style:italic;font-weight:700;font-display:swap;src:url(fonts/AsapCondensed-italic-700.woff2) format('woff2');}
   </style>
-  <link rel="stylesheet" href="styles.css?v=20">
+  <link rel="stylesheet" href="styles.css?v=22">
   <script defer src="js/config.js"></script>
-  <script defer src="js/art.js?v=6"></script>
+  <script defer src="js/art.js?v=7"></script>
   <script defer src="js/stats.js?v=7"></script>
+  <script defer src="js/feedback.js?v=2"></script>
   <script defer src="js/engine.js?v=3"></script>
-  <script defer src="js/main.js?v=14"></script>
+  <script defer src="js/main.js?v=16"></script>
   <script defer src="js/sound.js?v=4"></script>
-  <script defer src="js/game.js?v=19"></script>
+  <script defer src="js/game.js?v=21"></script>
 </head>
 <body>
 
@@ -94,7 +95,7 @@
         <div class="kicker">A New Fun Game About Life</div>
         <h1 class="display"><span class="go yl">Go for your</span><span class="bl yl">Best Life</span></h1>
         <p>The card game anyone can pick up and play. Twelve sets of life’s best stuff, a little wit &amp; wisdom on every card, and one simple way to win: <b>just ask.</b></p>
-        <div class="by"><img class="medal" src="" data-icon="medal" alt=""><div><small>Created by</small><span class="sig">Sandy Kraemer</span></div></div>
+        <div class="by"><img class="medal" src="" data-icon="medal" alt=""><div><small>Created by</small><span class="sig">Sandy Kraemer</span><span class="dig">Digitized by Sandy Dinegar</span></div></div>
       </div>
 
       <div class="cap cap-fact" data-cap="f52">
@@ -134,7 +135,6 @@
   <!-- ============================ QUOTE ============================ -->
   <section class="quote-band" aria-label="Everyone should play this game">
     <div class="qb-in reveal">
-      <span class="qb-stars" aria-hidden="true"><img src="" data-icon="heart" alt=""><img src="" data-icon="hugface" alt=""><img src="" data-icon="grin" alt=""></span>
       <p class="qb"><span class="qm">“</span>Everyone should play this game.<span class="qm">”</span></p>
     </div>
   </section>
@@ -184,7 +184,7 @@
       <p>Coworkers, classmates, neighbors, family, or brand-new faces: Best Life is quick to learn, easy to love, and fun with anyone at the table.</p>
     </div>
     <div class="fam-grid">
-      <article class="fam reveal"><img src="" data-icon="hugface" alt=""><h3>Ages 7 to 107</h3><p>Simple enough for kids. Fun for everyone at the table.</p></article>
+      <article class="fam reveal"><img src="" data-icon="hugface" alt=""><h3>Easy to learn</h3><p>Pick it up in a minute. Fun for everyone at the table.</p></article>
       <article class="fam reveal"><img src="" data-icon="grin" alt=""><h3>2 to 6 players</h3><p>Play one-on-one, or start a table with up to six players.</p></article>
       <article class="fam reveal"><img src="" data-icon="point" alt=""><h3>Look up and ask</h3><p>Look directly at someone and say “Help me with…” Looking directly at each other is part of the game.</p></article>
       <article class="fam reveal"><img src="" data-icon="books" alt=""><h3>Wit &amp; wisdom</h3><p>48 Connecting Points to read out loud, laugh about, and share.</p></article>
@@ -200,7 +200,7 @@
     <div class="sec-head reveal">
       <div class="kicker">How to Play</div>
       <h2 class="display">Ask to win!</h2>
-      <p>2 to 6 players, ages 7 to 107. If you’ve ever played Go Fish, you already know the feeling. Here’s how it goes, straight from the rules card.</p>
+      <p>2 to 6 players. If you’ve ever played Go Fish, you already know the feeling. Here’s how it goes, straight from the rules card.</p>
     </div>
     <div class="how-wrap" id="howWrap">
       <div class="how-steps" id="howSteps">
@@ -316,7 +316,10 @@
             <p class="end-cp" id="endCp"></p>
             <button class="btn btn-y" id="againBtn" type="button">Play again</button>
             <button class="btn btn-ghost" id="shareBtn" type="button">Share results</button>
-            <br><button class="o-link" id="menuBtn" type="button">Back to menu</button>
+            <div class="end-links">
+              <button class="o-link" id="feedbackBtn" type="button">Give feedback</button>
+              <button class="o-link" id="menuBtn" type="button">Back to menu</button>
+            </div>
           </div>
         </div>
       </div>
@@ -349,8 +352,8 @@
 <!-- ============================ FOOTER ============================ -->
 <footer class="foot">
   <p class="big">Go for your<br><span class="yl">Best Life</span></p>
-  <div class="credit"><small>A game by</small><strong>Sandy Kraemer</strong></div>
-  <p class="tagline">A new fun game about life, for 2 to 6 players, ages 7 to 107.</p>
+  <div class="credit"><small>A game by</small><strong>Sandy Kraemer</strong><span class="dig">Digitized by Sandy Dinegar</span></div>
+  <p class="tagline">A new fun game about life, for 2 to 6 players.</p>
   <div class="icons" id="footIcons"></div>
   <p class="legal"><b>Best Selling Games</b> &middot; Gold Edition &middot; 48 Playing Cards + 48 Connecting Points<br>&copy; 2026 SFK and Associates LLC &middot; BEST LIFE&trade;</p>
 </footer>

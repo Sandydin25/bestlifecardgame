@@ -687,7 +687,7 @@ kbd{display:inline-block;min-width:24px;padding:2px 7px 1px;border-radius:4px;ba
 @media (max-width:480px){.shop{grid-template-columns:1fr;gap:4px;padding:10px 16px 14px}.shop-art{width:min(100%,236px);margin:0 auto}}
 
 /* ---------- win ---------- */
-.win{background:rgba(242,243,246,.9);--c:var(--red)}
+.win{overflow:auto;overscroll-behavior:contain;touch-action:pan-y;align-items:safe center;background:rgba(242,243,246,.9);--c:var(--red)}
 .win[data-p="b"]{--c:var(--blue)}
 .win-card{position:relative;width:min(100%,560px);display:flex;flex-direction:column;align-items:center;text-align:center}
 .win-card .kicker{animation:rise-in .5s .15s var(--out) both}
@@ -714,6 +714,8 @@ kbd{display:inline-block;min-width:24px;padding:2px 7px 1px;border-radius:4px;ba
 .win-note{margin:16px 0 16px;min-height:1.3em;font:500 16px/1.3 var(--ui);color:var(--ink-2);animation:rise-in .5s .55s var(--out) both}
 .win-btns{display:flex;flex-direction:column;gap:9px;width:min(100%,330px);animation:rise-in .5s .65s var(--out) both}
 .win-btns .btn-team{--c:inherit}
+.win-fb{margin-top:8px;min-height:36px;padding:6px 14px;border:0;background:none;color:var(--ink-2);font:700 12.5px/1 var(--ui,system-ui,sans-serif);letter-spacing:.1em;text-transform:uppercase;text-decoration:underline;text-underline-offset:3px;cursor:pointer;border-radius:6px;transition:color .14s ease,background-color .14s ease}
+@media (hover:hover){.win-fb:hover{color:var(--ink);background:rgba(16,24,48,.08)}}
 @media (max-height:540px){
   .win-band{--bh:clamp(56px,17vh,78px);margin-top:8px}
   .ws{height:46px}

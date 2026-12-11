@@ -248,7 +248,7 @@ export function boxFront(A, W, H) {
   icon(ctx, A.icons.money, 56.75 * u, 97 * u, 28 * u, 28 * u, sh);
   fs = 6.3 * u;
   ctx.font = `700 ${fs}px Archivo`;
-  shadowed(ctx, [[0.4 * u, 0.5 * u, 0, 'rgba(10,10,40,.5)']], () => spaced(ctx, '2 - 6 Players • Ages 7 to 107', W / 2, baseline(ctx, 126 * u, fs, 1)));
+  shadowed(ctx, [[0.4 * u, 0.5 * u, 0, 'rgba(10,10,40,.5)']], () => spaced(ctx, '2 - 6 Players • 48 Cards', W / 2, baseline(ctx, 126 * u, fs, 1)));
   ctx.strokeStyle = 'rgba(255,255,255,.07)'; ctx.lineWidth = u * 0.6; ctx.strokeRect(0, 0, W, H);
   return c;
 }
@@ -312,6 +312,19 @@ export function boxSide(W, D, H, which) {
   ctx.textBaseline = 'middle';
   spaced(ctx, which === 'right' ? '+48 Connecting Points' : '48 Playing Cards', 0, fs * 0.04, 0.01 * fs);
   ctx.restore();
+  return c;
+}
+
+// The underside is unprinted stock with a recessed score at each fold.
+export function lidLining(W, D) {
+  const c = flat(W, D, [[0, '#45467f'], [.06, '#6769ae'], [.76, '#57599b'], [1, '#33346a']]);
+  const ctx = c.getContext('2d');
+  for (const y of [Math.round(D * .035), Math.round(D * .966)]) {
+    ctx.fillStyle = 'rgba(15,16,54,.38)';
+    ctx.fillRect(0, y, W, 2);
+    ctx.fillStyle = 'rgba(255,255,255,.23)';
+    ctx.fillRect(0, y + 2, W, 1);
+  }
   return c;
 }
 

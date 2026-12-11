@@ -34,6 +34,17 @@
   if (menuMultiIco) menuMultiIco.innerHTML = BL.multiIconHTML();
 
   let smileyMood = 'idle', smileyMoodT = 0;
+  function changeMood(bot, mood) {
+    if (!bot || bot.dataset.mood === mood) return;
+    // Blend from the *current* pose into the new CSS animation, even if a
+    // reaction interrupts a hop or a head turn partway through.
+    const parts = reduce || !bot.animate || !bot.getClientRects().length ? [] :
+      Array.from(bot.querySelectorAll('.sb-bob,.sb-squash,.sb-face,.sb-eye,.sb-shadow'));
+    const from = parts.map((part) => getComputedStyle(part).transform);
+    bot.dataset.mood = mood;
+    parts.forEach((part, i) => part.animate([{ transform: from[i] }, {}],
+      { duration: 155, easing: 'ease-out' }));
+  }
   function setSmileyMood(mood = 'idle', revertMs = 0) {
     clearTimeout(smileyMoodT);
     smileyMoodT = 0;
@@ -43,7 +54,7 @@
       turnBanner.querySelector('.tb-bot .smiley-bot'),
       ...board.querySelectorAll('.action-spot .as-bot .smiley-bot'),
     ];
-    bots.forEach((b) => { if (b) b.dataset.mood = mood; });
+    bots.forEach((b) => changeMood(b, mood));
     if (revertMs > 0) {
       smileyMoodT = setTimeout(() => {
         smileyMoodT = 0;
@@ -56,19 +67,22 @@
 
   const menuSmileyCard = $('#menuSmileyCard');
   if (menuSmileyCard && menuSmileyIco) {
-    const setMenuMood = (m) => { const b = menuSmileyIco.querySelector('.smiley-bot'); if (b) b.dataset.mood = m; };
+    const setMenuMood = (m) => changeMood(menuSmileyIco.querySelector('.smiley-bot'), m);
     menuSmileyCard.addEventListener('pointerenter', () => setMenuMood('happy'));
     menuSmileyCard.addEventListener('pointerleave', () => setMenuMood('idle'));
     menuSmileyCard.addEventListener('focusin', () => setMenuMood('happy'));
     menuSmileyCard.addEventListener('focusout', () => setMenuMood('idle'));
   }
+  let tapTimer;
   if (smileyAv) {
     smileyAv.addEventListener('click', () => {
       if (G && G.done) return;
-      const prev = smileyMood === 'happy' ? 'idle' : smileyMood;
-      setSmileyMood('happy');
-      clearTimeout(smileyMoodT);
-      smileyMoodT = setTimeout(() => { if (!G || !G.done) setSmileyMood(prev); }, D(950));
+      // A tap is a local reaction. Never cancel a timed game mood or
+      // replace the expression in the turn banner and action spotlight.
+      const bot = smileyAv.querySelector('.smiley-bot');
+      changeMood(bot, 'happy');
+      clearTimeout(tapTimer);
+      tapTimer = setTimeout(() => changeMood(bot, smileyMood), D(950));
     });
   }
 
@@ -398,7 +412,7 @@
     if (!cur || !cur.el.isConnected) return;
     clearTimeout(cur.timer);
     cur.el.classList.toggle('is-miss', !good);
-    if (botMood) cur.el.querySelectorAll('.as-bot .smiley-bot').forEach((s) => (s.dataset.mood = botMood));
+    if (botMood) cur.el.querySelectorAll('.as-bot .smiley-bot').forEach((s) => changeMood(s, botMood));
     let resEl = cur.el.querySelector('.as-res');
     if (result) {
       if (!resEl) { resEl = document.createElement('div'); cur.el.querySelector('.as-body').append(resEl); }
@@ -1205,6 +1219,11 @@
   $('#startBtn').addEventListener('click', start);
   $('#againBtn').addEventListener('click', start);
   $('#shareBtn').addEventListener('click', (e) => BL.shareText(endScreen._share || 'Come play Best Life!', e.currentTarget));
+  if ($('#feedbackBtn')) {
+    $('#feedbackBtn').addEventListener('click', (e) => {
+      if (window.BLFeedback) window.BLFeedback.open({ game: 'bl', theme: 'bl', mode: 'solo', returnFocus: e.currentTarget });
+    });
+  }
   BL.confetti = confetti;
 
   /* ---------- full-screen play + boards + online ---------- */
@@ -1331,7 +1350,7 @@
     if (!onlineP) {
       onlineP = new Promise((res, rej) => {
         const sc = document.createElement('script');
-        sc.src = 'js/online.js?v=16';
+        sc.src = 'js/online.js?v=17';
         sc.onload = () => (BL.online ? res(BL.online) : rej(new Error('online failed')));
         sc.onerror = () => { onlineP = null; rej(new Error('Couldn’t load online play. Check your connection.')); };
         document.body.append(sc);

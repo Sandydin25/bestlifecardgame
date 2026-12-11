@@ -20,7 +20,7 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='10' fill='%230b0b0c'/%3E%3Crect x='7' y='7' width='50' height='50' rx='4' fill='%23e2651e'/%3E%3Cpath d='M32 9c0 12-16 6-16 20s20 6 20 18' fill='none' stroke='%230d0a08' stroke-width='4' stroke-linecap='round'/%3E%3Ccircle cx='36' cy='47' r='9' fill='%230b0b0c'/%3E%3Ccircle cx='33' cy='44' r='2.4' fill='%23fff'/%3E%3C/svg%3E">
 <link rel="preload" href="fonts/Unbounded-var.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/Outfit-var.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="mastermaze.css?v=7">
+<link rel="stylesheet" href="mastermaze.css?v=9">
 <link rel="stylesheet" href="tray.css?v=3">
 <script>try{var _f=sessionStorage.getItem('mm-from');if(_f){document.documentElement.classList.add('from-other');sessionStorage.removeItem('mm-from')}}catch(e){}</script>
 </head>
@@ -173,6 +173,7 @@
       <div class="r-actions">
         <button class="btn btn-primary" type="button" data-act="again"><span>Play again</span><small>Bet you can&rsquo;t play it just once</small></button>
         <button class="btn" type="button" data-act="menu"><span>Menu</span></button>
+        <button class="r-fb" type="button" data-act="feedback">Give feedback</button>
       </div>
     </div>
   </section>
@@ -245,19 +246,20 @@
   <div class="sheet ask" id="tiltSheet" role="dialog" aria-modal="true" aria-labelledby="tiltTitle" hidden>
     <p class="kicker"><span class="k-num">Controls</span><i class="k-rule"></i>Your call</p>
     <svg class="tilt-glyph" viewBox="0 0 120 96" aria-hidden="true"><g transform="translate(60 48) rotate(-12)"><rect x="-24" y="-40" width="48" height="80" rx="8" fill="#0b0b0c" stroke="#f3ebda" stroke-width="2"/><rect x="-18" y="-22" width="36" height="36" rx="2" fill="#e2651e"/><path d="M-12 -14c8-4 10 8 18 4s4 14 8 16" fill="none" stroke="#0d0a08" stroke-width="2.2" stroke-linecap="round"/><circle cx="-6" cy="4" r="4.5" fill="#0b0b0c"/><circle cx="-7.4" cy="2.6" r="1.2" fill="#fff"/><rect x="-8" y="-34" width="16" height="3" rx="1.5" fill="#3f3f45"/></g><path d="M18 66c-6-12-6-24 0-36M102 30c6 12 6 24 0 36" fill="none" stroke="#ff7a2b" stroke-width="2.2" stroke-linecap="round"/><path d="M13 36l5-6 5 6M107 60l-5 6-5-6" fill="none" stroke="#ff7a2b" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-    <h2 id="tiltTitle" class="h-disp">Tilt your phone?</h2>
-    <p class="p-lede">Hold your phone flat like the real tray and tilt it to steer. Or keep it simple and drag a finger on the board.</p>
-    <button class="btn btn-primary" type="button" data-act="tilt-yes"><span>Tilt my phone</span></button>
-    <button class="btn" type="button" data-act="tilt-no"><span>Drag instead</span></button>
+    <h2 id="tiltTitle" class="h-disp">Drag or tilt?</h2>
+    <p class="p-lede">Drag a finger anywhere on the screen for smooth, precise control — or hold your phone flat and tilt it like the real tray.</p>
+    <button class="btn btn-primary" type="button" data-act="tilt-no"><span>Drag with finger</span><small>Works in any posture</small></button>
+    <button class="btn" type="button" data-act="tilt-yes"><span>Tilt my phone</span><small>Uses motion sensors</small></button>
   </div>
 </div>
 
 <script src="../js/config.js"></script>
 <script src="../js/stats.js?v=7"></script>
+<script src="../js/feedback.js?v=2"></script>
 <script src="engine.js?v=8"></script>
 <script src="sound.js?v=5"></script>
-<script src="input.js?v=3"></script>
+<script src="input.js?v=5"></script>
 <script src="render.js?v=6"></script>
-<script src="game.js?v=8"></script>
+<script src="game.js?v=9"></script>
 </body>
 </html>

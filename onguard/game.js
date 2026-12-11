@@ -2035,6 +2035,9 @@
         if (isOnline()) Net.rematch(b);
         else freshMatch();
         break;
+      case 'feedback':
+        if (window.BLFeedback) window.BLFeedback.open({ game: 'og', theme: 'og', mode: G.mode || 'solo', returnFocus: b });
+        break;
       default: Net.act(act, b);
     }
   });

@@ -28,6 +28,26 @@
         }
       }
     },
+    "feedback": {
+      ".read": true,
+      "$id": {
+        ".write": "!data.exists() && newData.exists()",
+        ".validate": "newData.hasChildren(['game', 't']) && ((newData.child('rating').isNumber() && newData.child('rating').val() >= 1) || (newData.child('note').isString() && newData.child('note').val().length > 0))",
+        "cid": { ".validate": "newData.isString() && newData.val().matches(/^[a-z0-9-]{1,48}$/)" },
+        "game": { ".validate": "newData.isString() && newData.val().matches(/^(bl|mm|og|stt)$/)" },
+        "from": { ".validate": "newData.isString() && newData.val().matches(/^(bl|mm|og|stt)$/)" },
+        "mode": { ".validate": "newData.isString() && newData.val().length <= 48" },
+        "detail": { ".validate": "newData.isString() && newData.val().length <= 64" },
+        "rating": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 5 && newData.val() % 1 === 0" },
+        "topic": { ".validate": "newData.isString() && newData.val().length <= 24" },
+        "note": { ".validate": "newData.isString() && newData.val().length <= 600" },
+        "name": { ".validate": "newData.isString() && newData.val().length <= 40" },
+        "device": { ".validate": "newData.isString() && newData.val().length <= 16" },
+        "vp": { ".validate": "newData.isString() && newData.val().length <= 16" },
+        "t": { ".validate": "newData.isNumber() && newData.val() === now" },
+        "$other": { ".validate": false }
+      }
+    },
     "codes": {
       "$code": {
         ".read": "auth != null",

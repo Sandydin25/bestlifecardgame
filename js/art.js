@@ -508,7 +508,7 @@
         <g class="sb-sparks" fill="#fff8c4">
           <polygon class="sb-spark" points="${star4(9, 20, 7.5, 0.32)}"/>
           <polygon class="sb-spark" points="${star4(93, 27, 6, 0.32)}"/>
-          <polygon class="sb-spark" points="${star4(84, 4, 4.8, 0.32)}"/>
+          <polygon class="sb-spark" points="${star4(82, 10, 4.8, 0.32)}"/>
           <polygon class="sb-spark" points="${star4(6, 62, 4.4, 0.32)}"/>
         </g>
       </g>

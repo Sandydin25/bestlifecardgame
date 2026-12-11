@@ -840,6 +840,14 @@
       quit.addEventListener('click', () => { sfx.click(); leaveGameToTitle(); });
       btns.appendChild(quit);
 
+      const fbBtn = $('#winFeedbackBtn');
+      if (fbBtn) {
+        fbBtn.onclick = () => {
+          sfx.click();
+          if (window.BLFeedback) window.BLFeedback.open({ game: 'stt', theme: 'stt', mode: mode || 'solo', returnFocus: fbBtn });
+        };
+      }
+
       setTimeout(() => {
         if (screen === 'game' && match.matchWinner) openModal('winModal');
       }, 1200);

@@ -52,12 +52,13 @@ ol,ul{padding:0;list-style:none}
 
 /* the tray itself (everything render.js builds inside #stage) lives in tray.css */
 /* the soft joystick: shows where the drag started and how far the tray is pushed */
-.stick{position:absolute;left:0;top:0;z-index:30;width:0;height:0;pointer-events:none;opacity:0;transition:opacity .18s linear}
+.stick{position:absolute;left:0;top:0;z-index:30;width:0;height:0;pointer-events:none;opacity:0;transition:opacity .14s linear}
 .stick.on{opacity:1}
-.stick::before{content:'';position:absolute;left:calc(var(--m,90px) * -1);top:calc(var(--m,90px) * -1);width:calc(var(--m,90px) * 2);height:calc(var(--m,90px) * 2);
-  border-radius:50%;border:1.5px solid rgba(243,235,218,.26);background:radial-gradient(circle,rgba(243,235,218,.05) 0,rgba(243,235,218,0) 70%)}
-.stick i{position:absolute;left:-17px;top:-17px;width:34px;height:34px;border-radius:50%;
-  background:radial-gradient(circle at 36% 30%,#ffb27a 0,var(--orange) 46%,#b8480f 100%);box-shadow:0 3px 10px rgba(0,0,0,.6),inset 0 0 0 1px rgba(255,255,255,.25);
+.stick::before{content:'';position:absolute;left:calc(var(--m,70px) * -1);top:calc(var(--m,70px) * -1);width:calc(var(--m,70px) * 2);height:calc(var(--m,70px) * 2);
+  border-radius:50%;border:1.5px solid rgba(255,249,225,.65);box-shadow:0 0 0 1px #160d0866,inset 0 0 0 1px #160d0855;background:radial-gradient(circle,rgba(243,235,218,.07) 0,rgba(243,235,218,0) 70%)}
+.stick::after{content:'';position:absolute;left:-3px;top:-3px;width:6px;height:6px;border-radius:50%;background:var(--cream);box-shadow:0 0 0 2px #160d0899}
+.stick i{position:absolute;left:-16px;top:-16px;width:32px;height:32px;border-radius:50%;
+  background:radial-gradient(circle at 36% 30%,#ffb27a 0,var(--orange) 46%,#b8480f 100%);box-shadow:0 3px 10px rgba(0,0,0,.6),0 0 0 2px #180c06aa,inset 0 0 0 2px #fff1ce;
   transform:translate3d(var(--kx,0),var(--ky,0),0)}
 
 /* ============================================================ screens */
@@ -236,7 +237,8 @@ html.from-other .mm-cover{display:grid;animation:mm-out .52s 1.3s var(--inout) f
 .surface{position:absolute;inset:0;z-index:0;pointer-events:auto;touch-action:none;cursor:grab}
 .surface:active{cursor:grabbing}
 .game > :not(.surface){position:relative;z-index:1}
-.g-score,.g-rack,.g-lamp,.g-ladder,.hint{pointer-events:none}
+.g-score,.g-rack,.g-lamp,.g-ladder,.g-keys,.hint{pointer-events:none}
+.g-keys .key:not(:disabled){pointer-events:auto}
 .g-top{grid-area:top;display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:44px;pointer-events:none}
 .g-top > *{pointer-events:auto}
 .g-who{flex:1;min-width:0;text-align:center;font:500 10.5px/1.2 var(--mono);letter-spacing:.16em;text-transform:uppercase;color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;pointer-events:none}
@@ -342,6 +344,8 @@ html.from-other .mm-cover{display:grid;animation:mm-out .52s 1.3s var(--inout) f
 .r-whose b{color:var(--cream);font-weight:500}
 .r-actions{flex:none;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;animation:set-in .5s .5s var(--out) both}
 .r-actions .btn:not(.btn-primary){min-height:58px;padding:9px 20px}
+.r-fb{grid-column:1 / -1;justify-self:center;min-height:36px;padding:6px 14px;border-radius:6px;font:500 11px/1 var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--cream-2);text-decoration:underline;text-underline-offset:3px;transition:color .14s ease,background-color .14s ease}
+@media (hover:hover){.r-fb:hover{color:var(--cream);background:rgba(255,255,255,.06)}}
 
 /* ============================================================ sheets */
 .scrim{position:absolute;inset:0;z-index:40;background:rgba(5,5,6,.74);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);animation:fade-in .2s both}
@@ -539,7 +543,7 @@ html.from-other .mm-cover{display:grid;animation:mm-out .52s 1.3s var(--inout) f
 .how-strip svg{display:block;width:100%;height:auto;max-height:104px}
 .how-strip figcaption{display:grid;grid-template-columns:1fr 1fr 1fr;font:500 9.5px/1.2 var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--cream-2);text-align:center}
 .tilt-glyph{width:120px;height:96px;align-self:center}
-.sheet .btn small{color:var(--mute)}
+.sheet .btn:not(.btn-primary) small{color:var(--mute)}
 
 @media (max-width:480px){
   .game{padding-left:calc(var(--sal) + 12px);padding-right:calc(var(--sar) + 12px)}
@@ -637,4 +641,37 @@ html.from-other .mm-cover{display:grid;animation:mm-out .52s 1.3s var(--inout) f
   .r-card{gap:5px;padding:14px 16px 10px}
   .r-actions .btn{min-height:46px}
   .r-actions .btn:not(.btn-primary){min-height:46px}
+}
+
+/* Keep the tray and actions in view even on short phones. Longer
+   party standings can still scroll inside the results screen. */
+@media (max-height:700px) and (max-width:859px){
+  .r-grid{gap:10px}
+  .r-card{gap:5px;padding:17px 13px 10px}
+  .r-actions{row-gap:4px}
+  .r-actions .btn,.r-actions .btn:not(.btn-primary){min-height:44px}
+  .r-boardwrap{min-height:116px}
+  .r-slot{min-height:110px;flex-basis:110px}
+  .r-meta-row{flex-wrap:nowrap}
+  .r-best{letter-spacing:.06em}
+  .r-best b{margin-bottom:3px}
+  .r-share{min-height:42px;padding:0 9px}
+  .r-total b{font-size:46px}
+  .r-award{font-size:21px}
+  .r-rack{margin-top:1px}
+}
+@media (max-width:374px){
+  .results[data-tier="5"] .r-kicker{padding-right:0}
+}
+@media (orientation:landscape) and (min-width:620px) and (max-height:519px){
+  .r-grid{grid-template-rows:1fr auto auto 1fr;row-gap:6px}
+  .r-slot{flex:0 1 auto;min-height:0}
+  .r-card{gap:4px}
+  .r-rack .m{width:28px;height:28px}
+  .r-pre{margin-top:0}
+  .r-total b{font-size:40px}
+  .r-kicker{font-size:10px;letter-spacing:.06em}
+  .r-actions{grid-template-columns:1fr auto auto;align-items:center;gap:7px}
+  .r-actions .btn,.r-actions .btn:not(.btn-primary){padding:6px 9px;font-size:14px}
+  .r-fb{grid-column:auto;letter-spacing:.06em;max-width:82px;line-height:1.25;padding:4px 6px}
 }

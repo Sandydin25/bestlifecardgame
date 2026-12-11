@@ -16,11 +16,16 @@
   var TILT_TIMEOUT_MS = 1500;
 
   var PTR_MIN_RADIUS = 70;
-  var PTR_MAX_RADIUS = 170;
-  var PTR_RADIUS_RATIO = 0.3;
+  var PTR_MAX_RADIUS = 148;
+  var PTR_RADIUS_RATIO = 0.26;
   var PTR_CURVE_EXP = 1.35;
-  var DRAG_TAU = 0.025;
-  var RELEASE_TAU = 0.07;
+  var TOUCH_MIN_RADIUS = 56;
+  var TOUCH_MAX_RADIUS = 76;
+  var TOUCH_RADIUS_RATIO = 0.18;
+  var TOUCH_CURVE_EXP = 1.22;
+  var TOUCH_DEAD_PX = 4;
+  var DRAG_TAU = 0.018;
+  var RELEASE_TAU = 0.065;
 
   var KEY_PRESS_RATE = 4.5;
   var KEY_RELEASE_RATE = 8.0;
@@ -28,7 +33,7 @@
   var ZERO_SNAP = 0.0001;
   var TILT_STORAGE_KEY = 'mm-tilt';
 
-  var INTERACTIVE_SELECTOR = 'button,a,input,[data-noinput]';
+  var INTERACTIVE_SELECTOR = 'button,a,input,textarea,select,[data-noinput]';
   var ACTIVATABLE_SELECTOR = 'button,a,input,textarea,select,[role="button"],summary';
 
   function clamp(val, min, max) {
@@ -262,12 +267,15 @@
 
     // Pointer / soft-joystick state
     var activePointerId = null;
+    var activePointerType = 'mouse';
     var ptrDown = false;
+    var touchId = null;
+    var landscape = false;
     var ptrOx = 0;
     var ptrOy = 0;
     var ptrX = 0;
     var ptrY = 0;
-    var ptrMax = computeMaxRadius();
+    var ptrMax = computeMaxRadius('mouse');
     var ptrTargetX = 0;
     var ptrTargetY = 0;
 
@@ -301,7 +309,7 @@
     var tiltFiltX = 0;
     var tiltFiltY = 0;
 
-    function computeMaxRadius() {
+    function computeMaxRadius(pointerType) {
       var w = 0;
       var h = 0;
       try {
@@ -312,6 +320,9 @@
         }
       } catch (e) {}
       var minDim = Math.min(w, h);
+      if (pointerType === 'touch') {
+        return clamp(TOUCH_RADIUS_RATIO * minDim, TOUCH_MIN_RADIUS, TOUCH_MAX_RADIUS);
+      }
       return clamp(PTR_RADIUS_RATIO * minDim, PTR_MIN_RADIUS, PTR_MAX_RADIUS);
     }
 
@@ -367,7 +378,9 @@
         } catch (e) {}
       }
       ptrDown = false;
+      touchId = null;
       activePointerId = null;
+      activePointerType = 'mouse';
       ptrTargetX = 0;
       ptrTargetY = 0;
     }
@@ -391,10 +404,56 @@
     }
 
     // --- Pointer handlers ---
+    function findTouch(list, id) {
+      for (var i = 0; list && i < list.length; i++) if (list[i].identifier === id) return list[i];
+      return null;
+    }
+
+    // Pointer events own movement. Track the matching touch separately:
+    // Safari can lose pointerup at an edge while another finger stays down.
     function onTouchStart(e) {
-      if (destroyed || !enabled) return;
-      if (isInteractiveTarget(e && e.target)) return;
+      if (destroyed || !enabled || isInteractiveTarget(e.target)) return;
       safePreventDefault(e);
+      if (!ptrDown || activePointerType !== 'touch' || touchId !== null) return;
+      for (var i = 0; e.changedTouches && i < e.changedTouches.length; i++) {
+        var t = e.changedTouches[i];
+        if (Math.hypot(t.clientX - ptrX, t.clientY - ptrY) < 3) { touchId = t.identifier; break; }
+      }
+    }
+
+    function onTouchMove(e) {
+      if (!destroyed && enabled && !isInteractiveTarget(e.target)) safePreventDefault(e);
+    }
+
+    function onTouchEnd(e) {
+      if (destroyed || !ptrDown || activePointerType !== 'touch') return;
+      if ((e.touches && !e.touches.length) || (touchId !== null && findTouch(e.changedTouches, touchId))) {
+        if (e.type === 'touchcancel') cancelDrag();
+        else releasePointer();
+      }
+    }
+
+    function cancelDrag() {
+      if (!ptrDown) return;
+      releasePointer();
+      outX = outY = 0;
+      currentMode = null;
+    }
+
+    function resizeDrag() {
+      if (!ptrDown) return;
+      if (landscape !== (root.innerWidth > root.innerHeight)) return cancelDrag();
+      var radius = computeMaxRadius(activePointerType);
+      if (radius === ptrMax) return;
+      // Preserve direction and strength as the usable travel changes.
+      var dead = activePointerType === 'touch' ? TOUCH_DEAD_PX : 0;
+      var distance = Math.hypot(ptrX - ptrOx, ptrY - ptrOy);
+      if (distance > dead) {
+        var ratio = (dead + (distance - dead) * (radius - dead) / (ptrMax - dead)) / distance;
+        ptrOx = ptrX - (ptrX - ptrOx) * ratio;
+        ptrOy = ptrY - (ptrY - ptrOy) * ratio;
+      }
+      ptrMax = radius;
     }
 
     function onPointerDown(e) {
@@ -409,13 +468,17 @@
         return;
       }
 
+      // Ignore broad palm contacts without locking out a fresh finger.
+      if (e.pointerType === 'touch' && Math.min(e.width, e.height) > 55) return;
+      landscape = root.innerWidth > root.innerHeight;
       activePointerId = e.pointerId !== undefined ? e.pointerId : 0;
+      activePointerType = e.pointerType || 'mouse';
       ptrDown = true;
       ptrOx = typeof e.clientX === 'number' ? e.clientX : 0;
       ptrOy = typeof e.clientY === 'number' ? e.clientY : 0;
       ptrX = ptrOx;
       ptrY = ptrOy;
-      ptrMax = computeMaxRadius();
+      ptrMax = computeMaxRadius(activePointerType);
       ptrTargetX = 0;
       ptrTargetY = 0;
 
@@ -440,15 +503,32 @@
       ptrX = typeof e.clientX === 'number' ? e.clientX : ptrX;
       ptrY = typeof e.clientY === 'number' ? e.clientY : ptrY;
 
-      var dx = (ptrX - ptrOx) / ptrMax;
-      var dy = (ptrY - ptrOy) / ptrMax;
-      var mag = Math.sqrt(dx * dx + dy * dy);
-      if (mag > 0) {
-        var clampedMag = mag > 1 ? 1 : mag;
-        var curved = Math.pow(clampedMag, PTR_CURVE_EXP);
-        var scale = curved / mag;
-        ptrTargetX = dx * scale;
-        ptrTargetY = dy * scale;
+      var rawDx = ptrX - ptrOx;
+      var rawDy = ptrY - ptrOy;
+      var dist = Math.sqrt(rawDx * rawDx + rawDy * rawDy);
+
+      // Floating joystick origin: dragging past the outer rim slides the anchor smoothly
+      // behind your finger so backing off from the rim reduces force immediately.
+      if (dist > ptrMax && dist > 0) {
+        var excess = dist - ptrMax;
+        ptrOx += (rawDx / dist) * excess;
+        ptrOy += (rawDy / dist) * excess;
+        rawDx = ptrX - ptrOx;
+        rawDy = ptrY - ptrOy;
+        dist = ptrMax;
+      }
+
+      var isTouch = activePointerType === 'touch';
+      var dead = isTouch ? TOUCH_DEAD_PX : 0;
+      var span = Math.max(1, ptrMax - dead);
+      if (dist > dead) {
+        var normMag = (dist - dead) / span;
+        if (normMag > 1) normMag = 1;
+        var curved = Math.pow(normMag, isTouch ? TOUCH_CURVE_EXP : PTR_CURVE_EXP);
+        var ux = rawDx / dist;
+        var uy = rawDy / dist;
+        ptrTargetX = ux * curved;
+        ptrTargetY = uy * curved;
         notifyActivity();
       } else {
         ptrTargetX = 0;
@@ -460,6 +540,7 @@
       if (destroyed || !ptrDown || !e) return;
       var pid = e.pointerId !== undefined ? e.pointerId : 0;
       if (pid !== activePointerId) return;
+      if (e.type !== 'pointerup') return cancelDrag();
       releasePointer();
     }
 
@@ -904,6 +985,7 @@
       if (!enabled) {
         releasePointer();
         clearKeys();
+        outX = outY = 0;
         keyAxisX = 0;
         keyAxisY = 0;
         currentMode = null;
@@ -1044,7 +1126,9 @@
       try {
         if (surface && typeof surface.removeEventListener === 'function') {
           surface.removeEventListener('pointerdown', onPointerDown);
+          surface.removeEventListener('lostpointercapture', onPointerEnd);
           surface.removeEventListener('touchstart', onTouchStart);
+          surface.removeEventListener('touchmove', onTouchMove);
         }
       } catch (e) {}
       try {
@@ -1052,8 +1136,12 @@
           root.removeEventListener('pointermove', onPointerMove);
           root.removeEventListener('pointerup', onPointerEnd);
           root.removeEventListener('pointercancel', onPointerEnd);
+          root.removeEventListener('touchend', onTouchEnd);
+          root.removeEventListener('touchcancel', onTouchEnd);
           root.removeEventListener('keydown', onKeyDown);
           root.removeEventListener('keyup', onKeyUp);
+          root.removeEventListener('resize', resizeDrag);
+          root.removeEventListener('orientationchange', cancelDrag);
           root.removeEventListener('blur', onBlur);
         }
       } catch (e) {}
@@ -1068,7 +1156,9 @@
     try {
       if (surface && typeof surface.addEventListener === 'function') {
         surface.addEventListener('pointerdown', onPointerDown, { passive: false });
+        surface.addEventListener('lostpointercapture', onPointerEnd, { passive: true });
         surface.addEventListener('touchstart', onTouchStart, { passive: false });
+        surface.addEventListener('touchmove', onTouchMove, { passive: false });
       }
     } catch (e) {}
 
@@ -1077,8 +1167,12 @@
         root.addEventListener('pointermove', onPointerMove, { passive: true });
         root.addEventListener('pointerup', onPointerEnd, { passive: true });
         root.addEventListener('pointercancel', onPointerEnd, { passive: true });
+        root.addEventListener('touchend', onTouchEnd, { passive: true });
+        root.addEventListener('touchcancel', onTouchEnd, { passive: true });
         root.addEventListener('keydown', onKeyDown, { passive: false });
         root.addEventListener('keyup', onKeyUp, { passive: true });
+        root.addEventListener('resize', resizeDrag);
+        root.addEventListener('orientationchange', cancelDrag);
         root.addEventListener('blur', onBlur, { passive: true });
       }
     } catch (e) {}

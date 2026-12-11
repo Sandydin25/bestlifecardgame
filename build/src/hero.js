@@ -2,7 +2,7 @@
    WebGL (three.js) when a real GPU is available; a light 2D canvas version otherwise.
    Bundled to best-life/js/hero3d.js (IIFE) so the site still works from file://. */
 import {
-  WebGLRenderer, Scene, PerspectiveCamera, Group, Mesh, Matrix4, Shape, ShapeGeometry, PlaneGeometry,
+  WebGLRenderer, Scene, PerspectiveCamera, Group, Mesh, Matrix4, BoxGeometry, Shape, ShapeGeometry, PlaneGeometry,
   MeshStandardMaterial, MeshBasicMaterial, CanvasTexture, SRGBColorSpace, NoToneMapping, DirectionalLight, AmbientLight,
   BackSide, DoubleSide, Raycaster, Vector2, LinearMipmapLinearFilter,
 } from 'three';
@@ -15,8 +15,6 @@ const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 const lerp = (a, b, t) => a + (b - a) * t;
 const seg = (p, a, b) => clamp((p - a) / (b - a));
-const eio = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
-const eout = (t) => 1 - Math.pow(1 - t, 3);
 const esine = (t) => -(Math.cos(Math.PI * t) - 1) / 2;
 const DEG = Math.PI / 180;
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -56,12 +54,17 @@ function computeLayout() {
   const desk = vw >= 900 || (vw > vh && vw >= 560); // landscape phones get the side-by-side layout
   const W = Math.round(desk ? Math.min(250, vh * 0.27, vw * 0.19) : Math.min(vw >= 600 ? 235 : 185, vw * 0.44, vh * 0.23));
   const g = W / W0;
-  const R = desk ? Math.min(330, vh * 0.36, vw * 0.25) : Math.min(vw * 0.4, vh * 0.28, 300);
+  const endY = desk ? vh * 0.22 : vh * (vw >= 600 ? 0.14 : 0.1);
+  const endS = desk ? 0.95 : 0.8;
+  const pivotY = endY - H0 * g * endS / 2 + (desk ? 20 * g : -12 * g);
+  // Reserve space above the outer corners for the nav and hover lift.
+  const headroom = vh / 2 + pivotY - $('.nav').offsetHeight - (coarse ? 10 : 45);
+  const R = Math.min(desk ? Math.min(330, vw * 0.25) : Math.min(vw * 0.377, 300), Math.max(42, headroom / 1.39));
   const FW = desk ? R * 0.46 : R * 0.5;
   L = {
     vw, vh, desk, W, g, H: H0 * g, D: D0 * g, CW: CW0 * g, CH: CH0 * g, R, sc: FW / (CW0 * g), A: desk ? 66 : 52,
     introX: desk ? vw * 0.2 : 0, introY: desk ? vh * 0.02 : vh * 0.2, introS: desk ? 1.2 : 1,
-    endY: desk ? vh * 0.22 : vh * (vw >= 600 ? 0.14 : 0.1), endS: desk ? 0.95 : 0.8,
+    endY, endS, pivotY,
   };
   measure();
 }
@@ -87,11 +90,11 @@ let sp = 0, sv = 0, last = performance.now(), mx = 0, my = 0, smx = 0, smy = 0, 
 const pose = { cards: BL.SETS.map(() => ({ vis: false, hover: 0 })) };
 window.__BLpose = pose; // read-only handle for automated tests
 function step(now) {
-  const dt = Math.min(0.05, (now - last) / 1000);
+  const dt = clamp((now - last) / 1000, 0, .05);
   last = now;
   const t = now / 1000;
   const target = heroP();
-  if (now < navUntil) {
+  if (reduce || now < navUntil) {
     // menu/logo jumps: follow the page exactly so we don't replay the story after arriving
     sp = target; sv = 0;
   } else {
@@ -108,11 +111,11 @@ function step(now) {
   const { H, D, g, CH } = L;
 
   const spin = esine(seg(p, 0.04, 0.46));
-  const move = eio(seg(p, 0.44, 0.56));
+  const move = esine(seg(p, 0.41, 0.54));
   const bob = Math.sin(t * 1.3) * 6 * idle * (1 - move * 0.6);
   pose.p = p;
   pose.move = move;
-  pose.lidT = eio(seg(p, 0.48, 0.58));
+  pose.lidT = esine(seg(p, 0.465, 0.592));
   pose.bob = bob;
   pose.bx = lerp(L.introX, 0, move);
   pose.by = lerp(L.introY, L.endY, move) + bob;
@@ -121,38 +124,44 @@ function step(now) {
   pose.rx = lerp(-12, -24, move) - smy * 5 * (1 - move);
   pose.rz = lerp(-2, 0, move);
 
-  const pivotY = L.endY - (H * L.endS) / 2 + 20;
+  // Lift the packet in box space. Even its trailing edge is clear of the
+  // rim before it tips toward the viewer, then the sets peel out in order.
+  const rise = esine(seg(p, 0.598, 0.735));
+  const level = esine(seg(p, 0.735, 0.825));
+  const pitch = -pose.rx * DEG;
+  pose.rise = rise;
+  pose.packetHeight = lerp((H - CH) / 2 - 8 * g, (H + CH) / 2 + 14 * g, rise);
+  const y = pose.packetHeight;
+  if (p < 0.945) hovered = -1;
   for (let i = 0; i < N; i++) {
     const c = pose.cards[i];
-    const st = 0.57 + i * 0.022;
-    const tt = seg(p, st, st + 0.12);
-    c.vis = !(tt <= 0 || p < 0.56);
-    if (!c.vis) continue;
-    const rise = eout(seg(tt, 0, 0.38));
-    const f = eio(seg(tt, 0.3, 1));
+    c.vis = p > 0.465;
+    if (!c.vis) { c.hover = 0; continue; }
+    const u = i / (N - 1);
+    const f = esine(seg(p, 0.785 + u * 0.045, 0.902 + u * 0.045));
     c.f = f;
-    c.k = 1 - f;
     c.hover += ((hovered === i && f > 0.98 ? 1 : 0) - c.hover) * Math.min(1, dt * 12);
-    c.z0 = -D / 2 + 6 * g + (i / (N - 1)) * (D - 12 * g);
-    c.y0 = (H - CH) / 2 - 2 - rise * (H * 0.98);
-    const a = lerp(-L.A, L.A, i / (N - 1));
-    const R = L.R + Math.sin(t * 1.6 + i * 0.55) * 2.5 * f * idle + 34 * c.hover;
-    const tx = R * Math.sin(a * DEG), ty = pivotY - R * Math.cos(a * DEG);
-    c.x = lerp(0, tx, f);
-    c.y = lerp(c.y0, ty, f) - Math.sin(Math.PI * f) * 70;
-    c.z = lerp(c.z0, i * 1.6 + 60 * c.hover, f);
-    c.rz = lerp(0, a, f);
-    c.rY = lerp(180, 360, eio(seg(tt, 0.35, 0.95)));
-    c.s = lerp(1, L.sc * (1 + 0.1 * c.hover), f);
-    c.rise = rise;
+    const a = lerp(-L.A, L.A, u);
+    const R = L.R + Math.sin(t * 1.6 + i * 0.55) * 2 * f * idle + 26 * c.hover;
+    const z = (u - 0.5) * (D - 18 * g);
+    const packetY = pose.by - (y * Math.cos(pitch) - z * Math.sin(pitch)) * pose.bs;
+    const packetZ = (y * Math.sin(pitch) + z * Math.cos(pitch)) * pose.bs;
+    c.x = lerp(pose.bx, R * Math.sin(a * DEG), f);
+    c.y = lerp(packetY, L.pivotY - R * Math.cos(a * DEG), f) - Math.sin(Math.PI * f) * L.R * 0.085;
+    // The open hinge projects in front of the origin on short screens.
+    // Keep the entire fan on the viewer's side of it as the cards settle.
+    c.z = lerp(packetZ, 68 * g + i * 1.6 + 48 * c.hover, esine(seg(p, 0.865, 0.95)));
+    c.rz = a * f;
+    c.rx = pitch * (1 - level);
+    c.s = lerp(pose.bs, L.sc, level) * (1 + 0.08 * c.hover);
   }
 
   setCap('intro', 1 - seg(p, 0.03, 0.065), -seg(p, 0.03, 0.065) * 40);
   setCap('f52', bump(pose.ry, 4, 128, 22), 0);
   setCap('f12', bump(pose.ry, 134, 232, 22), 0);
   setCap('f48', bump(pose.ry, 238, 342, 22), 0);
-  setCap('open', seg(p, 0.47, 0.5) * (1 - seg(p, 0.6, 0.64)), (1 - seg(p, 0.47, 0.5)) * 20);
-  const endO = seg(p, 0.9, 0.96);
+  setCap('open', seg(p, 0.47, 0.5) * (1 - seg(p, 0.595, 0.656)), (1 - seg(p, 0.47, 0.5)) * 20);
+  const endO = seg(p, 0.92, 0.975);
   setCap('end', endO, (1 - endO) * 30);
   const co = (1 - seg(p, 0.01, 0.04)).toFixed(3);
   if (cue._o !== co) { cue.style.opacity = co; cue._o = co; }
@@ -169,7 +178,7 @@ function openCard(i) {
   if (!target) return;
   const slot = target.closest('.slot');
   slot.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'center' });
-  setTimeout(() => slot.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.08)' }, { transform: 'scale(1)' }], { duration: 700, easing: 'ease-out' }), reduce ? 0 : 900);
+  if (!reduce) setTimeout(() => slot.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.08)' }, { transform: 'scale(1)' }], { duration: 700, easing: 'ease-out' }), 900);
 }
 addEventListener('pointermove', (e) => {
   if (e.pointerType !== 'mouse') return; // touch scrolling shouldn't tilt the box
@@ -290,18 +299,35 @@ async function startGL(renderer) {
     mat(P.boxEnd(TW, TD, 'bottom')), mat(P.boxFront(A, TW, TH)), backFaceMat,
   ]));
   const t = 1.3;
-  const wall = new MeshStandardMaterial({ color: 0x23246b, roughness: 0.95, side: BackSide });
+  const wall = mat(P.flat(8, 128, [[0, '#7676bb'], [.07, '#363772'], [.28, '#17173d'], [1, '#090a23']]), { roughness: 0.95, side: BackSide });
   const inner = new Mesh(new RoundedBoxGeometry(W0 - 2 * t, H0 - t, D0 - 2 * t, 2, 1.2), [
     wall, wall, hidden, new MeshStandardMaterial({ color: 0x17184d, roughness: 0.95, side: BackSide }), wall, wall,
   ]);
   inner.position.y = -t / 2;
   box.add(inner);
+  // Close the thin gap between the outer shell and its lining.
+  const rim = new MeshStandardMaterial({ color: 0x9393cb, roughness: 0.9 });
+  const dust = [];
+  for (const sign of [-1, 1]) {
+    const edge = new Mesh(new BoxGeometry(W0 - 2, 1.5, 3), rim);
+    edge.position.set(0, H0 / 2 - 0.85, sign * (D0 / 2 - 1.6));
+    box.add(edge);
+    const lip = new Mesh(new BoxGeometry(3, 1.5, D0 - 6), rim);
+    lip.position.set(sign * (W0 / 2 - 1.6), edge.position.y, 0);
+    box.add(lip);
+    const fold = new Group();
+    fold.position.set(sign * (W0 / 2 - 1.5), H0 / 2 - 0.9, -5);
+    const tab = new Mesh(new RoundedBoxGeometry(46, 1.5, D0 - 20, 2, .74), indigo);
+    tab.position.x = -sign * 23;
+    fold.add(tab); box.add(fold);
+    dust.push({ fold, sign });
+  }
   const lidPivot = new Group();
   lidPivot.position.set(0, H0 / 2, -D0 / 2);
   box.add(lidPivot);
   const LT = 2.4;
   const lid = new Mesh(new RoundedBoxGeometry(W0, LT, D0, 2, 1.1), [
-    indigo, indigo, mat(P.boxEnd(TW, TD, 'top')), new MeshStandardMaterial({ color: 0x2a2b72, roughness: 0.9 }), indigo, indigo,
+    indigo, indigo, mat(P.boxEnd(TW, TD, 'top')), mat(P.lidLining(TW, TD), { roughness: 0.9 }), indigo, indigo,
   ]);
   lid.position.set(0, LT / 2, D0 / 2);
   lidPivot.add(lid);
@@ -312,9 +338,9 @@ async function startGL(renderer) {
   fs.quadraticCurveTo(FW2, -F, FW2 - fr, -F); fs.lineTo(-FW2 + fr, -F);
   fs.quadraticCurveTo(-FW2, -F, -FW2, -F + fr); fs.closePath();
   const flapPivot = new Group();
-  flapPivot.position.set(0, 0.2, D0 - 2.2);
+  flapPivot.position.set(0, 0.2, D0 - 3.6);
   lidPivot.add(flapPivot);
-  flapPivot.add(new Mesh(new ShapeGeometry(fs, 6), new MeshStandardMaterial({ color: 0x34357f, roughness: 0.6, side: DoubleSide })));
+  flapPivot.add(new Mesh(new ShapeGeometry(fs, 6), new MeshStandardMaterial({ color: 0x6062af, roughness: 0.6, side: DoubleSide })));
   const shadow = new Mesh(new PlaneGeometry(1, 1), new MeshBasicMaterial({ map: new CanvasTexture(P.blob(192)), transparent: true, depthWrite: false }));
   shadow.rotation.x = -Math.PI / 2;
   scene.add(shadow);
@@ -330,10 +356,12 @@ async function startGL(renderer) {
   const cardGeo = new ShapeGeometry(cs, 5);
   const uv = cardGeo.attributes.uv, pos = cardGeo.attributes.position;
   for (let i = 0; i < uv.count; i++) uv.setXY(i, pos.getX(i) / CW0 + 0.5, pos.getY(i) / CH0 + 0.5);
-  const backMat = new MeshStandardMaterial({ color: 0x4f52a5, roughness: 0.6, metalness: 0 });
-  // Box back, card back & card fronts aren't visible on frame 1, so paint them in idle time
-  // right after the first frame renders instead of blocking start-up.
+  // Paint card fronts in idle time after the first frame.
   const frontMats = [];
+  // Thin paper edges catch light even before the faces clear the lip.
+  const edgeGeo = new PlaneGeometry(CW0 - 2 * cr, 4.4);
+  const paper = new MeshStandardMaterial({ color: 0xfff6df, roughness: .9 });
+
   const cards = BL.SETS.map((s, i) => {
     const g = new Group();
     g.matrixAutoUpdate = false;
@@ -342,18 +370,17 @@ async function startGL(renderer) {
     const fm = mat(ph, { roughness: 0.6 });
     frontMats.push(fm);
     const front = new Mesh(cardGeo, fm);
-    front.position.z = 0.35;
-    const back = new Mesh(cardGeo, backMat);
-    back.rotation.y = Math.PI;
-    back.position.z = -0.35;
-    front.userData.i = back.userData.i = i;
-    g.add(front, back);
+    const edge = new Mesh(edgeGeo, paper);
+    edge.rotation.x = -Math.PI / 2;
+    edge.position.set(0, hh, -2.2);
+    front.userData.i = i;
+    g.add(front, edge);
     g.visible = false;
     scene.add(g);
-    return { g, front, back };
+    return { g, front, edge };
   });
-  const pickables = cards.flatMap((c) => [c.front, c.back]);
-  let restReady = false, backPainted = false, cardBackPainted = false, painted = 0;
+  const pickables = cards.map((c) => c.front);
+  let restReady = false, backPainted = false, painted = 0;
   function paintBack() {
     if (backPainted || !restReady) return;
     backPainted = true;
@@ -364,16 +391,6 @@ async function startGL(renderer) {
     backFaceMat.map = bt;
     backFaceMat.needsUpdate = true;
     renderer.initTexture(bt);
-    needDraw = true;
-  }
-  function paintCardBack() {
-    if (cardBackPainted) return;
-    cardBackPainted = true;
-    const cbt = tex(P.cardBack(A, cardRes));
-    backMat.color.setHex(0xffffff);
-    backMat.map = cbt;
-    backMat.needsUpdate = true;
-    renderer.initTexture(cbt);
     needDraw = true;
   }
   function paintFront() {
@@ -388,20 +405,19 @@ async function startGL(renderer) {
   const idle = (fn) => (window.requestIdleCallback ? requestIdleCallback(fn, { timeout: 450 }) : setTimeout(fn, 32));
   const paintLater = () => {
     if (!backPainted) { paintBack(); idle(paintLater); return; }
-    if (!cardBackPainted) { paintCardBack(); idle(paintLater); return; }
     if (painted < N) { paintFront(); idle(paintLater); }
   };
   P.preloadRest(A).then(() => {
     restReady = true;
     if (pose.p > 0.04) paintBack();
-    if (pose.p > 0.45) { paintCardBack(); while (painted < N) paintFront(); }
-    if (!backPainted || !cardBackPainted || painted < N) idle(paintLater);
+    if (pose.p > 0.45) { while (painted < N) paintFront(); }
+    if (!backPainted || painted < N) idle(paintLater);
   });
 
   // ---------- picking ----------
   const ray = new Raycaster(), ndc = new Vector2();
   function pickAt(x, y) {
-    if (pose.p < 0.9) return -1;
+    if (pose.p < 0.945) return -1;
     const r = canvas.getBoundingClientRect();
     ndc.set(((x - r.left) / r.width - 0.5) * 2, -((y - r.top) / r.height - 0.5) * 2);
     ray.setFromCamera(ndc, camera);
@@ -438,15 +454,23 @@ async function startGL(renderer) {
     const { g, H } = L;
     if (restReady) {
       if (q.p > 0.04 && !backPainted) paintBack();
-      if (q.p > 0.45) { paintCardBack(); while (painted < N) paintFront(); } // fast scroller beat the idle painter
+      if (q.p > 0.45) { while (painted < N) paintFront(); } // fast scroller beat the idle painter
     }
     anchor.position.set(q.bx, -q.by, 0);
     anchor.scale.setScalar(q.bs);
     anchor.rotation.x = -q.rx * DEG;
     box.scale.setScalar(g);
     box.rotation.set(0, q.ry * DEG, -q.rz * DEG);
-    lidPivot.rotation.x = -q.lidT * 118 * DEG;
-    flapPivot.rotation.x = -q.lidT * 92 * DEG;
+    const angle = (q.lidT * 118 + 23 * esine(seg(q.p, .74, .94))) * DEG;
+    lidPivot.rotation.x = -angle;
+    // Keep the tuck tip sliding up the front lining until free. Only
+    // then can the crease relax to almost flat against the open lid.
+    const reach = flapPivot.position.z;
+    const slide = Math.asin(reach * (1 - Math.cos(Math.min(angle, 45 * DEG))) / F);
+    flapPivot.rotation.x = lerp(angle - slide, -86 * DEG, esine(seg(angle, 39 * DEG, 106 * DEG)));
+    for (const { fold, sign } of dust) {
+      fold.rotation.z = -sign * 112 * DEG * esine(seg(q.p, sign < 0 ? .555 : .562, .596));
+    }
     const hb = (H * q.bs) / 2;
     shadow.position.set(q.bx, -(q.by + hb * Math.cos(q.rx * DEG)) - 16 + q.bob * 0.4, -hb * Math.sin(-q.rx * DEG) * 0.5);
     const sw = L.W * q.bs * (1.9 - q.bob / 40);
@@ -455,13 +479,12 @@ async function startGL(renderer) {
       const c = q.cards[i], o = cards[i];
       o.g.visible = c.vis;
       if (!c.vis) continue;
-      const k = c.k, sk = lerp(1, q.bs, k), s = c.s * g;
-      m.makeTranslation(q.bx * k, -q.by * k, 0);
-      m.multiply(tmp.makeScale(sk, sk, sk));
-      m.multiply(tmp.makeRotationX(-q.rx * k * DEG));
-      m.multiply(tmp.makeTranslation(c.x, -c.y, c.z));
+      o.edge.visible = c.rx > .001;
+      o.front.material.color.setScalar(.5 + .5 * esine(seg(q.rise, 0, .27)));
+      const s = c.s * g;
+      m.makeTranslation(c.x, -c.y, c.z);
+      m.multiply(tmp.makeRotationX(c.rx));
       m.multiply(tmp.makeRotationZ(-c.rz * DEG));
-      m.multiply(tmp.makeRotationY(c.rY * DEG));
       m.multiply(tmp.makeScale(s, s, s));
       o.g.matrix.copy(m);
       o.g.matrixWorldNeedsUpdate = true;
@@ -488,24 +511,24 @@ async function start2D() {
   const bf = P.boxFront(A, 440, Math.round(440 * 1.39)), bb = P.boxBack(A, 440, Math.round(440 * 1.39), fanCanvases);
   bb.classList.add('mirror');
   const hole = BL.el('div', 'flat-hole'), lid = BL.el('div', 'flat-lid');
-  boxEl.append(bf, bb, hole, lid);
-  const back = P.cardBack(A, 360);
+  boxEl.append(bf, bb);
+  layer.append(hole, lid);
   const els = BL.SETS.map((s, i) => {
     const el = BL.el('div', 'flat-card');
-    const f = P.cardFront(A, s, 360), b = document.createElement('canvas');
-    b.width = back.width; b.height = back.height;
-    b.getContext('2d').drawImage(back, 0, 0);
-    b.classList.add('mirror');
-    el.append(f, b);
-    el.addEventListener('pointerenter', () => { if (pose.p > 0.9) hovered = i; });
+    el.append(P.cardFront(A, s, 360));
+    el.addEventListener('pointerenter', () => { if (pose.p > 0.945) hovered = i; });
     el.addEventListener('pointerleave', () => { if (hovered === i) hovered = -1; });
-    el.addEventListener('click', () => { if (pose.p >= 0.9) openCard(i); });
+    el.addEventListener('click', () => { if (pose.p >= 0.945) openCard(i); });
     layer.append(el);
-    return { el, f, b };
+    return { el };
   });
   layer.append(shadow, boxEl);
   function resize() {
     boxEl.style.width = L.W + 'px'; boxEl.style.height = L.H + 'px';
+    boxEl.style.zIndex = N + 2;
+    for (const part of [hole, lid]) part.style.width = L.W + 'px';
+    lid.style.height = L.D * 1.6 + 'px';
+    hole.style.height = L.D * .34 + 'px';
     els.forEach((o) => { o.el.style.width = L.CW + 'px'; o.el.style.height = L.CH + 'px'; });
   }
   resize();
@@ -514,22 +537,21 @@ async function start2D() {
     bf.style.display = cy >= 0 ? '' : 'none';
     bb.style.display = cy >= 0 ? 'none' : '';
     boxEl.style.transform = `translate(-50%,-50%) translate(${q.bx}px, ${q.by}px) scale(${q.bs}) rotate(${q.rz}deg) scaleX(${Math.max(0.02, Math.abs(cy)) * Math.sign(cy || 1)})`;
-    lid.style.transform = `scaleY(${q.lidT})`;
-    lid.style.opacity = q.lidT > 0.01 ? 1 : 0;
-    hole.style.opacity = q.lidT;
+    const lip = q.by - L.H * q.bs / 2;
+    const depth = L.D * q.bs * .34 * q.lidT;
+    const hinge = `translateX(-50%) translateX(${q.bx}px) scale(${q.bs}, ${q.bs * q.lidT})`;
+    lid.style.transform = `translateY(${lip - depth}px) ${hinge}`;
+    hole.style.transform = `translateY(${lip}px) ${hinge}`;
+    lid.style.opacity = hole.style.opacity = q.lidT;
+    hole.style.setProperty('--stock', 1 - seg(q.rise, .91, 1));
     shadow.style.transform = `translate(-50%,-50%) translate(${q.bx}px, ${q.by + (L.H * q.bs) / 2 + 22}px) scale(${q.bs * (1 - q.bob / 60)})`;
     for (let i = 0; i < N; i++) {
       const c = q.cards[i], o = els[i];
       if (!c.vis) { if (o.el._v !== 0) { o.el.style.visibility = 'hidden'; o.el._v = 0; } continue; }
       if (o.el._v !== 1) { o.el.style.visibility = 'visible'; o.el._v = 1; }
-      const f = c.f;
-      const x = lerp(q.bx, c.x, f), y = lerp(q.by + c.y0 * q.bs, c.y, f) - (f > 0 ? 0 : 0);
-      const s = lerp(q.bs, c.s, f);
-      const cyc = Math.cos(c.rY * DEG);
-      o.f.style.display = cyc >= 0 ? '' : 'none';
-      o.b.style.display = cyc >= 0 ? 'none' : '';
-      o.el.style.zIndex = f > 0.2 ? 3 + i : 1;
-      o.el.style.transform = `translate(-50%,-50%) translate(${x}px, ${y}px) rotate(${c.rz}deg) scale(${s}) scaleX(${Math.max(0.02, Math.abs(cyc)) * Math.sign(cyc || 1)})`;
+      const y = lerp(q.by - q.packetHeight * q.bs, c.y, c.f);
+      o.el.style.zIndex = c.hover > .05 ? N + 3 : 1 + i;
+      o.el.style.transform = `translate(-50%,-50%) translate(${c.x}px, ${y}px) rotate(${c.rz}deg) scale(${c.s})`;
     }
   }
   draw.resize = resize;

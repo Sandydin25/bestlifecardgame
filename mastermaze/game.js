@@ -898,7 +898,7 @@
   function act(name, ev, el) {
     S.unlock();
     trigger = el || null;
-    var need = { solo: 'title', party: 'title', 'board-classic': 'title', 'board-daily': 'title', 'today-daily': 'title', fewer: 'setup', more: 'setup', 'party-go': 'setup', ready: 'handoff', again: 'results', board: 'results', 'share-daily': 'results', pause: 'game', zero: 'game', tilt: 'game' }[name];
+    var need = { solo: 'title', party: 'title', 'board-classic': 'title', 'board-daily': 'title', 'today-daily': 'title', fewer: 'setup', more: 'setup', 'party-go': 'setup', ready: 'handoff', again: 'results', board: 'results', 'share-daily': 'results', feedback: 'results', pause: 'game', zero: 'game', tilt: 'game' }[name];
     if (need && st.screen !== need) return;
     if (need && st.sheet && !(name === 'zero' && st.sheet === 'pause')) return;
     if ((name === 'resume' || name === 'restart' || name === 'quit') && st.sheet !== 'pause') return;
@@ -912,6 +912,7 @@
       case 'board-daily': S.click(); return setBoardKind('daily');
       case 'today-daily': S.click(); return jumpToTodayDaily();
       case 'share-daily': S.click(); return shareDailyResult(el);
+      case 'feedback': S.click(); if (window.BLFeedback) window.BLFeedback.open({ game: 'mm', theme: 'mm', mode: (st.boardKind === 'daily' ? 'daily · ' + st.dailyDate : 'classic') + (st.mode === 'party' ? ' · party' : ' · solo'), returnFocus: el }); return;
       case 'solo': S.click(); return startSolo();
       case 'party': S.click(); st.partyCount = Math.max(2, Math.min(6, st.partyCount)); st.mode = 'demo'; drawNames(); return setScreen('setup');
       case 'fewer': S.click(); st.partyCount = Math.max(2, st.partyCount - 1); return drawNames();

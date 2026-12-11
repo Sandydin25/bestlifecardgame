@@ -275,7 +275,7 @@
   $('#wisBtn').addEventListener('click', draw);
 
   /* ================================================================== */
-  /*  HOW TO PLAY — scenes (lazy-built only on wide screens near #how)   */
+  /*  HOW TO PLAY — scenes and inline ask demonstration   */
   /* ================================================================== */
   const scenes = $$('#sceneWrap .scene');
   const steps = $$('#howSteps .step');
@@ -290,7 +290,7 @@
     if (sceneHooks[prev] && sceneHooks[prev].stop) sceneHooks[prev].stop();
     if (howVisible && !howSimple.matches && sceneHooks[i] && sceneHooks[i].start) sceneHooks[i].start();
   }
-  // phones and tablets get a simple list of steps (no scenes), so the scenes only build & run on wide screens
+  // Only the ask demonstration travels into the list on phones and tablets.
   const howSimple = matchMedia('(max-width: 900px)');
   let howVisible = false;
 
@@ -408,104 +408,205 @@
       sceneHooks[2] = { start() { doDeal(++run); }, stop() { run++; } };
     }
 
-    // scene 3 — "Help me with…"
-    {
-      const ask = $('#ask');
-      const faceSVG = (acc) => `<svg viewBox="0 0 100 100"><defs><radialGradient id="fg" cx=".45" cy=".35" r=".7"><stop offset="0" stop-color="#fff47a"/><stop offset=".6" stop-color="#fcd116"/><stop offset="1" stop-color="#f0a500"/></radialGradient></defs>
-        <circle cx="50" cy="52" r="44" fill="url(#fg)" stroke="#6a4600" stroke-width="1.5"/>
-        <ellipse cx="35" cy="44" rx="10" ry="12" fill="#fff" stroke="#6a4600" stroke-width="1"/><ellipse cx="65" cy="44" rx="10" ry="12" fill="#fff" stroke="#6a4600" stroke-width="1"/>
-        <g class="pupil"><circle cx="35" cy="45" r="5.5" fill="#2a1a0a"/><circle cx="65" cy="45" r="5.5" fill="#2a1a0a"/></g>
-        <path d="M32 68 Q50 82 68 68" stroke="#3a2608" stroke-width="4" fill="none" stroke-linecap="round"/>${acc}</svg>`;
-      const accs = [
-        '<g fill="none" stroke="#1d1c4d" stroke-width="3"><circle cx="35" cy="44" r="13"/><circle cx="65" cy="44" r="13"/><path d="M48 44 L52 44 M22 42 L10 38 M78 42 L90 38"/></g>',
-        '<path d="M50 12 L36 2 L36 22 Z M50 12 L64 2 L64 22 Z" fill="#e8358a" stroke="#7a0f44" stroke-width="1.5"/><circle cx="50" cy="12" r="4" fill="#c21a6a"/>',
-        '<path d="M10 30 C14 8 86 8 90 30 Z" fill="#3a4fae" stroke="#1d2a6a" stroke-width="1.5"/><path d="M84 30 L100 34 L88 26 Z" fill="#3a4fae"/>',
-        '<path d="M30 14 C36 4 44 10 50 6 C56 10 64 4 70 14" stroke="#8a4c2a" stroke-width="4" fill="none" stroke-linecap="round"/>',
-      ];
-      const ppl = [
-        { name: 'Sam', x: 17, y: 50 }, { name: 'Rosie', x: 50, y: 23 }, { name: 'Max', x: 83, y: 50 }, { name: 'Lou', x: 50, y: 74 },
-      ];
-      const gaze = BL.el('div', 'gaze');
-      ask.append(gaze);
-      ppl.forEach((pp, i) => {
-        const w = BL.el('div', 'who', `<div class="face-av">${faceSVG(accs[i])}</div><div class="name">${pp.name}</div>`);
-        w.style.left = pp.x + '%'; w.style.top = pp.y + '%';
-        ask.append(w);
-        pp.el = w;
-        pp.pupil = $('.pupil', w);
-      });
-      const bubble = BL.el('div', 'bubble');
-      ask.append(bubble);
-      const capEl = $('#askCap');
-      let run = 0, turn = 0;
-      const sets = ['MONEY', 'FOOD', 'FAMILY', 'FRIENDS', 'GOALS', 'HUMOR', 'HEALTH', 'GRIT'];
-      async function loop(id) {
-        while (run === id) {
-          const A = ppl[turn % 4];
-          const others = ppl.filter((q) => q !== A);
-          const B = others[Math.floor(Math.random() * 3)];
-          const sname = sets[Math.floor(Math.random() * sets.length)];
-          const set = BL.SETS.find((s) => s.name === sname);
-          ppl.forEach((q) => { q.el.classList.remove('asker', 'target'); q.pupil.style.transform = ''; });
-          bubble.classList.remove('on');
-          gaze.classList.remove('on');
-          await sleep(500);
-          if (run !== id) return;
-          // look!
-          A.el.classList.add('asker');
-          const W = ask.offsetWidth, Hh = ask.offsetHeight;
-          const ax = (A.x / 100) * W, ay = (A.y / 100) * Hh, bx = (B.x / 100) * W, by = (B.y / 100) * Hh;
-          const ang = Math.atan2(by - ay, bx - ax);
-          A.pupil.style.transform = `translate(${Math.cos(ang) * 4}px, ${Math.sin(ang) * 4}px)`;
-          B.pupil.style.transform = `translate(${-Math.cos(ang) * 4}px, ${-Math.sin(ang) * 4}px)`;
-          const dist = Math.hypot(bx - ax, by - ay);
-          gaze.style.left = ax + Math.cos(ang) * 44 + 'px';
-          gaze.style.top = ay + Math.sin(ang) * 44 + 'px';
-          gaze.style.width = Math.max(0, dist - 88) + 'px';
-          gaze.style.transform = `rotate(${ang}rad)`;
-          gaze.classList.add('on');
-          B.el.classList.add('target');
-          capEl.innerHTML = `${A.name} looks directly at ${B.name}…`;
-          await sleep(700);
-          if (run !== id) return;
-          const narrow = W < 520;
-          bubble.innerHTML = (narrow ? `<small>${A.name}</small>` : '') + `Help me with <u>${sname}</u>!`;
-          const below = !narrow && A.y < 35;
-          bubble.classList.toggle('below', below);
-          bubble.classList.toggle('center', narrow);
-          const bw = bubble.offsetWidth;
-          const left = narrow ? W / 2 : clamp(ax, bw / 2 + 8, W - bw / 2 - 8);
-          bubble.style.left = left + 'px';
-          bubble.style.setProperty('--tail', narrow ? '0px' : clamp(ax - left, -bw / 2 + 20, bw / 2 - 20) + 'px');
-          const half = A.el.offsetHeight / 2;
-          bubble.style.top = (narrow ? Hh * 0.5 + bubble.offsetHeight / 2 : below ? ay + half + 30 : ay - half - 14) + 'px';
-          bubble.classList.add('on');
-          if (reduce) { capEl.innerHTML = `“Help me with <b>${sname}</b>!”`; return; }
-          capEl.innerHTML = `“Help me with <b>${sname}</b>!”`;
-          await sleep(1300);
-          if (run !== id) return;
-          // hand over a card
-          const g = BL.el('div', 'give');
-          g.append(BL.flatCard(set.id, true));
-          g.style.left = bx + 'px'; g.style.top = by + 'px';
-          g.style.transform = 'scale(.4)'; g.style.opacity = 0;
-          ask.append(g);
-          g.getBoundingClientRect();
-          g.style.opacity = 1; g.style.transform = 'scale(1) rotate(-6deg)';
-          await sleep(350);
-          g.style.left = ax + 'px'; g.style.top = ay + 'px';
-          g.style.transform = 'scale(.6) rotate(8deg)';
-          capEl.innerHTML = `${B.name} helps with <b>${sname}</b>!`;
-          await sleep(1100);
-          g.style.opacity = 0;
-          setTimeout(() => g.remove(), 400);
-          await sleep(600);
-          turn++;
-        }
-      }
-      sceneHooks[3] = { start() { loop(++run); }, stop() { run++; } };
-    }
     showScene(Math.max(0, curScene));
+  }
+
+  // scene 3 — "Help me with…"
+  {
+    const ask = $('#ask');
+    const panel = scenes[3];
+    const placePanel = () => (howSimple.matches ? steps[3] : $('#sceneWrap')).append(panel);
+    placePanel();
+    const INK = '#1f1d4f';
+    const orbSVG = (idx) => {
+      const gid = `askg${idx}`, cid = `askc${idx}`;
+      const eye = (side, cx) => `<g class="ao-eye ao-eye-${side}"><g class="ao-blink">
+        <rect class="ao-e-norm" x="${cx - 4.8}" y="33.8" width="9.6" height="18.4" rx="4.8" fill="${INK}"/>
+        <path class="ao-e-happy" d="M${cx - 6.4} 46.8 Q${cx} 35.8 ${cx + 6.4} 46.8" fill="none" stroke="${INK}" stroke-width="4.6" stroke-linecap="round"/>
+      </g></g>`;
+      // Minimalist accessories matching the clean Smiley-orb design
+      const glasses = idx === 0
+        ? `<g class="ao-glasses">
+             <circle cx="38" cy="43" r="11.2" fill="#fff" fill-opacity=".16" stroke="${INK}" stroke-width="2.7"/>
+             <circle cx="62" cy="43" r="11.2" fill="#fff" fill-opacity=".16" stroke="${INK}" stroke-width="2.7"/>
+             <path d="M49.2 42.5 Q50 40.5 50.8 42.5 M26.8 42 L1 36 M73.2 42 L99 36" fill="none" stroke="${INK}" stroke-width="2.7" stroke-linecap="round"/>
+           </g>`
+        : '';
+      const bandIn = idx === 2
+        ? `<path d="M8 29 Q50 18 92 29 L92 37.5 Q50 26.5 8 37.5 Z" fill="#3562e6"/>
+           <path d="M10 31.2 Q50 20.6 90 31.2" fill="none" stroke="#78a0ff" stroke-width="1.8" opacity=".65"/>`
+        : '';
+      const bandTail = idx === 2
+        ? `<g fill="#3562e6">
+             <path d="M79 30 Q90 26 98 23 L95 32 L80 34 Z"/>
+             <path d="M79 31 L99 36 L93 41 L80 35 Z" fill="#284ec2"/>
+           </g>`
+        : '';
+      const bow = idx === 1
+        ? `<g class="ao-bow" transform="translate(50 12.5)">
+             <path d="M-2 0 C-9 -8.5 -17.5 -7.5 -16.5 0 C-17.5 7.5 -9 8.5 -2 0 Z" fill="#ff4c8b"/>
+             <path d="M2 0 C9 -8.5 17.5 -7.5 16.5 0 C17.5 7.5 9 8.5 2 0 Z" fill="#ff4c8b"/>
+             <path d="M-5 -2.5 C-9.5 -5.5 -13.5 -4.5 -13 -1.5 M5 -2.5 C9.5 -5.5 13.5 -4.5 13 -1.5" fill="none" stroke="#ff9ac0" stroke-width="1.6" stroke-linecap="round" opacity=".7"/>
+             <rect x="-4.2" y="-4.4" width="8.4" height="8.8" rx="3.8" fill="#df2669"/>
+           </g>`
+        : '';
+      return `<svg class="ask-orb" style="--stagger:${(idx * -0.9).toFixed(1)}s;--bdelay:${(idx * -1.1).toFixed(1)}s" viewBox="0 0 100 100" aria-hidden="true" focusable="false">
+        <defs>
+          <radialGradient id="${gid}" cx=".36" cy=".3" r=".8">
+            <stop offset="0%" stop-color="#fff59a"/>
+            <stop offset="34%" stop-color="#ffe31a"/>
+            <stop offset="76%" stop-color="#ffd41a"/>
+            <stop offset="100%" stop-color="#f4ae00"/>
+          </radialGradient>
+          <clipPath id="${cid}"><circle cx="50" cy="49" r="39.2"/></clipPath>
+        </defs>
+        <ellipse class="ao-shadow" cx="50" cy="94.5" rx="22" ry="3.4" fill="#0a0c2a"/>
+        <g class="ao-bob">
+          ${bandTail}
+          <circle class="ao-sphere" cx="50" cy="49" r="39.8" fill="url(#${gid})"/>
+          <ellipse cx="34" cy="26.5" rx="9.5" ry="5" transform="rotate(-34 34 26.5)" fill="#fff" opacity=".48"/>
+          <g clip-path="url(#${cid})">
+            <g class="ao-face">
+              <g class="ao-cheeks" fill="#ff7d54">
+                <ellipse cx="25.5" cy="56.5" rx="6" ry="3.6"/>
+                <ellipse cx="74.5" cy="56.5" rx="6" ry="3.6"/>
+              </g>
+              ${eye('l', 38)}
+              ${eye('r', 62)}
+              ${glasses}
+              <g class="ao-mouth">
+                <path class="ao-m-smile" d="M39.5 60 Q50 69.5 60.5 60" fill="none" stroke="${INK}" stroke-width="4.2" stroke-linecap="round"/>
+                <path class="ao-m-ask" d="M41.5 59.5 Q50 62 58.5 59.5 Q58 70.5 50 70.5 Q42 70.5 41.5 59.5 Z" fill="${INK}" stroke="${INK}" stroke-width="2.4" stroke-linejoin="round"/>
+                <g class="ao-m-beam">
+                  <path d="M37 57.5 Q50 61 63 57.5 Q61.5 74.5 50 74.5 Q38.5 74.5 37 57.5 Z" fill="${INK}" stroke="${INK}" stroke-width="2.6" stroke-linejoin="round"/>
+                  <path d="M43.2 70.2 Q50 64.4 56.8 70.2 Q54 74.2 50 74.2 Q46 74.2 43.2 70.2 Z" fill="#ff7d6b"/>
+                </g>
+              </g>
+            </g>
+            ${bandIn}
+          </g>
+          ${bow}
+        </g>
+      </svg>`;
+    };
+    const ppl = [
+      { name: 'Sam', x: 17, y: 53 }, { name: 'Rosie', x: 50, y: 31 }, { name: 'Max', x: 83, y: 53 }, { name: 'Lou', x: 50, y: 75 },
+    ];
+    const setLook = (pp, ang) => {
+      if (ang == null) {
+        pp.orb.style.setProperty('--lx', '0px');
+        pp.orb.style.setProperty('--ly', '0px');
+        pp.orb.style.setProperty('--lt', '0deg');
+        pp.orb.style.setProperty('--el', '1');
+        pp.orb.style.setProperty('--er', '1');
+        return;
+      }
+      const cx = Math.cos(ang), sy = Math.sin(ang);
+      pp.orb.style.setProperty('--lx', (cx * 9.5).toFixed(2) + 'px');
+      pp.orb.style.setProperty('--ly', (sy * 6.5).toFixed(2) + 'px');
+      pp.orb.style.setProperty('--lt', (cx * 5).toFixed(2) + 'deg');
+      pp.orb.style.setProperty('--el', cx < -0.25 ? '.82' : '1');
+      pp.orb.style.setProperty('--er', cx > 0.25 ? '.82' : '1');
+    };
+    const gaze = BL.el('div', 'gaze');
+    ask.append(gaze);
+    ppl.forEach((pp, i) => {
+      const w = BL.el('div', 'who', `<div class="face-av">${orbSVG(i)}</div><div class="name">${pp.name}</div>`);
+      w.style.left = pp.x + '%'; w.style.top = pp.y + '%';
+      ask.append(w);
+      pp.el = w;
+      pp.orb = $('.ask-orb', w);
+    });
+    const bubble = BL.el('div', 'bubble');
+    ask.append(bubble);
+    const capEl = $('#askCap');
+    let run = 0, turn = 0;
+    const sets = ['MONEY', 'FOOD', 'FAMILY', 'FRIENDS', 'GOALS', 'HUMOR', 'HEALTH', 'GRIT'];
+    async function loop(id) {
+      while (run === id) {
+        const A = ppl[turn % 4];
+        const others = ppl.filter((q) => q !== A);
+        const B = others[reduce ? 1 : Math.floor(Math.random() * 3)];
+        const sname = sets[reduce ? 0 : Math.floor(Math.random() * sets.length)];
+        const set = BL.SETS.find((s) => s.name === sname);
+        ppl.forEach((q) => { q.el.classList.remove('asker', 'target', 'happy'); setLook(q, null); });
+        bubble.classList.remove('on');
+        gaze.classList.remove('on');
+        if (!reduce) await sleep(350);
+        if (run !== id) return;
+        // look!
+        A.el.classList.add('asker');
+        const W = ask.offsetWidth, Hh = ask.offsetHeight;
+        const ax = (A.x / 100) * W, ay = (A.y / 100) * Hh, bx = (B.x / 100) * W, by = (B.y / 100) * Hh;
+        const ang = Math.atan2(by - ay, bx - ax);
+        setLook(A, ang);
+        setLook(B, ang + Math.PI);
+        const dist = Math.hypot(bx - ax, by - ay);
+        const radius = A.el.offsetWidth / 2;
+        const start = radius * 1.1 + (Math.sin(ang) > .9 ? 22 : 6);
+        const end = radius + (Math.sin(ang) < -.9 ? 22 : 6);
+        gaze.style.left = ax + Math.cos(ang) * start + 'px';
+        gaze.style.top = ay + Math.sin(ang) * start + 'px';
+        gaze.style.width = Math.max(0, dist - start - end) + 'px';
+        gaze.style.transform = `rotate(${ang}rad)`;
+        gaze.classList.add('on');
+        B.el.classList.add('target');
+        capEl.innerHTML = `${A.name} looks directly at ${B.name}…`;
+        if (!reduce) await sleep(620);
+        if (run !== id) return;
+        bubble.innerHTML = `<small>${A.name}</small>Help me with <u>${sname}</u>!`;
+        bubble.classList.add('on');
+        capEl.innerHTML = `${A.name} asks <b>${B.name}</b> for help.`;
+        if (reduce) return;
+        await sleep(1300);
+        if (run !== id) return;
+        gaze.classList.remove('on');
+        B.el.classList.add('happy');
+        // Pass between the rims rather than covering either player's face.
+        const g = BL.el('div', 'give');
+        g.append(BL.flatCard(set.id, true));
+        ask.append(g);
+        const ux = Math.cos(ang), uy = Math.sin(ang);
+        const gap = Math.min(dist * .42, radius + g.offsetWidth * .5);
+        const side = Math.abs(uy) > .9 ? radius * .86 : 0;
+        const at = (x, y, scale, tilt) =>
+          `translate(${x + side}px, ${y}px) translate(-50%, -50%) rotate(${tilt}deg) scale(${scale})`;
+        const pass = g.animate([
+          { transform: at(bx - ux * gap, by - uy * gap, .25, -12), opacity: 0 },
+          { transform: at(bx - ux * gap, by - uy * gap, .84, -7), opacity: 1, offset: .22 },
+          { transform: at((ax + bx) / 2, (ay + by) / 2 - 6, 1, 0), opacity: 1, offset: .48 },
+          { transform: at(ax + ux * gap, ay + uy * gap, .8, 7), opacity: 1, offset: .75 },
+          { transform: at(ax + ux * gap, ay + uy * gap, .28, 10), opacity: 0 },
+        ], { duration: 1120, easing: 'ease-in-out', fill: 'both' });
+        pass.onfinish = () => g.remove();
+        capEl.innerHTML = `${B.name} helps with <b>${sname}</b>!`;
+        await sleep(720);
+        if (run !== id) return;
+        A.el.classList.add('happy');
+        await sleep(880);
+        turn++;
+      }
+    }
+    let active = false, inView = false;
+    const stop = () => {
+      active = false;
+      run++;
+      ask.querySelectorAll('.give').forEach((card) => card.remove());
+    };
+    const sync = () => {
+      const show = howSimple.matches ? inView : howVisible && curScene === 3;
+      if (show === active) return;
+      if (!show) return stop();
+      active = true;
+      loop(++run);
+    };
+    sceneHooks[3] = { start: sync, stop };
+    new IntersectionObserver(([entry]) => {
+      inView = entry.isIntersecting;
+      if (howSimple.matches) sync();
+    }).observe(panel);
+    new ResizeObserver(() => { if (active) { stop(); sync(); } }).observe(ask);
+    howSimple.addEventListener('change', () => { stop(); placePanel(); sync(); });
   }
 
   const sio = new IntersectionObserver((es) => es.forEach((e) => {
@@ -520,12 +621,13 @@
     howVisible = es[0].isIntersecting;
     if (howVisible) ensureHowScenes();
     const h = sceneHooks[curScene];
-    if (!h) return;
+    if (!h || howSimple.matches) return;
     if (howVisible && !howSimple.matches) h.start && h.start(); else h.stop && h.stop();
   }).observe($('#how'));
   howSimple.addEventListener('change', () => {
     if (!howSimple.matches && howVisible) ensureHowScenes();
     const h = sceneHooks[curScene];
+    if (curScene === 3) return;
     if (howSimple.matches && h && h.stop) h.stop();
     else if (!howSimple.matches && howVisible && h && h.start) h.start();
   });
@@ -553,7 +655,7 @@
   // Load the 3D hero (already preloaded in <head> for normal visits; deferred for ?join= invite links)
   const loadHero = () => {
     const s = document.createElement('script');
-    s.src = 'js/hero3d.js?v=3';
+    s.src = 'js/hero3d.js?v=5';
     document.body.appendChild(s);
   };
   if (/[?&]join=/.test(location.search)) {

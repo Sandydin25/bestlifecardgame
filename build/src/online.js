@@ -1029,7 +1029,10 @@ function showEnd(st) {
     <p class="end-cp">“${esc(cpFor(cpSet, st.n))}”<small>${NAME(cpSet)} Connecting Point</small></p>
     <div class="o-end-btns">${host}</div>
     <button class="btn btn-ghost o-share-res" type="button" data-end="share">Share results</button>
-    <button class="o-link" type="button" data-end="leave">${R.isHost ? 'End game for everyone' : 'Leave game'}</button></div>`;
+    <div class="end-links">
+      <button class="o-link" type="button" data-end="feedback">Give feedback</button>
+      <button class="o-link" type="button" data-end="leave">${R.isHost ? 'End game for everyone' : 'Leave game'}</button>
+    </div></div>`;
   if (els.end._html !== html) {
     els.end._html = html;
     els.end.innerHTML = html;
@@ -1051,6 +1054,7 @@ els.end.addEventListener('click', (e) => {
   if (k === 'again') startGame();
   if (k === 'table') backToTable();
   if (k === 'share') BL.shareText && BL.shareText(els.end._share, b);
+  if (k === 'feedback') window.BLFeedback && window.BLFeedback.open({ game: 'bl', theme: 'bl', mode: 'online', returnFocus: b });
   if (k === 'leave') leaveToMenu();
 });
 
