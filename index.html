@@ -31,7 +31,7 @@
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%233b3d92'/%3E%3Ctext x='50' y='72' font-family='Impact,Arial Narrow,sans-serif' font-size='62' text-anchor='middle' fill='%23ffe31a'%3EBL%3C/text%3E%3C/svg%3E">
   <link rel="preload" href="fonts/Anton-normal-400.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="fonts/Archivo-normal-500.woff2" as="font" type="font/woff2" crossorigin>
-  <script>try{var _f=sessionStorage.getItem('bl-from');if(_f==='onguard'||_f==='stactactoe'||_f==='mastermaze'){document.documentElement.classList.add('from-og');sessionStorage.removeItem('bl-from')}}catch(e){}if(!/[?&]join=/.test(location.search)){var _h=document.createElement('link');_h.rel='preload';_h.as='script';_h.href='js/hero3d.js?v=5';document.head.appendChild(_h);}</script>
+  <script>try{var _f=sessionStorage.getItem('bl-from');if(_f==='onguard'||_f==='stactactoe'||_f==='mastermaze'){document.documentElement.classList.add('from-og');sessionStorage.removeItem('bl-from')}}catch(e){}if(!/[?&]join=/.test(location.search)){var _h=document.createElement('link');_h.rel='preload';_h.as='script';_h.href='js/hero3d.js?v=6';document.head.appendChild(_h);}</script>
   <style>
     @font-face{font-family:'Anton';font-style:normal;font-weight:400;font-display:swap;src:url(fonts/Anton-normal-400.woff2) format('woff2');}
     @font-face{font-family:'Archivo Black';font-style:normal;font-weight:400;font-display:swap;src:url(fonts/ArchivoBlack-normal-400.woff2) format('woff2');}
@@ -43,15 +43,15 @@
     @font-face{font-family:'Asap Condensed';font-style:italic;font-weight:600;font-display:swap;src:url(fonts/AsapCondensed-italic-600.woff2) format('woff2');}
     @font-face{font-family:'Asap Condensed';font-style:italic;font-weight:700;font-display:swap;src:url(fonts/AsapCondensed-italic-700.woff2) format('woff2');}
   </style>
-  <link rel="stylesheet" href="styles.css?v=22">
+  <link rel="stylesheet" href="styles.css?v=23">
   <script defer src="js/config.js"></script>
   <script defer src="js/art.js?v=7"></script>
   <script defer src="js/stats.js?v=7"></script>
   <script defer src="js/feedback.js?v=2"></script>
   <script defer src="js/engine.js?v=3"></script>
-  <script defer src="js/main.js?v=16"></script>
+  <script defer src="js/main.js?v=17"></script>
   <script defer src="js/sound.js?v=4"></script>
-  <script defer src="js/game.js?v=21"></script>
+  <script defer src="js/game.js?v=22"></script>
 </head>
 <body>
 
@@ -264,7 +264,7 @@
         <button class="fs-btn" id="fsBtn" type="button" aria-label="Full screen"><span aria-hidden="true">⤢</span><span class="btn-lbl"> Full screen</span><span class="btn-lbl-s"> Full</span></button>
         <button class="fs-btn fs-exit" id="fsExit" type="button" aria-label="Exit full screen"><span aria-hidden="true">⤡</span><span class="btn-lbl"> Exit full screen</span><span class="btn-lbl-s"> Exit</span></button>
       </div>
-      <div class="board solo-board" id="board">
+      <div class="board solo-board overlay-on" id="board">
         <div class="board-opps solo-them">
           <div class="who-tag" id="tagThem">
             <div class="av av-bot" id="smileyAv"></div>

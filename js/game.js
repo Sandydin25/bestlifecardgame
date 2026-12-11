@@ -11,6 +11,7 @@
   const AN = (id) => (/^[AEIOU]/.test(NAME(id)) ? 'an' : 'a');
   const ORDER = BL.SETS.map((s) => s.id);
 
+  const playSec = $('#play');
   const stage = $('#playStage'), stageBar = $('#stageBar'), oboard = $('#oboard'), oCode = $('#oCode');
   const board = $('#board');
   const handYou = $('#handYou'), handThem = $('#handThem');
@@ -33,12 +34,30 @@
   if (menuSmileyIco) menuSmileyIco.innerHTML = BL.smileyBotHTML('idle');
   if (menuMultiIco) menuMultiIco.innerHTML = BL.multiIconHTML();
 
+  // Pause Smiley animations whenever #play is off-screen, backgrounded, or covered by start/end overlay
+  let playInView = false;
+  const syncOverlay = () => board.classList.toggle('overlay-on', startScreen.classList.contains('on') || endScreen.classList.contains('on'));
+  const syncPlayLive = () => { if (playSec) playSec.classList.toggle('play-live', playInView && !document.hidden); };
+  syncOverlay();
+  if (playSec && typeof IntersectionObserver !== 'undefined') {
+    new IntersectionObserver(([entry]) => {
+      playInView = entry.isIntersecting;
+      syncPlayLive();
+    }, { rootMargin: '120px 0px' }).observe(playSec);
+  } else if (playSec) {
+    playInView = true;
+    playSec.classList.add('play-live');
+  }
+  document.addEventListener('visibilitychange', syncPlayLive);
+
   let smileyMood = 'idle', smileyMoodT = 0;
   function changeMood(bot, mood) {
     if (!bot || bot.dataset.mood === mood) return;
-    // Blend from the *current* pose into the new CSS animation, even if a
-    // reaction interrupts a hop or a head turn partway through.
-    const parts = reduce || !bot.animate || !bot.getClientRects().length ? [] :
+    // Blend from the *current* pose into the new CSS animation only when the bot is actually visible.
+    const hiddenByOverlay = bot.closest('#smileyAv') && board.classList.contains('overlay-on');
+    const canBlend = !reduce && bot.animate && !document.hidden && !board.hidden &&
+      (playInView || (BL.fs && BL.fs.on)) && !hiddenByOverlay && bot.getClientRects().length;
+    const parts = !canBlend ? [] :
       Array.from(bot.querySelectorAll('.sb-bob,.sb-squash,.sb-face,.sb-eye,.sb-shadow'));
     const from = parts.map((part) => getComputedStyle(part).transform);
     bot.dataset.mood = mood;
@@ -1112,6 +1131,8 @@
     newGame();
     startScreen.classList.remove('on');
     endScreen.classList.remove('on');
+    if (endBot) endBot.innerHTML = '';
+    syncOverlay();
     syncBar();
     board.focus({ preventScroll: true });
     render();
@@ -1157,6 +1178,7 @@
     endScreen._share = a > b ? `I just beat Smiley ${a} to ${b} at Best Life! Can you beat Smiley too? 🏆`
       : a < b ? `Smiley beat me ${b} to ${a} at Best Life. Can you do better?` : `Smiley and I tied ${a} to ${b} at Best Life! Your turn.`;
     endScreen.classList.add('on');
+    syncOverlay();
     $('#againBtn').focus({ preventScroll: true });
     setTimeout(() => sound(a >= b ? 'win' : 'end'), 250);
     if (a >= b) for (let i = 0; i < 3; i++) setTimeout(() => confetti(BL.SETS[(i * 5) % 12], 120), i * 250);
@@ -1180,11 +1202,12 @@
     if (reduce) return;
     const cv = document.createElement('canvas');
     cv.className = 'confetti';
-    cv.width = innerWidth * devicePixelRatio; cv.height = innerHeight * devicePixelRatio;
+    const dpr = Math.min(devicePixelRatio || 1, 2);
+    cv.width = Math.round(innerWidth * dpr); cv.height = Math.round(innerHeight * dpr);
     cv.style.width = '100%'; cv.style.height = '100%';
     (document.fullscreenElement || document.body).append(cv);
     const ctx = cv.getContext('2d');
-    ctx.scale(devicePixelRatio, devicePixelRatio);
+    ctx.scale(dpr, dpr);
     const cols = [s.bg, '#ffe31a', '#ffffff', s.title, '#f37a1f'];
     const activeBoard = around || (board.hidden ? oboard : board);
     const r = activeBoard.getBoundingClientRect();
@@ -1241,10 +1264,20 @@
     const top = stage.getBoundingClientRect().top + window.scrollY - navH - 10;
     window.scrollTo({ top: Math.max(0, top), behavior: 'instant' });
   }
+  let exitRealignT = 0;
+  const cancelExitRealign = () => {
+    if (!exitRealignT) return;
+    clearTimeout(exitRealignT);
+    exitRealignT = 0;
+    removeEventListener('wheel', cancelExitRealign);
+    removeEventListener('touchstart', cancelExitRealign);
+    removeEventListener('keydown', cancelExitRealign);
+  };
   BL.fs = {
     on: false,
     enter() {
       if (BL.fs.on) return;
+      cancelExitRealign();
       BL.fs.on = true;
       inertOutside(true);
       stage.classList.add('fs');
@@ -1258,9 +1291,16 @@
       inertOutside(false);
       stage.classList.remove('fs');
       document.documentElement.classList.remove('fs-lock');
-      if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+      const wasNative = !!document.fullscreenElement;
+      if (wasNative) document.exitFullscreen().catch(() => {});
       requestAnimationFrame(() => { scrollStageBelowNav(); fit(); });
-      setTimeout(() => { scrollStageBelowNav(); fit(); }, 120);
+      if (wasNative) {
+        cancelExitRealign();
+        addEventListener('wheel', cancelExitRealign, { passive: true, once: true });
+        addEventListener('touchstart', cancelExitRealign, { passive: true, once: true });
+        addEventListener('keydown', cancelExitRealign, { once: true });
+        exitRealignT = setTimeout(() => { cancelExitRealign(); scrollStageBelowNav(); fit(); }, 120);
+      }
     },
   };
   let fitRaf = 0;
@@ -1272,7 +1312,16 @@
     });
   }
   if (typeof ResizeObserver !== 'undefined') {
-    const ro = new ResizeObserver(fit);
+    const prevSize = new WeakMap();
+    const ro = new ResizeObserver((entries) => {
+      let changed = false;
+      for (const e of entries) {
+        const w = Math.round(e.contentRect.width), h = Math.round(e.contentRect.height);
+        const key = w + 'x' + h;
+        if (prevSize.get(e.target) !== key) { prevSize.set(e.target, key); changed = true; }
+      }
+      if (changed) fit();
+    });
     ro.observe(board);
     ro.observe(handYou);
   }
@@ -1296,8 +1345,11 @@
   BL.playMenu = () => {
     BL.showBoard('solo');
     endScreen.classList.remove('on');
+    if (endBot) endBot.innerHTML = '';
     startScreen.classList.add('on');
+    syncOverlay();
     syncBar();
+    if (BL.fs.on) BL.fs.exit();
     (startScreen.querySelector('button') || board).focus({ preventScroll: true });
   };
   $('#menuBtn').addEventListener('click', () => BL.playMenu());
@@ -1362,6 +1414,7 @@
     if (!window.BL_FIREBASE) {
       BL.showBoard('solo');
       startScreen.classList.add('on');
+      syncOverlay();
       const m = startScreen.querySelector('.menu-card:last-child p');
       if (m) m.textContent = 'Online play is almost ready. Check back soon!';
       return;

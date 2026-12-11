@@ -22,7 +22,7 @@ html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
 body {
   margin: 0; background: var(--indigo-d); color: #fff;
   font-family: var(--body); font-size: 17px; line-height: 1.55;
-  -webkit-font-smoothing: antialiased; overflow-x: hidden;
+  -webkit-font-smoothing: antialiased; overflow-x: clip;
 }
 img { display: block; max-width: none; }
 button { font: inherit; color: inherit; cursor: pointer; }
@@ -240,6 +240,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 }
 .scroll-cue i { width: 24px; height: 38px; border: 2px solid rgba(255,255,255,.55); border-radius: 14px; position: relative; }
 .scroll-cue i::after { content: ''; position: absolute; left: 50%; top: 7px; width: 4px; height: 8px; margin-left: -2px; border-radius: 2px; background: var(--yellow); animation: cue 1.6s infinite; }
+.scroll-cue.off i::after { animation: none !important; }
 @keyframes cue { 0% { transform: translateY(0); opacity: 1; } 70% { transform: translateY(12px); opacity: 0; } 100% { opacity: 0; } }
 
 .cap-fact { left: clamp(20px, 8vw, 130px); top: 50%; max-width: min(460px, 40vw); }
@@ -449,14 +450,14 @@ button { font: inherit; color: inherit; cursor: pointer; }
 
 /* scene 4: play */
 .ask { position: absolute; inset: 0; container-type: size; }
-.ask .who { position: absolute; width: min(84px, 18cqw, 16cqh); aspect-ratio: 1; translate: -50% -50%; transition: transform .5s var(--ease); }
-.ask .who .face-av { width: 100%; height: 100%; border-radius: 50%; background: none; display: grid; place-items: center; position: relative; transition: filter .35s var(--ease); }
-.ask .who .face-av::before { content: ''; position: absolute; inset: -3px; border-radius: 50%; border: 3px solid var(--yellow); opacity: 0; transform: scale(.86); transition: opacity .35s var(--ease), transform .35s var(--ease); pointer-events: none; }
+.ask .who { position: absolute; width: min(84px, 18cqw, 16cqh); aspect-ratio: 1; translate: -50% -50%; transition: transform .5s var(--ease); contain: layout style; }
+.ask .who .face-av { width: 100%; height: 100%; border-radius: 50%; background: none; display: grid; place-items: center; position: relative; }
+.ask .who .face-av::before { content: ''; position: absolute; inset: -3px; border-radius: 50%; border: 3px solid var(--yellow); box-shadow: 0 0 18px rgba(255,227,26,.48); opacity: 0; transform: scale(.86); transition: opacity .35s var(--ease), transform .35s var(--ease); pointer-events: none; }
 .ask .who .face-av svg { width: 100%; height: 100%; overflow: visible; }
 .ask .who .name { position: absolute; left: 50%; top: 100%; transform: translateX(-50%); margin-top: 6px; font: 800 11px/1 var(--body); letter-spacing: .12em; color: rgba(255,255,255,.8); white-space: nowrap; text-transform: uppercase; }
 .ask .who.asker { transform: scale(1.1); }
-.ask .who.target .face-av { filter: drop-shadow(0 0 14px rgba(255,227,26,.45)); }
 .ask .who.target .face-av::before { opacity: .95; transform: scale(1); }
+.ask:not(.live) .ask-orb, .ask:not(.live) .ask-orb * { animation-play-state: paused !important; }
 .ask-orb .ao-bob, .ask-orb .ao-face, .ask-orb .ao-eye, .ask-orb .ao-blink, .ask-orb .ao-shadow { transform-box: view-box; }
 .ask-orb .ao-bob { transform-origin: 50px 62px; animation: sb-float 3.6s var(--stagger, 0s) ease-in-out infinite; }
 .ask-orb .ao-shadow { transform-origin: 50px 94.5px; opacity: .3; animation: sb-shad 3.6s var(--stagger, 0s) ease-in-out infinite; }
@@ -1081,7 +1082,7 @@ html.fs-lock, html.fs-lock body { overflow: hidden; }
   border: 1.5px solid rgba(255,255,255,.16);
 }
 .turn-banner .tb-av { width: 28px; height: 28px; border-radius: 50%; background: var(--cream); padding: 2px; flex: none; }
-.turn-banner .tb-bot { width: 32px; height: 32px; flex: none; display: inline-flex; align-items: center; justify-content: center; }
+.turn-banner .tb-bot { width: 32px; height: 32px; flex: none; display: inline-flex; align-items: center; justify-content: center; contain: layout style; }
 .turn-banner .tb-bot .smiley-bot { width: 100%; height: 100%; }
 .o-skip {
   min-height: 44px; margin-left: 6px; border: 0; border-radius: 999px; padding: 8px 16px;
@@ -1126,7 +1127,7 @@ html.fs-lock, html.fs-lock body { overflow: hidden; }
 .as-body { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 8px; text-align: left; }
 .as-who { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; font: 800 14px/1.2 var(--body); letter-spacing: .04em; text-transform: uppercase; color: rgba(255,255,255,.88); }
 .as-who img { width: 26px; height: 26px; border-radius: 50%; background: var(--cream); padding: 2px; flex: none; }
-.as-who .as-bot { width: 32px; height: 32px; flex: none; display: inline-flex; align-items: center; justify-content: center; }
+.as-who .as-bot { width: 32px; height: 32px; flex: none; display: inline-flex; align-items: center; justify-content: center; contain: layout style; }
 .as-who .as-bot .smiley-bot { width: 100%; height: 100%; }
 .as-who .as-arr { color: var(--yellow); font-size: 16px; }
 .as-ask { margin: 0; font: 800 clamp(19px, 2.3vw, 27px)/1.16 var(--body); color: #fff; }
@@ -1258,7 +1259,7 @@ html.fs-lock, html.fs-lock body { overflow: hidden; }
 .who-tag .av img { width: 34px; height: 34px; }
 .who-tag .av.av-bot {
   width: 48px; height: 48px; background: none; box-shadow: none; border-radius: 0;
-  padding: 0; overflow: visible; cursor: pointer; -webkit-tap-highlight-color: transparent;
+  padding: 0; overflow: visible; cursor: pointer; -webkit-tap-highlight-color: transparent; contain: layout style;
 }
 .who-tag .av.av-bot .smiley-bot { width: 100%; height: 100%; }
 
@@ -1393,6 +1394,20 @@ html.fs-lock, html.fs-lock body { overflow: hidden; }
   18% { transform: translateY(6.5px); }
   53% { transform: translateY(5px); }
 }
+/* Pause off-screen, hidden, or backgrounded SVG/cue animations so they never trigger main-thread layout ticks */
+.play:not(.play-live) .play-stage:not(.fs) .smiley-bot,
+.play:not(.play-live) .play-stage:not(.fs) .smiley-bot *,
+.board.overlay-on #smileyAv .smiley-bot,
+.board.overlay-on #smileyAv .smiley-bot *,
+.board[hidden] .smiley-bot,
+.board[hidden] .smiley-bot *,
+.end-screen:not(.on) .smiley-bot,
+.end-screen:not(.on) .smiley-bot *,
+html.doc-hidden .smiley-bot,
+html.doc-hidden .smiley-bot *,
+html.doc-hidden .ask-orb,
+html.doc-hidden .ask-orb *,
+html.doc-hidden .scroll-cue i::after { animation-play-state: paused !important; }
 /* end reactive Smiley */
 .who-txt { min-width: 0; flex: 0 1 auto; }
 .who-head { display: flex; align-items: center; gap: 6px; min-width: 0; }
@@ -1428,9 +1443,10 @@ html.fs-lock, html.fs-lock body { overflow: hidden; }
 .end-screen {
   position: absolute; inset: 0; border-radius: inherit; background: rgba(20, 21, 66, .97);
   display: flex; align-items: safe center; justify-content: center; text-align: center;
-  padding: 18px 16px; overflow-y: auto; overscroll-behavior: contain;
+  padding: 18px 16px; overflow-y: auto;
   z-index: 20; opacity: 0; visibility: hidden; transition: opacity .35s, visibility .35s; pointer-events: none;
 }
+.play-stage.fs .end-screen { overscroll-behavior: contain; }
 .end-screen.on { opacity: 1; visibility: visible; pointer-events: auto; transition: opacity .35s, visibility 0s; }
 .end-screen .menu, .end-screen .end-panel { margin: auto; width: 100%; max-width: 600px; }
 .end-screen h3 { font: 400 clamp(38px, 7vw, 82px)/.92 var(--display); color: var(--yellow); margin: 0 0 10px; text-transform: uppercase; }
@@ -1440,9 +1456,9 @@ html.fs-lock, html.fs-lock body { overflow: hidden; }
 .end-screen .btn + .btn { margin-left: 8px; }
 .menu-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 270px)); gap: 14px; justify-content: center; margin-top: 8px; }
 .menu-card { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 18px 16px; border-radius: 18px; background: rgba(255,255,255,.08); text-align: center; }
-.menu-card img, .menu-card .menu-ico { width: 64px; height: 64px; display: grid; place-items: center; }
+.menu-card img, .menu-card .menu-ico { width: 64px; height: 64px; display: grid; place-items: center; contain: layout style; }
 .menu-card .menu-ico svg { width: 100%; height: 100%; }
-.end-bot { width: 96px; height: 96px; margin: 0 auto 8px; }
+.end-bot { width: 96px; height: 96px; margin: 0 auto 8px; contain: layout style; }
 .end-bot .smiley-bot { width: 100%; height: 100%; }
 .menu-card h4 { margin: 0; font: 400 25px/1 var(--display); letter-spacing: .02em; text-transform: uppercase; color: #fff; }
 .menu-card p { margin: 0 0 6px; font-size: 14.5px; }

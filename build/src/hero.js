@@ -164,11 +164,17 @@ function step(now) {
   const endO = seg(p, 0.92, 0.975);
   setCap('end', endO, (1 - endO) * 30);
   const co = (1 - seg(p, 0.01, 0.04)).toFixed(3);
-  if (cue._o !== co) { cue.style.opacity = co; cue._o = co; }
+  if (cue._o !== co) {
+    cue.style.opacity = co;
+    cue._o = co;
+    cue.classList.toggle('off', co === '0.000');
+  }
   // anything still moving? (idle motion, spring, mouse parallax, a card easing in/out of hover)
   let easing = false;
   for (const c of pose.cards) if (c.vis && c.hover > 1e-3 && c.hover < 1 - 1e-3) easing = true;
-  pose.dirty = idle === 1 || easing || p !== lastDrawnP || Math.abs(smx - mx) > 1e-4 || Math.abs(smy - my) > 1e-4;
+  const activeMotion = easing || Math.abs(sp - target) > 2e-4 || Math.abs(sv) > 2e-3 || Math.abs(smx - mx) > 1e-4 || Math.abs(smy - my) > 1e-4;
+  pose.active = activeMotion || p !== lastDrawnP;
+  pose.dirty = idle === 1 || pose.active;
   return pose;
 }
 
@@ -206,7 +212,7 @@ if (!forceFlat) {
 }
 const boot = renderer ? startGL(renderer) : start2D();
 boot.then((draw) => {
-  let visible = true, force = true, raf = 0, size = stage.clientWidth + 'x' + stage.clientHeight;
+  let visible = true, force = true, raf = 0, lastDraw = 0, size = stage.clientWidth + 'x' + stage.clientHeight;
   const stopLoop = () => { if (raf) { cancelAnimationFrame(raf); raf = 0; } };
   const startLoop = () => {
     if (raf || !visible || document.hidden) return;
@@ -217,7 +223,14 @@ boot.then((draw) => {
     raf = 0;
     if (!visible || document.hidden) return;
     const q = step(now);
-    if (q.dirty || force || needDraw) { draw(q); lastDrawnP = q.p; force = needDraw = false; }
+    // Gentle idle bob runs at ~30fps to save GPU/battery; any scroll, mouse, or hover motion runs at full display rate.
+    const skipIdle = !q.active && !force && !needDraw && (now - lastDraw < 31);
+    if (!skipIdle && (q.dirty || force || needDraw)) {
+      draw(q);
+      lastDrawnP = q.p;
+      lastDraw = now;
+      force = needDraw = false;
+    }
     // Keep ticking only while something is moving (idle bob, spring, hover, scroll);
     // under reduced motion, stop scheduling rAF once settled and wake on input/scroll.
     if (q.dirty || needDraw) raf = requestAnimationFrame(loop);
@@ -227,6 +240,7 @@ boot.then((draw) => {
     // coming back into view (scrolling up from below, logo jump): match the page instead of replaying
     if (v && !visible) { sp = heroP(); sv = 0; force = true; }
     visible = v;
+    cue.classList.toggle('off', !v || cue._o === '0.000');
     if (v) startLoop();
     else stopLoop();
   }).observe(hero);
@@ -307,17 +321,20 @@ async function startGL(renderer) {
   box.add(inner);
   // Close the thin gap between the outer shell and its lining.
   const rim = new MeshStandardMaterial({ color: 0x9393cb, roughness: 0.9 });
+  const edgeRimGeo = new BoxGeometry(W0 - 2, 1.5, 3);
+  const lipRimGeo = new BoxGeometry(3, 1.5, D0 - 6);
+  const dustTabGeo = new RoundedBoxGeometry(46, 1.5, D0 - 20, 2, .74);
   const dust = [];
   for (const sign of [-1, 1]) {
-    const edge = new Mesh(new BoxGeometry(W0 - 2, 1.5, 3), rim);
+    const edge = new Mesh(edgeRimGeo, rim);
     edge.position.set(0, H0 / 2 - 0.85, sign * (D0 / 2 - 1.6));
     box.add(edge);
-    const lip = new Mesh(new BoxGeometry(3, 1.5, D0 - 6), rim);
+    const lip = new Mesh(lipRimGeo, rim);
     lip.position.set(sign * (W0 / 2 - 1.6), edge.position.y, 0);
     box.add(lip);
     const fold = new Group();
     fold.position.set(sign * (W0 / 2 - 1.5), H0 / 2 - 0.9, -5);
-    const tab = new Mesh(new RoundedBoxGeometry(46, 1.5, D0 - 20, 2, .74), indigo);
+    const tab = new Mesh(dustTabGeo, indigo);
     tab.position.x = -sign * 23;
     fold.add(tab); box.add(fold);
     dust.push({ fold, sign });
@@ -410,33 +427,45 @@ async function startGL(renderer) {
   P.preloadRest(A).then(() => {
     restReady = true;
     if (pose.p > 0.04) paintBack();
-    if (pose.p > 0.45) { while (painted < N) paintFront(); }
+    if (pose.p > 0.64) { while (painted < N) paintFront(); }
     if (!backPainted || painted < N) idle(paintLater);
   });
 
   // ---------- picking ----------
   const ray = new Raycaster(), ndc = new Vector2();
+  let canvasRect = null, pickRaf = 0, pickX = 0, pickY = 0;
+  addEventListener('scroll', () => { canvasRect = null; }, { passive: true });
   function pickAt(x, y) {
     if (pose.p < 0.945) return -1;
-    const r = canvas.getBoundingClientRect();
+    const r = canvasRect || (canvasRect = canvas.getBoundingClientRect());
+    if (!r.width || !r.height) return -1;
     ndc.set(((x - r.left) / r.width - 0.5) * 2, -((y - r.top) / r.height - 0.5) * 2);
     ray.setFromCamera(ndc, camera);
     const h = ray.intersectObjects(pickables, false)[0];
     return h ? h.object.userData.i : -1;
   }
   canvas.addEventListener('pointermove', (e) => {
-    if (e.pointerType !== 'mouse') return;
-    const hit = pickAt(e.clientX, e.clientY);
-    if (hit !== hovered) { hovered = hit; canvas.style.cursor = hit >= 0 ? 'pointer' : ''; }
+    if (e.pointerType !== 'mouse' || pose.p < 0.945) return;
+    pickX = e.clientX; pickY = e.clientY;
+    if (pickRaf) return;
+    pickRaf = requestAnimationFrame(() => {
+      pickRaf = 0;
+      const hit = pickAt(pickX, pickY);
+      if (hit !== hovered) { hovered = hit; canvas.style.cursor = hit >= 0 ? 'pointer' : ''; }
+    });
+  }, { passive: true });
+  canvas.addEventListener('pointerleave', () => {
+    if (pickRaf) { cancelAnimationFrame(pickRaf); pickRaf = 0; }
+    hovered = -1; canvas.style.cursor = '';
   });
-  canvas.addEventListener('pointerleave', () => { hovered = -1; canvas.style.cursor = ''; });
   canvas.addEventListener('click', (e) => { const i = pickAt(e.clientX, e.clientY); if (i >= 0) openCard(i); });
 
   // ---------- size ----------
   function resize() {
+    canvasRect = null;
     const { vw, vh } = L;
     let pr = Math.min(devicePixelRatio || 1, 2);
-    if (vw * vh * pr * pr > 5.2e6) pr = Math.sqrt(5.2e6 / (vw * vh));
+    if (vw * vh * pr * pr > 3.6e6) pr = Math.sqrt(3.6e6 / (vw * vh));
     renderer.setPixelRatio(pr);
     renderer.setSize(vw, vh, false);
     canvas.style.width = vw + 'px';
@@ -454,7 +483,11 @@ async function startGL(renderer) {
     const { g, H } = L;
     if (restReady) {
       if (q.p > 0.04 && !backPainted) paintBack();
-      if (q.p > 0.45) { while (painted < N) paintFront(); } // fast scroller beat the idle painter
+      if (painted < N) {
+        // Spread card-front texture uploads across frames so fast scrollers never hit a 12-card stall
+        if (q.p > 0.64) { while (painted < N) paintFront(); }
+        else if (q.p > 0.35) { paintFront(); if (q.p > 0.5 && painted < N) paintFront(); }
+      }
     }
     anchor.position.set(q.bx, -q.by, 0);
     anchor.scale.setScalar(q.bs);

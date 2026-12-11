@@ -14,6 +14,11 @@
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   BL.util = { clamp, lerp, seg, eio, eout, sleep, reduce };
 
+  // Pause decorative CSS animations while the tab is hidden
+  const syncDocHidden = () => document.documentElement.classList.toggle('doc-hidden', document.hidden);
+  document.addEventListener('visibilitychange', syncDocHidden);
+  syncDocHidden();
+
   // fill any <img data-icon="...">
   $$('img[data-icon]').forEach((i) => (i.src = BL.iconURI(i.dataset.icon)));
 
@@ -587,14 +592,16 @@
         turn++;
       }
     }
-    let active = false, inView = false;
+    let active = false, inView = false, askW = 0, askH = 0;
     const stop = () => {
       active = false;
+      ask.classList.remove('live');
       run++;
       ask.querySelectorAll('.give').forEach((card) => card.remove());
     };
     const sync = () => {
-      const show = howSimple.matches ? inView : howVisible && curScene === 3;
+      const show = !document.hidden && (howSimple.matches ? inView : howVisible && curScene === 3);
+      ask.classList.toggle('live', show);
       if (show === active) return;
       if (!show) return stop();
       active = true;
@@ -605,7 +612,13 @@
       inView = entry.isIntersecting;
       if (howSimple.matches) sync();
     }).observe(panel);
-    new ResizeObserver(() => { if (active) { stop(); sync(); } }).observe(ask);
+    new ResizeObserver(([entry]) => {
+      const w = Math.round(entry.contentRect.width), h = Math.round(entry.contentRect.height);
+      if (Math.abs(w - askW) <= 2 && Math.abs(h - askH) <= 2) return;
+      askW = w; askH = h;
+      if (active) { stop(); sync(); }
+    }).observe(ask);
+    document.addEventListener('visibilitychange', sync);
     howSimple.addEventListener('change', () => { stop(); placePanel(); sync(); });
   }
 
@@ -617,13 +630,17 @@
   new IntersectionObserver((es) => {
     if (es[0].isIntersecting) ensureHowScenes();
   }, { rootMargin: '500px 0px' }).observe($('#how'));
+  const syncHowActive = () => {
+    const h = sceneHooks[curScene];
+    if (!h || howSimple.matches) return;
+    if (howVisible && !document.hidden) h.start && h.start(); else h.stop && h.stop();
+  };
   new IntersectionObserver((es) => {
     howVisible = es[0].isIntersecting;
     if (howVisible) ensureHowScenes();
-    const h = sceneHooks[curScene];
-    if (!h || howSimple.matches) return;
-    if (howVisible && !howSimple.matches) h.start && h.start(); else h.stop && h.stop();
+    syncHowActive();
   }).observe($('#how'));
+  document.addEventListener('visibilitychange', syncHowActive);
   howSimple.addEventListener('change', () => {
     if (!howSimple.matches && howVisible) ensureHowScenes();
     const h = sceneHooks[curScene];
@@ -655,7 +672,7 @@
   // Load the 3D hero (already preloaded in <head> for normal visits; deferred for ?join= invite links)
   const loadHero = () => {
     const s = document.createElement('script');
-    s.src = 'js/hero3d.js?v=5';
+    s.src = 'js/hero3d.js?v=6';
     document.body.appendChild(s);
   };
   if (/[?&]join=/.test(location.search)) {
