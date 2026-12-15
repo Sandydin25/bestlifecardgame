@@ -206,14 +206,15 @@
     .foot a { color: var(--bl-y); text-decoration: none; }
     .foot a:hover { text-decoration: underline; }
     .fb-sec { margin-top: 18px; border-top: 4px solid var(--bl-y); }
+    .fb-sec [hidden] { display: none !important; }
+    #fbForm { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+    #fbPin { width: 7em; padding: 8px; font-size: 16px; border-radius: 8px; }
+    #fbStatus { font-size: 14px; color: var(--mute); }
     .fb-filters { display: flex; flex-wrap: wrap; gap: 6px; }
     .fb-f { appearance: none; border: 1px solid rgba(255,255,255,.16); background: rgba(255,255,255,.04); color: rgba(255,255,255,.72); border-radius: 999px; padding: 5px 11px; font: 700 12px/1 Archivo, sans-serif; min-height: 34px; cursor: pointer; }
     .fb-f.on { background: var(--bl-y); color: #17184a; border-color: var(--bl-y); }
     .fb-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(112px, 1fr)); gap: 10px; margin: 12px 0; }
-    .fb-banner { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 13px; border-radius: 12px; background: rgba(255,227,26,.1); border: 1px solid rgba(255,227,26,.34); color: #fff6c2; font-size: 12.5px; line-height: 1.4; margin-bottom: 12px; }
     #fbAvg { white-space: nowrap; font-size: clamp(24px, 7.5vw, 36px); }
-    .fb-banner button { appearance: none; border: 1px solid rgba(255,227,26,.55); background: rgba(255,227,26,.16); color: var(--bl-y); border-radius: 8px; padding: 6px 10px; font: 700 11.5px/1 Archivo, sans-serif; cursor: pointer; white-space: nowrap; }
-    .fb-banner button:hover { background: var(--bl-y); color: #17184a; }
     .fb-list { display: grid; grid-template-columns: minmax(0,1fr); gap: 10px; margin-top: 12px; max-height: 520px; overflow-y: auto; }
     .fb-item { min-width: 0; overflow-wrap: anywhere; padding: 12px 14px; border-radius: 12px; background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.12); }
     .fb-top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 6px; font-size: 12px; color: rgba(255,255,255,.62); }
@@ -224,7 +225,7 @@
     .fb-game.g-stt { background: rgba(255,220,20,.18); color: #ffe866; }
     .fb-rate { font-weight: 800; color: var(--bl-y); }
     .fb-topic { font-weight: 700; padding: 2px 7px; border-radius: 999px; background: rgba(255,255,255,.08); color: #d8daf5; }
-    .fb-local { font-weight: 700; padding: 2px 7px; border-radius: 999px; background: rgba(114,224,147,.16); color: #9cf0b5; }
+
     .fb-note { margin: 0; font-size: 14px; line-height: 1.45; color: #f4f5ff; white-space: pre-wrap; word-break: break-word; }
     .fb-empty { font-size: 13px; color: rgba(255,255,255,.62); padding: 8px 0; }
   </style>
@@ -385,6 +386,15 @@
     <section class="game-sec fb-sec">
       <div class="g-head">
         <h2>Player Feedback <small id="fbCount" style="font-size:13px;font-weight:700;color:rgba(255,255,255,.62)"></small></h2>
+        <button class="fb-f" id="fbLock" type="button" hidden>Lock feedback</button>
+      </div>
+      <form id="fbForm" autocomplete="off">
+        <label for="fbPin">Team PIN</label>
+        <input id="fbPin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off" required placeholder="4 digits">
+        <button class="fb-f on" id="fbUnlock" type="submit">View feedback</button>
+      </form>
+      <p id="fbStatus" role="status">Private to the game team. One attempt every five minutes.</p>
+      <div id="fbResults" hidden>
         <div class="fb-filters" id="fbFilters">
           <button class="fb-f on" type="button" data-fb-f="all">All</button>
           <button class="fb-f" type="button" data-fb-f="bl">Best Life</button>
@@ -392,21 +402,20 @@
           <button class="fb-f" type="button" data-fb-f="og">On Guard</button>
           <button class="fb-f" type="button" data-fb-f="stt">Stac-Tac-Toe</button>
         </div>
+        <div class="fb-stats" id="fbStats">
+          <div class="tile hi"><b id="fbTotal">–</b><span>Responses</span><small id="fbAvgSub"></small></div>
+          <div class="tile"><b id="fbAvg">–</b><span>Avg rating</span><small id="fbRatedSub"></small></div>
+          <div class="tile"><b id="fbBL">–</b><span>Best Life</span><small>feedback</small></div>
+          <div class="tile"><b id="fbMM">–</b><span>Master Maze</span><small>feedback</small></div>
+          <div class="tile"><b id="fbOG">–</b><span>On Guard</span><small>feedback</small></div>
+          <div class="tile"><b id="fbSTT">–</b><span>Stac-Tac-Toe</span><small>feedback</small></div>
+        </div>
+        <div class="fb-list" id="fbList"></div>
       </div>
-      <div class="fb-stats" id="fbStats">
-        <div class="tile hi"><b id="fbTotal">–</b><span>Responses</span><small id="fbAvgSub"></small></div>
-        <div class="tile"><b id="fbAvg">–</b><span>Avg rating</span><small id="fbRatedSub"></small></div>
-        <div class="tile"><b id="fbBL">–</b><span>Best Life</span><small>feedback</small></div>
-        <div class="tile"><b id="fbMM">–</b><span>Master Maze</span><small>feedback</small></div>
-        <div class="tile"><b id="fbOG">–</b><span>On Guard</span><small>feedback</small></div>
-        <div class="tile"><b id="fbSTT">–</b><span>Stac-Tac-Toe</span><small>feedback</small></div>
-      </div>
-      <div id="fbBanner"></div>
-      <div class="fb-list" id="fbList"><div class="fb-empty">Loading feedback…</div></div>
     </section>
 
     <div class="foot">
-      <span>Gameplay counters are anonymous. Players can share public notes and nicknames.</span>
+      <span>Gameplay counters are anonymous. Player feedback is restricted to the game team.</span>
       <span><a href="./">Best Life</a> · <a href="onguard/">On Guard</a> · <a href="stactactoe/">Stac-Tac-Toe</a> · <a href="mastermaze/">Master Maze</a></span>
     </div>
   </main>
@@ -462,7 +471,7 @@
     }
 
     async function load() {
-      loadFeedback();
+      if (viewer) loadFeedback(viewer);
       try {
         const base = window.BL_FIREBASE.databaseURL;
         const [rStats, rDaily] = await Promise.all([
@@ -757,49 +766,92 @@
     }
     const FB_NAMES = { bl: 'Best Life', mm: 'Master Maze', og: 'On Guard', stt: 'Stac-Tac-Toe' };
     const escHtml = (s) => String(s || '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-    let feedbackRequest = 0;
-    async function loadFeedback() {
+    const fb = id => document.getElementById('fb' + id);
+    function identity(action, body) {
+      return fetch('https://identitytoolkit.googleapis.com/v1/accounts:' + action + '?key=' + window.BL_FIREBASE.apiKey, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body), keepalive: true
+      });
+    }
+    function releaseViewer(idToken) {
+      if (idToken) identity('delete', { idToken }).catch(() => {});
+    }
+    let viewer, lockTimer, feedbackRequest = 0, feedbackItems = [], feedbackFilter = 'all';
+    function lockFeedback(message = 'Feedback locked. One attempt every five minutes.') {
+      clearTimeout(lockTimer);
+      ++feedbackRequest;
+      releaseViewer(viewer);
+      viewer = null;
+      feedbackItems = [];
+      feedbackFilter = 'all';
+      fb('Results').hidden = fb('Lock').hidden = true;
+      fb('List').replaceChildren();
+      fb('Stats').querySelectorAll('b, small').forEach(el => el.textContent = '');
+      fb('Count').textContent = fb('Pin').value = '';
+      fb('Form').hidden = false;
+      fb('Unlock').disabled = false;
+      fb('Status').textContent = message;
+    }
+    fb('Lock').onclick = () => lockFeedback();
+    window.addEventListener('pagehide', () => lockFeedback());
+    fb('Form').onsubmit = async event => {
+      event.preventDefault();
+      if (fb('Unlock').disabled || viewer) return;
       const request = ++feedbackRequest;
-      let records = [], blocked = false, offline = false;
+      fb('Unlock').disabled = true;
+      fb('Status').textContent = 'Checking access…';
+      let pendingToken;
+      const bytes = new TextEncoder().encode(fb('Pin').value);
+      fb('Pin').value = '';
       try {
-        const r = await fetch(window.BL_FIREBASE.databaseURL + '/feedback.json', { cache: 'no-store' });
-        blocked = r.status === 401 || r.status === 403;
-        if (!r.ok) throw new Error('Feedback unavailable');
-        records = Object.values(await r.json() || {});
-      } catch (e) { offline = true; }
-      if (request !== feedbackRequest) return;
-
-      // A POST may have succeeded even if its response was lost. Prefer the
-      // server timestamp, never merge different players by rating or text.
-      const seen = new Set(), items = [];
-      function add(row, local) {
-        if (!row || typeof row.game !== 'string' || !Object.hasOwn(FB_NAMES, row.game) || !Number.isFinite(row.t)) return;
-        const rating = Number.isInteger(row.rating) && row.rating >= 1 && row.rating <= 5 ? row.rating : 0;
-        const note = typeof row.note === 'string' ? row.note.trim() : '';
-        if (!rating && !note) return;
-        const cid = row.cid || (local && row._cid);
-        if (typeof cid === 'string' && cid) {
-          if (seen.has(cid)) return;
-          seen.add(cid);
-        }
-        const item = { game: row.game, t: row.t, rating, note, _localOnly: local };
-        for (const key of ['mode', 'device', 'name', 'topic']) if (typeof row[key] === 'string') item[key] = row[key];
-        items.push(item);
+        const hash = await crypto.subtle.digest('SHA-256', bytes);
+        const digest = Array.from(new Uint8Array(hash), n => n.toString(16).padStart(2, '0')).join('');
+        // A separate, in-memory identity leaves any multiplayer login untouched.
+        const response = await identity('signUp', { returnSecureToken: true });
+        if (!response.ok) throw new Error();
+        const { localId, idToken } = await response.json();
+        if (request !== feedbackRequest) return releaseViewer(idToken);
+        pendingToken = idToken;
+        // Firebase accepts one attempt globally per five minutes, even across
+        // new identities. Only a matching attempt permits a read by that UID.
+        const gate = await fetch(window.BL_FIREBASE.databaseURL + '/feedbackGate.json?auth=' + encodeURIComponent(idToken), {
+          method: 'PUT', body: JSON.stringify({ uid: localId, digest, at: { '.sv': 'timestamp' } })
+        });
+        if (request !== feedbackRequest) return;
+        if (!gate.ok) return lockFeedback('Access unavailable. Wait five minutes before trying again.');
+        viewer = idToken;
+        pendingToken = null;
+        lockTimer = setTimeout(() => lockFeedback(), 300000);
+        await loadFeedback(viewer);
+      } catch {
+        if (request === feedbackRequest) lockFeedback('Could not connect. Check your connection and try again.');
+      } finally {
+        releaseViewer(pendingToken);
       }
-      records.forEach((row) => add(row, false));
+    };
+    async function loadFeedback(token) {
+      const request = ++feedbackRequest;
       try {
-        const log = JSON.parse(localStorage.getItem('bl-feedback-log') || '[]');
-        if (Array.isArray(log)) log.forEach((row) => { if (row && (offline || !row._synced)) add(row, true); });
-      } catch (e) {}
-      window.__fbItems = items.sort((a, b) => b.t - a.t);
-      window.__fbBlocked = blocked;
-      window.__fbOffline = offline;
-      renderFeedback(window.__fbFilter || 'all');
+        const r = await fetch(window.BL_FIREBASE.databaseURL + '/feedback.json?auth=' + encodeURIComponent(token), { cache: 'no-store' });
+        if (request !== feedbackRequest) return;
+        if (r.status === 401 || r.status === 403) return lockFeedback('PIN rejected or access expired. Allow five minutes between attempts.');
+        if (!r.ok) throw new Error();
+        const records = Object.values(await r.json() || {});
+        if (request !== feedbackRequest) return;
+        feedbackItems = records.filter(row => row && Object.hasOwn(FB_NAMES, row.game) && Number.isFinite(row.t))
+          .sort((a, b) => b.t - a.t);
+        renderFeedback(feedbackFilter);
+        fb('Form').hidden = true;
+        fb('Results').hidden = fb('Lock').hidden = false;
+        fb('Status').textContent = 'Live submissions only. Feedback locks automatically after five minutes.';
+      } catch {
+        if (request === feedbackRequest) lockFeedback('Live feedback unavailable. Please try again later.');
+      }
     }
     function renderFeedback(filter) {
-      window.__fbFilter = filter || 'all';
-      const all = window.__fbItems || [];
-      const items = all.filter((x) => window.__fbFilter === 'all' || x.game === window.__fbFilter);
+      feedbackFilter = filter || 'all';
+      const all = feedbackItems;
+      const items = all.filter((x) => feedbackFilter === 'all' || x.game === feedbackFilter);
       const counts = { bl: 0, mm: 0, og: 0, stt: 0 };
       let rateSum = 0, rateN = 0;
       all.forEach((x) => {
@@ -815,23 +867,10 @@
       set('fbBL', counts.bl); set('fbMM', counts.mm); set('fbOG', counts.og); set('fbSTT', counts.stt);
 
       document.querySelectorAll('#fbFilters .fb-f').forEach((b) => {
-        const on = b.dataset.fbF === window.__fbFilter;
+        const on = b.dataset.fbF === feedbackFilter;
         b.classList.toggle('on', on);
         b.setAttribute('aria-pressed', on);
       });
-      const bannerEl = document.getElementById('fbBanner');
-      bannerEl.innerHTML = window.__fbOffline
-        ? '<div class="fb-banner">Live feedback ' + (window.__fbBlocked ? 'access denied.' : 'unavailable.') +
-          ' Showing saved responses on this device.' + (window.__fbBlocked ? '<button type="button" id="copyFbRule">Copy feedback rule</button>' : '') + '</div>'
-        : '';
-      const copy = document.getElementById('copyFbRule');
-      if (copy) copy.onclick = async () => {
-        try {
-          const rules = await (await fetch('database.rules.json', { cache: 'no-store' })).json();
-          await navigator.clipboard.writeText(JSON.stringify({ feedback: rules.rules.feedback }, null, 2));
-          copy.textContent = 'Copied!';
-        } catch (e) { copy.textContent = 'Copy unavailable'; }
-      };
       const listEl = document.getElementById('fbList');
       if (listEl.dataset.filter !== filter) listEl.scrollTop = 0;
       listEl.dataset.filter = filter;
@@ -847,9 +886,8 @@
         return `<article class="fb-item">
           <div class="fb-top">
             <span class="fb-game${gCls}">${escHtml(FB_NAMES[f.game] || f.game || 'Game')}</span>
-            ${f.rating ? `<span class="fb-rate">${f.rating}/5</span>` : ''}
+            ${f.rating ? `<span class="fb-rate">${escHtml(f.rating)}/5</span>` : ''}
             ${f.topic ? `<span class="fb-topic">${escHtml(f.topic)}</span>` : ''}
-            ${f._localOnly ? '<span class="fb-local">Local</span>' : ''}
             <span>${meta}</span>
           </div>
           ${f.note ? `<p class="fb-note">${escHtml(f.note)}</p>` : ''}
@@ -858,7 +896,7 @@
     }
     document.getElementById('fbFilters').addEventListener('click', (e) => {
       const b = e.target.closest('[data-fb-f]');
-      if (b) renderFeedback(b.dataset.fbF);
+      if (b && viewer) renderFeedback(b.dataset.fbF);
     });
     document.getElementById('refreshBtn').addEventListener('click', load);
     load();

@@ -28,8 +28,15 @@
         }
       }
     },
+    "feedbackGate": {
+      ".write": "auth != null && root.child('feedbackVerifier').isString() && (!data.exists() || data.child('at').val() + 300000 <= now) && newData.hasChildren(['uid','at','digest'])",
+      "uid": { ".validate": "newData.val() === auth.uid" },
+      "at": { ".validate": "newData.isNumber() && newData.val() === now" },
+      "digest": { ".validate": "newData.isString() && newData.val().matches(/^[a-f0-9]{64}$/)" },
+      "$other": { ".validate": false }
+    },
     "feedback": {
-      ".read": true,
+      ".read": "auth != null && root.child('feedbackGate/uid').val() === auth.uid && root.child('feedbackGate/at').val() + 300000 > now && root.child('feedbackVerifier').isString() && root.child('feedbackGate/digest').val() === root.child('feedbackVerifier').val()",
       "$id": {
         ".write": "!data.exists() && newData.exists()",
         ".validate": "newData.hasChildren(['game', 't']) && ((newData.child('rating').isNumber() && newData.child('rating').val() >= 1) || (newData.child('note').isString() && newData.child('note').val().length > 0))",

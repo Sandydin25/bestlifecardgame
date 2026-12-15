@@ -169,7 +169,7 @@
       '<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button>' +
       '<p class="blfb-kicker">Player Feedback</p>' +
       '<h2 class="blfb-title" id="blfbTitle">How was your game?</h2>' +
-      '<p class="blfb-sub">Pick a rating or leave a note. Feedback and nicknames are public.</p>' +
+      '<p class="blfb-sub">Pick a rating or leave a note. Only the game team can read submissions online. A backup stays in this browser. Leave out personal details.</p>' +
       '<form id="blfbForm" novalidate>' +
         '<div class="blfb-choices"><div class="blfb-lbl"><span>Game</span></div>' +
         '<div class="blfb-row" role="group" aria-label="Which game">' + gameBtns + '</div>' +
@@ -192,7 +192,7 @@
   function buildDoneHTML(remoteOk, saved) {
     var msg = remoteOk
       ? 'Your feedback on ' + esc(gameLabel(state.game)) + ' was sent. Thanks for helping make these games better!'
-      : saved ? 'Saved only on this device. Copy your feedback to share it directly.'
+      : saved ? 'Delivery unconfirmed. Saved on this device. Copy your feedback to share it directly.'
         : 'Could not send or save your feedback. Copy it before closing.';
     return '<button type="button" class="blfb-x" data-fb-close aria-label="Close feedback">' +
       '<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button>' +
