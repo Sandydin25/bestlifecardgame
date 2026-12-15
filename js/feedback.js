@@ -1,6 +1,6 @@
 /* Shared post-game feedback dialog for Best Life, Master Maze, On Guard & Stac-Tac-Toe.
    Zero dependencies; injects its own scoped styles and theme tokens once.
-   Submits to Firebase Realtime Database (/feedback.json) when configured, with local backup + copy fallback. */
+   Submits to Firebase Realtime Database (/feedback/<cid>.json) when configured, with local backup + copy fallback. */
 (function () {
   'use strict';
 
@@ -120,7 +120,8 @@
   }
 
   function isTestEnv() {
-    return /[?&](fast|test)\b/.test(location.search) || !!navigator.webdriver;
+    return !/^(www\.)?(bestlifecards\.com|bestlifecardgame\.us)$/i.test(location.hostname) ||
+      /[?&](fast|test)\b/.test(location.search) || !!navigator.webdriver;
   }
 
   function deviceKind() {
@@ -128,21 +129,81 @@
     return coarse || window.innerWidth <= 768 ? 'mobile' : 'desktop';
   }
 
-  function saveLocalCopy(entry) {
+  function readLog() {
     try {
-      var list;
-      try { list = JSON.parse(localStorage.getItem('bl-feedback-log') || '[]'); } catch (e) { list = []; }
-      if (!Array.isArray(list)) list = [];
+      var list = JSON.parse(localStorage.getItem('bl-feedback-log') || '[]');
+      if (Array.isArray(list)) return list;
+    } catch (e) {}
+    return [];
+  }
+
+  function saveLocalCopy(entry, updateOnly) {
+    try {
+      var list = readLog();
       var idx = -1;
       for (var i = 0; i < list.length; i++) {
         if (list[i] && list[i]._cid && list[i]._cid === entry._cid) { idx = i; break; }
       }
       if (idx >= 0) list[idx] = entry;
+      else if (updateOnly) return false;
       else list.unshift(entry);
       localStorage.setItem('bl-feedback-log', JSON.stringify(list.slice(0, 40)));
       return true;
     } catch (e) { return false; }
   }
+
+  // Reuse the original submission ID for every attempt. Firebase permits
+  // creation only, so simultaneous tabs or a lost response cannot overwrite it.
+  var sending = new Set();
+  async function deliver(entry) {
+    var cfg = window.BL_FIREBASE;
+    var id = entry.cid;
+    if (!cfg || !cfg.databaseURL || isTestEnv() || entry._test || sending.has(id) ||
+        typeof id !== 'string' || !/^[a-z0-9-]{1,48}$/.test(id) || id !== entry._cid) return false;
+    sending.add(id);
+    var controller = new AbortController();
+    var timer = setTimeout(function () { controller.abort(); }, 10000);
+    try {
+      var payload = { cid: id, t: { '.sv': 'timestamp' } };
+      ['game', 'from', 'mode', 'detail', 'rating', 'topic', 'note', 'name', 'device', 'vp']
+        .forEach(function (key) { payload[key] = entry[key]; });
+      var response = await fetch(cfg.databaseURL + '/feedback/' + id + '.json', {
+        method: 'PUT', signal: controller.signal,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      if (!response.ok) return false;
+      entry._synced = true;
+      saveLocalCopy(entry, true);
+      return true;
+    } catch (e) {
+      return false;
+    } finally {
+      clearTimeout(timer);
+      sending.delete(id);
+    }
+  }
+
+  var retrying = false;
+  async function retryPending() {
+    if (retrying || isTestEnv() || navigator.onLine === false) return;
+    retrying = true;
+    try {
+      var list = readLog().slice(0, 40);
+      for (var entry of list) {
+        if (navigator.onLine === false) break;
+        if (entry && entry._synced === false) await deliver(entry);
+      }
+    } finally {
+      retrying = false;
+    }
+  }
+
+  window.addEventListener('online', retryPending);
+  window.addEventListener('pageshow', function (event) {
+    if (event.persisted) retryPending();
+  });
+  retryPending();
 
   var lastSend = 0;
   function readCooldownLeft() {
@@ -192,7 +253,7 @@
   function buildDoneHTML(remoteOk, saved) {
     var msg = remoteOk
       ? 'Your feedback on ' + esc(gameLabel(state.game)) + ' was sent. Thanks for helping make these games better!'
-      : saved ? 'Delivery unconfirmed. Saved on this device. Copy your feedback to share it directly.'
+      : saved ? 'Saved in this browser. We will try again automatically when you reconnect or return to the site.'
         : 'Could not send or save your feedback. Copy it before closing.';
     return '<button type="button" class="blfb-x" data-fb-close aria-label="Close feedback">' +
       '<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button>' +
@@ -366,10 +427,9 @@
         note: note,
         name: name,
         device: deviceKind(),
-        vp: window.innerWidth + 'x' + window.innerHeight,
-        t: { '.sv': 'timestamp' }
+        vp: window.innerWidth + 'x' + window.innerHeight
       };
-      var localEntry = Object.assign({}, payload, { t: lastSend, _cid: payload.cid, _synced: false });
+      var localEntry = Object.assign({}, payload, { t: lastSend, _cid: payload.cid, _synced: false, _test: isTestEnv() });
       state.lastCopyText = [
         gameLabel(state.game) + ' Feedback' + (state.rating ? ' (' + state.rating + '/5)' : ''),
         state.topic ? 'Topic: ' + state.topic : '',
@@ -380,7 +440,6 @@
 
       var saved = saveLocalCopy(localEntry);
       function finish(ok) {
-        if (ok) { localEntry._synced = true; saveLocalCopy(localEntry); }
         // A slow response must never replace a newly opened form.
         if (!state.open || !cardEl.contains(form)) return;
         state.sending = false;
@@ -388,17 +447,8 @@
         cardEl.scrollTop = 0;
         cardEl.querySelector('[data-fb-close].blfb-submit').focus();
       }
-      var cfg = window.BL_FIREBASE;
-      if (!cfg || !cfg.databaseURL || isTestEnv()) return finish(false);
       noteEl.readOnly = nameEl.readOnly = true;
-      var controller = new AbortController();
-      var timer = setTimeout(function () { controller.abort(); }, 10000);
-      fetch(cfg.databaseURL + '/feedback.json', {
-        method: 'POST', signal: controller.signal,
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload)
-      }).then(function (res) { finish(res.ok); }, function () { finish(false); })
-        .finally(function () { clearTimeout(timer); });
+      deliver(localEntry).then(finish);
     });
   }
 
