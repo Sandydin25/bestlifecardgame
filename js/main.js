@@ -1,4 +1,4 @@
-/* Best Life — hero scroll choreography, gallery, wisdom deck, how-to scenes */
+/* Best Life — gallery, wisdom deck, how-to scenes */
 (function () {
   'use strict';
   const BL = window.BL;
@@ -117,6 +117,23 @@
   /* ================================================================== */
   /*  SETS GALLERY                                                      */
   /* ================================================================== */
+  // Keep the box animation available from the gallery without loading WebGL on game visits.
+  const boxView = $('#boxView');
+  let boxScript;
+  $('#openBox').addEventListener('click', () => {
+    boxView.showModal();
+    if (boxScript) return;
+    $('#boxHint').textContent = 'Opening the box…';
+    boxScript = document.createElement('script');
+    boxScript.src = 'js/hero3d.js?v=7';
+    boxScript.onerror = () => {
+      boxScript.remove();
+      boxScript = null;
+      $('#boxHint').textContent = 'Couldn’t load the box. Close and try again.';
+    };
+    document.body.append(boxScript);
+  });
+
   const grid = $('#setGrid');
   let timers = [], shuffling = false;
   const order = ['money', 'food', 'family', 'friends', 'goals', 'health', 'humor', 'education', 'knowledge', 'belief', 'freedom', 'grit'];
@@ -291,7 +308,10 @@
     const prev = curScene;
     curScene = i;
     scenes.forEach((s, j) => s.classList.toggle('on', j === i));
-    steps.forEach((s, j) => s.classList.toggle('on', j === i));
+    steps.forEach((s, j) => {
+      s.classList.toggle('on', j === i);
+      $('.scene-pick', s).setAttribute('aria-pressed', String(j === i));
+    });
     if (sceneHooks[prev] && sceneHooks[prev].stop) sceneHooks[prev].stop();
     if (howVisible && !howSimple.matches && sceneHooks[i] && sceneHooks[i].start) sceneHooks[i].start();
   }
@@ -622,10 +642,16 @@
     howSimple.addEventListener('change', () => { stop(); placePanel(); sync(); });
   }
 
-  const sio = new IntersectionObserver((es) => es.forEach((e) => {
-    if (e.isIntersecting && !howSimple.matches) { ensureHowScenes(); showScene(+e.target.dataset.scene); }
-  }), { rootMargin: '-45% 0px -45% 0px' });
-  steps.forEach((s) => sio.observe(s));
+  // Keep all four steps readable together. Each step can play its example on demand.
+  steps.forEach((step, i) => {
+    const button = BL.el('button', 'scene-pick');
+    button.type = 'button';
+    button.setAttribute('aria-label', 'Show example for ' + $('h3', step).textContent);
+    button.setAttribute('aria-controls', 'sceneWrap');
+    button.addEventListener('click', () => { ensureHowScenes(); showScene(i); });
+    step.append(button);
+  });
+  showScene(0);
   // lazy-build scenes right before #how scrolls into view, and only animate while visible
   new IntersectionObserver((es) => {
     if (es[0].isIntersecting) ensureHowScenes();
@@ -648,7 +674,7 @@
     if (howSimple.matches && h && h.stop) h.stop();
     else if (!howSimple.matches && howVisible && h && h.start) h.start();
   });
-  // "Read the rules card": shows the official wording under each step (phones)
+  // "Read the rules card": shows the official wording under each step
   const rulesBtn = $('#rulesToggle');
   if (rulesBtn) rulesBtn.addEventListener('click', () => {
     const on = $('#how').classList.toggle('rules-on');
@@ -668,17 +694,4 @@
     i.decoding = 'async';
     fi.append(i);
   });
-
-  // Load the 3D hero (already preloaded in <head> for normal visits; deferred for ?join= invite links)
-  const loadHero = () => {
-    const s = document.createElement('script');
-    s.src = 'js/hero3d.js?v=6';
-    document.body.appendChild(s);
-  };
-  if (/[?&]join=/.test(location.search)) {
-    if (document.readyState === 'complete') setTimeout(loadHero, 1200);
-    else addEventListener('load', () => setTimeout(loadHero, 1200), { once: true });
-  } else {
-    loadHero();
-  }
 })();

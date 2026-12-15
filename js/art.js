@@ -462,7 +462,10 @@
     const eye = (side, cx) => {
       const d = side === 'l' ? 1 : -1; // mirrors the > < wince
       return `<g class="sb-eye sb-eye-${side}"><g class="sb-blink">
-              <rect class="sb-e-norm" x="${cx - 4.9}" y="33.5" width="9.8" height="19" rx="4.9" fill="${INK}"/>
+              <g class="sb-e-norm">
+                <rect x="${cx - 5}" y="33" width="10" height="19" rx="5" fill="${INK}"/>
+                <circle cx="${cx - 1.2}" cy="37" r="1.85" fill="#fff" opacity=".92"/>
+              </g>
               <path class="sb-e-happy" d="M${cx - 6.5} 47 Q${cx} 35.5 ${cx + 6.5} 47" fill="none" stroke="${INK}" stroke-width="4.8" stroke-linecap="round"/>
               <path class="sb-e-oops" d="M${cx - 4.5 * d} 37 L${cx + 4.5 * d} 43 L${cx - 4.5 * d} 49" fill="none" stroke="${INK}" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
               <polygon class="sb-e-star" points="${star4(cx, 43, 10.5)}" fill="${INK}" stroke="${INK}" stroke-width="1.6" stroke-linejoin="round"/>
@@ -470,11 +473,11 @@
     };
     return `<svg class="smiley-bot${extraCls ? ' ' + extraCls : ''}" data-mood="${mood}" viewBox="0 0 100 100" aria-hidden="true" focusable="false">
       <defs>
-        <radialGradient id="sbg${k}" cx=".36" cy=".3" r=".8">
+        <radialGradient id="sbg${k}" cx=".37" cy=".26" r=".76">
           <stop offset="0%" stop-color="#fff59a"/>
           <stop offset="34%" stop-color="#ffe31a"/>
-          <stop offset="76%" stop-color="#ffd41a"/>
-          <stop offset="100%" stop-color="#f4ae00"/>
+          <stop offset="76%" stop-color="#ffca12"/>
+          <stop offset="100%" stop-color="#f48a08"/>
         </radialGradient>
         <clipPath id="sbc${k}"><circle cx="50" cy="49" r="39.2"/></clipPath>
       </defs>
@@ -482,7 +485,10 @@
       <g class="sb-bob">
         <g class="sb-squash">
           <circle class="sb-orb" cx="50" cy="49" r="40" fill="url(#sbg${k})"/>
-          <ellipse class="sb-gloss" cx="34" cy="26.5" rx="9.5" ry="5" transform="rotate(-34 34 26.5)" fill="#fff" opacity=".5"/>
+          <g class="sb-gloss" fill="#fff">
+            <ellipse cx="32" cy="25" rx="8.5" ry="4.2" transform="rotate(-34 32 25)" opacity=".65"/>
+            <circle cx="22" cy="34" r="2.2" opacity=".58"/>
+          </g>
           <g clip-path="url(#sbc${k})">
             <g class="sb-face">
               <g class="sb-cheeks" fill="#ff7d54">
@@ -492,7 +498,7 @@
               ${eye('l', 38)}
               ${eye('r', 62)}
               <g class="sb-mouth">
-                <path class="sb-m-smile" d="M39.5 60 Q50 70 60.5 60" fill="none" stroke="${INK}" stroke-width="4.2" stroke-linecap="round"/>
+                <path class="sb-m-smile" d="M36 59 Q50 75 64 59" fill="none" stroke="${INK}" stroke-width="4.2" stroke-linecap="round"/>
                 <ellipse class="sb-m-think" cx="50" cy="64" rx="3.7" ry="3.3" fill="${INK}"/>
                 <path class="sb-m-ask" d="M41.5 59.5 Q50 62 58.5 59.5 Q58 70.5 50 70.5 Q42 70.5 41.5 59.5 Z" fill="${INK}" stroke="${INK}" stroke-width="2.4" stroke-linejoin="round"/>
                 <g class="sb-m-beam">
@@ -512,13 +518,6 @@
           <polygon class="sb-spark" points="${star4(6, 62, 4.4, 0.32)}"/>
         </g>
       </g>
-    </svg>`;
-  };
-  BL.multiIconHTML = function () {
-    return `<svg class="menu-multi-ico" viewBox="0 0 100 100" aria-hidden="true" focusable="false">
-      <g transform="rotate(-16 36 58)"><rect x="16" y="24" width="36" height="50" rx="6" fill="#ec3319" stroke="#fff" stroke-width="3"/><rect x="19" y="34" width="30" height="8" rx="2" fill="#fff"/></g>
-      <g transform="rotate(15 64 58)"><rect x="48" y="24" width="36" height="50" rx="6" fill="#8550ab" stroke="#fff" stroke-width="3"/><rect x="51" y="34" width="30" height="8" rx="2" fill="#fff"/></g>
-      <g><rect x="32" y="18" width="36" height="52" rx="6" fill="#2c8f86" stroke="#ffe31a" stroke-width="3.4"/><rect x="35" y="29" width="30" height="8.5" rx="2" fill="#fff"/><circle cx="50" cy="51" r="7.5" fill="#ffe31a"/></g>
     </svg>`;
   };
 })();

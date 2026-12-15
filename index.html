@@ -4,10 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Best Life — The Fun Card Game About Life</title>
-  <meta name="description" content="Go for your Best Life! A fun card game for anyone: 12 sets, 48 Connecting Points of wit and wisdom, and one way to win: just ask. Play a round free, right here.">
+  <meta name="description" content="Best Life is a new spin on Go Fish. Play free against Smiley or invite friends to a game for 2 to 6 players.">
   <meta name="theme-color" content="#23246a">
   <meta property="og:title" content="Go for your Best Life">
-  <meta property="og:description" content="The fun card game about life for 2 to 6 players. 12 sets · 48 Connecting Points · Ask to win!">
+  <meta property="og:description" content="A new spin on Go Fish for 2 to 6 players. Play against Smiley or start a game with friends.">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Best Life">
   <meta property="og:url" content="https://bestlifecards.com/">
@@ -31,7 +31,7 @@
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%233b3d92'/%3E%3Ctext x='50' y='72' font-family='Impact,Arial Narrow,sans-serif' font-size='62' text-anchor='middle' fill='%23ffe31a'%3EBL%3C/text%3E%3C/svg%3E">
   <link rel="preload" href="fonts/Anton-normal-400.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="fonts/Archivo-normal-500.woff2" as="font" type="font/woff2" crossorigin>
-  <script>try{var _f=sessionStorage.getItem('bl-from');if(_f==='onguard'||_f==='stactactoe'||_f==='mastermaze'){document.documentElement.classList.add('from-og');sessionStorage.removeItem('bl-from')}}catch(e){}if(!/[?&]join=/.test(location.search)){var _h=document.createElement('link');_h.rel='preload';_h.as='script';_h.href='js/hero3d.js?v=6';document.head.appendChild(_h);}</script>
+  <script>try{var _f=sessionStorage.getItem('bl-from');if(_f==='onguard'||_f==='stactactoe'||_f==='mastermaze'){document.documentElement.classList.add('from-og');sessionStorage.removeItem('bl-from')}}catch(e){}</script>
   <style>
     @font-face{font-family:'Anton';font-style:normal;font-weight:400;font-display:swap;src:url(fonts/Anton-normal-400.woff2) format('woff2');}
     @font-face{font-family:'Archivo Black';font-style:normal;font-weight:400;font-display:swap;src:url(fonts/ArchivoBlack-normal-400.woff2) format('woff2');}
@@ -43,15 +43,15 @@
     @font-face{font-family:'Asap Condensed';font-style:italic;font-weight:600;font-display:swap;src:url(fonts/AsapCondensed-italic-600.woff2) format('woff2');}
     @font-face{font-family:'Asap Condensed';font-style:italic;font-weight:700;font-display:swap;src:url(fonts/AsapCondensed-italic-700.woff2) format('woff2');}
   </style>
-  <link rel="stylesheet" href="styles.css?v=23">
+  <link rel="stylesheet" href="styles.css?v=24">
   <script defer src="js/config.js"></script>
-  <script defer src="js/art.js?v=7"></script>
+  <script defer src="js/art.js?v=8"></script>
   <script defer src="js/stats.js?v=7"></script>
   <script defer src="js/feedback.js?v=2"></script>
   <script defer src="js/engine.js?v=3"></script>
-  <script defer src="js/main.js?v=17"></script>
+  <script defer src="js/main.js?v=18"></script>
   <script defer src="js/sound.js?v=4"></script>
-  <script defer src="js/game.js?v=22"></script>
+  <script defer src="js/game.js?v=23"></script>
 </head>
 <body>
 
@@ -65,19 +65,17 @@
     <a class="gs-tab gs-mm" href="mastermaze/" aria-label="Master Maze: the 1972 tilt maze"><i class="m-ball" aria-hidden="true"></i><span>MAZE</span></a>
   </nav>
   <nav class="nav-links" aria-label="Sections">
-    <a href="#sets">The Sets</a>
-    <a href="#wisdom">Wit &amp; Wisdom</a>
-    <a href="#family">Game Night</a>
-    <a href="#how">How to Play</a>
-    <a href="#play" class="cta"><span class="cta-long">Play a Round</span><span class="cta-short">Play</span></a>
+    <a href="#how">How to play</a>
+    <a href="#sets">The cards</a>
+    <a href="#wisdom">Wit &amp; wisdom</a>
+    <a href="#play" class="cta">Play</a>
   </nav>
   <button class="nav-menu" id="navMenu" type="button" aria-expanded="false" aria-controls="navSheet" aria-label="Menu"><span class="nm-ico" aria-hidden="true"><i></i><i></i><i></i></span><span class="nm-label">Menu</span></button>
   <nav class="nav-sheet" id="navSheet" aria-label="All sections" hidden>
-    <a href="#sets">The Sets</a>
-    <a href="#wisdom">Wit &amp; Wisdom</a>
-    <a href="#family">Game Night</a>
-    <a href="#how">How to Play</a>
-    <a href="#play">Play a Round</a>
+    <a href="#play">Play Best Life</a>
+    <a href="#how">How to play</a>
+    <a href="#sets">The cards</a>
+    <a href="#wisdom">Wit &amp; wisdom</a>
     <a href="onguard/" class="sheet-og"><span class="og-badge mini" aria-hidden="true"><span class="og-on"><b>ON</b></span><span class="og-guard"><b>GUARD</b></span></span> The tilting marble game</a>
     <a href="stactactoe/" class="sheet-stt"><span class="stt-badge mini" aria-hidden="true"><b class="sy"></b><b class="so"></b><span>STAC</span></span> Vertical stacking tic-tac-toe</a>
     <a href="mastermaze/" class="sheet-mm"><span class="mm-badge mini" aria-hidden="true"><b></b><span>MAZE</span></span> The 1972 tilt maze</a>
@@ -85,177 +83,47 @@
 </header>
 
 <main id="top">
-  <!-- ============================ HERO ============================ -->
-  <section class="hero" id="hero" aria-label="Best Life — the box">
-    <div class="hero-pin">
-      <div class="hero-bg"></div>
-      <div class="stage" id="stage"></div>
-
-      <div class="cap cap-intro" data-cap="intro">
-        <div class="kicker">A New Fun Game About Life</div>
-        <h1 class="display"><span class="go yl">Go for your</span><span class="bl yl">Best Life</span></h1>
-        <p>The card game anyone can pick up and play. Twelve sets of life’s best stuff, a little wit &amp; wisdom on every card, and one simple way to win: <b>just ask.</b></p>
-        <div class="by"><img class="medal" src="" data-icon="medal" alt=""><div><small>Created by</small><span class="sig">Sandy Kraemer</span><span class="dig">Digitized by Sandy Dinegar</span></div></div>
-      </div>
-
-      <div class="cap cap-fact" data-cap="f52">
-        <span class="num">48</span>
-        <h2>Different. Interesting. Fun.</h2>
-        <p>One Gold Edition deck: 48 Best Life cards across 12 sets.</p>
-      </div>
-      <div class="cap cap-fact" data-cap="f12">
-        <span class="num">12</span>
-        <h2>Sets of four</h2>
-        <p>Collect all four cards of a set to win it.</p>
-        <div class="chips" id="setChips"></div>
-      </div>
-      <div class="cap cap-fact" data-cap="f48">
-        <span class="num">48</span>
-        <h2>Connecting Points</h2>
-        <p>Every card carries its own bit of wit &amp; wisdom. <i>“Read Connecting Points only for wit and wisdom.”</i></p>
-      </div>
-      <div class="cap cap-open" data-cap="open">
-        <div class="display yl">Let’s open it up…</div>
-        <p>Keep scrolling</p>
-      </div>
-      <div class="cap cap-end" data-cap="end">
-        <div class="ce-l"><div class="display yl">Twelve sets. <br>One Best Life.</div><p>Collect all four of a set to win it.</p></div>
-        <div class="ce-r">
-          <div class="row">
-            <a class="btn btn-y" href="#sets">Meet the cards</a>
-            <a class="btn btn-ghost" href="#play">Play a round →</a>
-          </div>
-          <div class="hero-hint" id="heroHint"><span class="hint-mouse">Psst: hover a card to pull it from the fan</span><span class="hint-touch">Tap any card to see it up close</span></div>
-        </div>
-      </div>
-      <div class="scroll-cue" id="scrollCue"><i></i><span class="cue-mouse">Scroll to open</span><span class="cue-touch">Swipe up to open</span></div>
-    </div>
-  </section>
-
-  <!-- ============================ QUOTE ============================ -->
-  <section class="quote-band" aria-label="Everyone should play this game">
-    <div class="qb-in reveal">
-      <p class="qb"><span class="qm">“</span>Everyone should play this game.<span class="qm">”</span></p>
-    </div>
-  </section>
-
-  <!-- ============================ SETS ============================ -->
-  <section class="sec sets" id="sets">
-    <div class="sec-head reveal">
-      <div class="kicker">The Cards</div>
-      <h2 class="display">Twelve sets of <em>life’s best</em> stuff</h2>
-      <p>From Money and Food to Family and Friends: each set has four cards, and every card carries its own Connecting Point. Tap a card to see all four.</p>
-    </div>
-    <div class="grid-tools reveal">
-      <button class="btn btn-ink" id="shuffleBtn" type="button">Shuffle</button>
-      <button class="btn btn-ink" id="flipAllBtn" type="button">Flip all</button>
-    </div>
-    <div class="set-grid" id="setGrid"></div>
-    <p class="grid-note">Tap any card to see its set’s next Connecting Point &middot; 48 in all</p>
-  </section>
-
-  <!-- ============================ WISDOM ============================ -->
-  <section class="sec wisdom" id="wisdom">
-    <div class="sec-head reveal">
-      <div class="kicker">Connecting Points</div>
-      <h2 class="display yl">A little wit &amp; wisdom</h2>
-      <p>All 48 Best Life cards have a saying on them. The rules put it best: <i>“Read Connecting Points only for wit and wisdom.”</i> Draw one below.</p>
-    </div>
-    <div class="wis reveal">
-      <div class="wis-table">
-        <button class="wis-deck" id="wisDeck" type="button" aria-label="Draw a card from the deck"><div class="stack-shadow"></div></button>
-        <div class="wis-drawn" id="wisDrawn"></div>
-      </div>
-      <div class="wis-quote" aria-live="polite">
-        <div class="set-tag" id="wisTag"><img src="" alt="" id="wisTagImg"><span id="wisTagName">THE DECK</span></div>
-        <blockquote id="wisQuote"><span class="w">Tap</span> <span class="w">the</span> <span class="w">deck</span> <span class="w">to</span> <span class="w">draw</span> <span class="w">a</span> <span class="w">Connecting</span> <span class="w">Point.</span></blockquote>
-        <p class="src" id="wisSrc">A little wisdom from the sets.</p>
-        <button class="btn btn-y" id="wisBtn" type="button">Draw a card</button>
-        <div class="wis-count" id="wisCount"></div>
-      </div>
-    </div>
-  </section>
-
-  <!-- ============================ GAME NIGHT ============================ -->
-  <section class="sec family" id="family">
-    <div class="sec-head reveal">
-      <div class="kicker">Game Night</div>
-      <h2 class="display">Made for <em>fun</em> with <em>anyone</em></h2>
-      <p>Coworkers, classmates, neighbors, family, or brand-new faces: Best Life is quick to learn, easy to love, and fun with anyone at the table.</p>
-    </div>
-    <div class="fam-grid">
-      <article class="fam reveal"><img src="" data-icon="hugface" alt=""><h3>Easy to learn</h3><p>Pick it up in a minute. Fun for everyone at the table.</p></article>
-      <article class="fam reveal"><img src="" data-icon="grin" alt=""><h3>2 to 6 players</h3><p>Play one-on-one, or start a table with up to six players.</p></article>
-      <article class="fam reveal"><img src="" data-icon="point" alt=""><h3>Look up and ask</h3><p>Look directly at someone and say “Help me with…” Looking directly at each other is part of the game.</p></article>
-      <article class="fam reveal"><img src="" data-icon="books" alt=""><h3>Wit &amp; wisdom</h3><p>48 Connecting Points to read out loud, laugh about, and share.</p></article>
-    </div>
-    <div class="fam-cta reveal">
-      <a class="btn btn-y" href="#play">Play a round now</a>
-      <a class="btn btn-ghost" href="#how">How to play</a>
-    </div>
-  </section>
-
-  <!-- ============================ HOW TO PLAY ============================ -->
-  <section class="sec how" id="how">
-    <div class="sec-head reveal">
-      <div class="kicker">How to Play</div>
-      <h2 class="display">Ask to win!</h2>
-      <p>2 to 6 players. If you’ve ever played Go Fish, you already know the feeling. Here’s how it goes, straight from the rules card.</p>
-    </div>
-    <div class="how-wrap" id="howWrap">
-      <div class="how-steps" id="howSteps">
-        <article class="step" data-scene="0">
-          <div class="no">1</div>
-          <h3>The cards</h3>
-          <p class="step-sum">12 sets of 4 Best Life cards — 48 cards in all. Every card has its own Connecting Point, just for fun.</p>
-          <div class="rule"><b>48 cards</b> includes <b>12 sets of 4 BEST LIFE CARDS</b> such as 4 <b>MONEY</b> or 4 <b>FOOD</b> (each card with a different Connecting Point). Read Connecting Points only for wit and wisdom.</div>
-          <p class="plain">12 sets × 4 cards = 48.</p>
-        </article>
-        <article class="step" data-scene="1">
-          <div class="no">2</div>
-          <h3>Object of the game</h3>
-          <p class="step-sum">Win the most sets. Get all four cards of a set, like 4 MONEY, and it’s yours.</p>
-          <div class="rule">Win the most sets of <b>BEST LIFE CARDS</b>, such as 4 <b>MONEY</b> or 4 <b>FOOD CARDS</b>.</div>
-          <p class="plain">Get all four of a kind and the set is yours.</p>
-        </article>
-        <article class="step" data-scene="2">
-          <div class="no">3</div>
-          <h3>The deal</h3>
-          <p class="step-sum">Deal 7 cards each (5 each with 5 or 6 players). The rest go face down in the middle: that’s the Help Stack.</p>
-          <div class="rule">Any player can be dealer. Dealer shuffles all cards. Dealer then deals <b>7 cards</b> face down to each player if 2–4 players, <b>5 cards</b> each for 5–6 players. Remaining deck is put face down to make the <b>Help Stack</b>. Organize cards in hand.</div>
-          <p class="plain">Pick a number of players and watch the deal.</p>
-        </article>
-        <article class="step" data-scene="3">
-          <div class="no">4</div>
-          <h3>Play</h3>
-          <p class="step-sum">Look directly at any player and ask for a set: <span class="say">“Help me with MONEY!”</span></p>
-          <div class="rule">Player to dealer’s left <b>looks directly at any player</b> and asks that player for help collecting <b>BEST LIFE CARDS</b> of a specific set by saying <span class="say">“Help me with…”</span>. For example <b>“Help me with MONEY”</b>.</div>
-          <p class="plain">Looking directly at each other is part of the game!</p>
-        </article>
-        <button class="btn btn-ink rules-toggle" id="rulesToggle" type="button" aria-expanded="false" aria-controls="howSteps">Read the rules card</button>
-      </div>
-      <div class="how-visual">
-        <div class="how-sticky">
-          <div class="scene-wrap" id="sceneWrap">
-            <div class="scene on" data-scene="0"><div class="anat" id="anat"></div><div class="scene-cap"><b>12</b> sets × <b>4</b> = <b>48</b> cards</div></div>
-            <div class="scene" data-scene="1"><div class="obj" id="obj"><div class="tally" id="tally"></div><div class="stamp">SET!</div></div><div class="scene-cap">Collect all <b>4 MONEY</b> cards and you win the set</div></div>
-            <div class="scene" data-scene="2"><div class="deal" id="deal"></div></div>
-            <div class="scene" data-scene="3"><div class="ask" id="ask"></div><div class="scene-cap" id="askCap">Look directly at them and say it!</div></div>
-          </div>
-        </div>
-      </div>
-    </div>
-  </section>
-
   <!-- ============================ PLAY ============================ -->
-  <section class="sec play" id="play">
-    <div class="sec-head reveal">
-      <div class="kicker">Play a Round</div>
-      <h2 class="display yl">Help me with…</h2>
-      <p>Play a quick round against Smiley, or play with anyone — each on your own device, with a join code.</p>
-      <p class="note">48 Best Life cards across 12 sets — classic Go Fish–style play for 2 to 6 players.</p>
+  <section class="play" id="play" aria-label="Play Best Life">
+    <div class="home" id="startScreen">
+      <div class="home-inner">
+        <div class="home-copy">
+          <p class="home-facts">2–6 players <span>48 cards</span> 12 sets</p>
+          <h1 class="display yl">Best Life<sup>™</sup></h1>
+          <p class="home-tag">A new spin on <strong>Go Fish.</strong></p>
+          <p class="home-goal">Ask for cards and collect the most sets of four to win.</p>
+        </div>
+        <div class="home-actions">
+          <button class="btn btn-y solo-btn" id="startBtn" type="button">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M5 4.7a2 2 0 0 1 3-1.74l12.3 7.3a2 2 0 0 1 0 3.48L8 21.04a2 2 0 0 1-3-1.74Z"/></svg>
+            Play vs Smiley
+          </button>
+          <button class="btn btn-ghost" id="createBtn" type="button">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2 20v-1a6 6 0 0 1 6-5h2a6 6 0 0 1 6 5v1m3-13v6m-3-3h6"/></svg>
+            Host a game
+          </button>
+          <button class="btn btn-ghost" id="joinBtn" type="button">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 4h6a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-6M3 12h12m-5-5 5 5-5 5"/></svg>
+            Join with code
+          </button>
+          <p id="onlineNote" role="status" hidden></p>
+          <a class="how-link" href="#how">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/></svg>
+            How to play
+          </a>
+        </div>
+        <button class="smiley-deal" id="smileyDeal" type="button" aria-label="Say hi to Smiley">
+          <span id="menuSmileyIco" aria-hidden="true"></span>
+          <span class="home-hand" id="homeHand" aria-hidden="true"></span>
+          <svg class="deal-sparks" viewBox="0 0 500 460" aria-hidden="true">
+            <path d="M92 113q3 17 15 18-12 2-15 18-2-16-15-18 13-1 15-18ZM410 171q3 15 14 17-11 2-14 17-2-15-14-17 12-2 14-17Z"/>
+            <path d="M411 62q3 22 20 25-17 3-20 25-3-22-20-25 17-3 20-25ZM102 78q2 10 9 11-7 1-9 11-2-10-9-11 7-1 9-11Z"/>
+          </svg>
+        </button>
+      </div>
+      <p class="home-credit">Created by Sandy Kraemer <span class="dig">Digitized by Sandy Dinegar</span></p>
     </div>
-    <div class="play-stage" id="playStage">
+    <div class="play-stage" id="playStage" hidden>
       <div class="stage-bar" id="stageBar">
         <button class="fs-btn st-back" id="stBack" type="button" hidden><span aria-hidden="true">←</span> Menu</button>
         <span class="o-code" id="oCode" hidden></span>
@@ -286,26 +154,6 @@
           <div class="who-tag me-bar" id="tagYou">
             <div class="who-txt"><div class="who-head"><b>You</b></div><small id="youInfo">7 cards</small></div>
             <div class="score"><div class="sets-won" id="setsYou"></div><span class="sc-n" id="scoreYou"><b>0</b>sets</span></div>
-          </div>
-        </div>
-        <div class="end-screen start-screen on" id="startScreen">
-          <div class="menu">
-            <h3>Let’s play!</h3>
-            <div class="menu-grid">
-              <div class="menu-card" id="menuSmileyCard">
-                <div class="menu-ico" id="menuSmileyIco"></div>
-                <h4>Play vs Smiley</h4>
-                <p>A quick round against the computer, right here.</p>
-                <button class="btn btn-y" id="startBtn" type="button">Deal me in</button>
-              </div>
-              <div class="menu-card">
-                <div class="menu-ico" id="menuMultiIco"></div>
-                <h4>Play with anyone</h4>
-                <p>2 to 6 players, each on their own device. Share a join code.</p>
-                <button class="btn btn-y" id="createBtn" type="button">Start a game</button>
-                <button class="btn btn-ghost" id="joinBtn" type="button">Join with a code</button>
-              </div>
-            </div>
           </div>
         </div>
         <div class="end-screen" id="endScreen">
@@ -347,7 +195,98 @@
       </div>
     </div>
   </section>
+
+  <!-- ============================ HOW TO PLAY ============================ -->
+  <section class="sec how" id="how">
+    <div class="sec-head reveal">
+      <h2 class="display">How to play</h2>
+      <p>Have a Money card? Ask another player, “Help me with Money!”</p>
+    </div>
+    <div class="how-wrap" id="howWrap">
+      <div class="how-steps" id="howSteps">
+        <article class="step" data-scene="0">
+          <div class="no">1</div>
+          <h3>The cards</h3>
+          <p class="step-sum">The deck has 12 sets, from Money to Family. Each set has four cards with different sayings.</p>
+          <div class="rule"><b>48 cards</b> includes <b>12 sets of 4 BEST LIFE CARDS</b> such as 4 <b>MONEY</b> or 4 <b>FOOD</b> (each card with a different Connecting Point). Read Connecting Points only for wit and wisdom.</div>
+        </article>
+        <article class="step" data-scene="1">
+          <div class="no">2</div>
+          <h3>How to win</h3>
+          <p class="step-sum">Collect all four cards in a set to keep it. Whoever collects the most sets wins.</p>
+          <div class="rule">Win the most sets of <b>BEST LIFE CARDS</b>, such as 4 <b>MONEY</b> or 4 <b>FOOD CARDS</b>.</div>
+        </article>
+        <article class="step" data-scene="2">
+          <div class="no">3</div>
+          <h3>The deal</h3>
+          <p class="step-sum">Each player gets 7 cards, or 5 in a game with 5 or 6 players. The rest form the Help Stack.</p>
+          <div class="rule">Any player can be dealer. Dealer shuffles all cards. Dealer then deals <b>7 cards</b> face down to each player if 2–4 players, <b>5 cards</b> each for 5–6 players. Remaining deck is put face down to make the <b>Help Stack</b>. Organize cards in hand.</div>
+        </article>
+        <article class="step" data-scene="3">
+          <div class="no">4</div>
+          <h3>Your turn</h3>
+          <p class="step-sum">Ask for a set you hold. Take all the matches they have, or draw from the Help Stack if they have none. If you get a match, go again.</p>
+          <div class="rule">Player to dealer’s left <b>looks directly at any player</b> and asks that player for help collecting <b>BEST LIFE CARDS</b> of a specific set by saying <span class="say">“Help me with…”</span>. For example <b>“Help me with MONEY”</b>.</div>
+        </article>
+        <button class="btn btn-ink rules-toggle" id="rulesToggle" type="button" aria-expanded="false" aria-controls="howSteps">Read the rules card</button>
+      </div>
+      <div class="how-visual">
+        <div class="how-sticky">
+          <div class="scene-wrap" id="sceneWrap">
+            <div class="scene on" data-scene="0"><div class="anat" id="anat"></div><div class="scene-cap"><b>12</b> sets × <b>4</b> = <b>48</b> cards</div></div>
+            <div class="scene" data-scene="1"><div class="obj" id="obj"><div class="tally" id="tally"></div><div class="stamp">SET!</div></div><div class="scene-cap">Collect all <b>4 MONEY</b> cards and you win the set</div></div>
+            <div class="scene" data-scene="2"><div class="deal" id="deal"></div></div>
+            <div class="scene" data-scene="3"><div class="ask" id="ask"></div><div class="scene-cap" id="askCap">Look directly at them and say it!</div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================ SETS ============================ -->
+  <section class="sec sets" id="sets">
+    <div class="sec-head reveal">
+      <div class="kicker">The Cards</div>
+      <h2 class="display">Twelve sets of <em>life’s best</em> stuff</h2>
+      <p>Tap a card to cycle through its four sayings.</p>
+    </div>
+    <div class="grid-tools reveal">
+      <button class="btn btn-ink" id="openBox" type="button" aria-haspopup="dialog">Open the box</button>
+      <button class="btn btn-ink" id="shuffleBtn" type="button">Shuffle</button>
+      <button class="btn btn-ink" id="flipAllBtn" type="button">Flip all</button>
+    </div>
+    <div class="set-grid" id="setGrid"></div>
+  </section>
+
+  <!-- ============================ WISDOM ============================ -->
+  <section class="sec wisdom" id="wisdom">
+    <div class="sec-head reveal">
+      <div class="kicker">Connecting Points</div>
+      <h2 class="display yl">A little wit &amp; wisdom</h2>
+      <p>Draw a card to read one of the deck’s 48 Connecting Points.</p>
+    </div>
+    <div class="wis reveal">
+      <div class="wis-table">
+        <button class="wis-deck" id="wisDeck" type="button" aria-label="Draw a card from the deck"><div class="stack-shadow"></div></button>
+        <div class="wis-drawn" id="wisDrawn"></div>
+      </div>
+      <div class="wis-quote" aria-live="polite">
+        <div class="set-tag" id="wisTag"><img src="" alt="" id="wisTagImg"><span id="wisTagName">THE DECK</span></div>
+        <blockquote id="wisQuote"><span class="w">Tap</span> <span class="w">the</span> <span class="w">deck</span> <span class="w">to</span> <span class="w">draw</span> <span class="w">a</span> <span class="w">Connecting</span> <span class="w">Point.</span></blockquote>
+        <p class="src" id="wisSrc">A little wisdom from the sets.</p>
+        <button class="btn btn-y" id="wisBtn" type="button">Draw a card</button>
+        <div class="wis-count" id="wisCount"></div>
+      </div>
+    </div>
+  </section>
+
 </main>
+
+<dialog id="boxView" aria-label="Best Life card box">
+  <form method="dialog"><button class="btn btn-ghost" autofocus>Close</button></form>
+  <div id="stage"></div>
+  <p id="boxHint" role="status">Opening the box…</p>
+</dialog>
 
 <!-- ============================ FOOTER ============================ -->
 <footer class="foot">

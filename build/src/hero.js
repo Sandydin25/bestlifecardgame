@@ -1,4 +1,4 @@
-/* Best Life — hero: the box spins, opens, and the 12 sets fan out of it.
+/* Best Life — optional gallery animation: the box spins, opens, and the 12 sets fan out of it.
    WebGL (three.js) when a real GPU is available; a light 2D canvas version otherwise.
    Bundled to best-life/js/hero3d.js (IIFE) so the site still works from file://. */
 import {
@@ -11,7 +11,6 @@ import * as P from './paint.js';
 
 const BL = window.BL;
 const $ = (s, r = document) => r.querySelector(s);
-const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 const lerp = (a, b, t) => a + (b - a) * t;
 const seg = (p, a, b) => clamp((p - a) / (b - a));
@@ -24,89 +23,41 @@ const forceFlat = /[?&]flat\b/.test(location.search);
 const W0 = 250, H0 = Math.round(W0 * 1.39), D0 = Math.round(W0 * 0.3), CW0 = Math.round(W0 * 0.86), CH0 = CW0 * 1.4;
 const N = BL.SETS.length;
 
-const hero = $('#hero');
+const dialog = $('#boxView');
 const stage = $('#stage');
-const caps = Object.fromEntries($$('#hero .cap').map((c) => [c.dataset.cap, c]));
-const cue = $('#scrollCue');
+const hint = $('#boxHint');
 const coarse = matchMedia('(pointer: coarse)').matches;
-const pin = hero.querySelector('.hero-pin');
-// The animation follows scroll through a critically-damped spring with a speed cap, so even a
-// fast flick plays the box opening and the fan smoothly instead of jumping to the end.
-const SPRING = 9, MAX_SPEED = coarse ? 0.42 : 0.55; // progress units per second (whole hero >= ~1.8-2.4s)
 
-const chips = $('#setChips');
-BL.SETS.forEach((s) => {
-  const c = BL.el('span', '', s.name);
-  c.style.background = s.bg;
-  chips.append(c);
-});
-
-/* ================= layout + scroll ================= */
-let L = {}, heroTop = 0, heroSpan = 1;
-function measure() {
-  heroTop = hero.getBoundingClientRect().top + scrollY;
-  heroSpan = Math.max(1, hero.offsetHeight - pin.clientHeight); // sticky travel distance
-}
-// Size everything from the pinned frame (100svh), not the window: on iPhone the window height changes
-// as the address bar collapses, which would otherwise shift and re-layout the scene mid-scroll.
+let L = {};
 function computeLayout() {
   const vw = stage.clientWidth || innerWidth, vh = stage.clientHeight || innerHeight;
-  const desk = vw >= 900 || (vw > vh && vw >= 560); // landscape phones get the side-by-side layout
+  const desk = vw >= 900 || (vw > vh && vw >= 560);
   const W = Math.round(desk ? Math.min(250, vh * 0.27, vw * 0.19) : Math.min(vw >= 600 ? 235 : 185, vw * 0.44, vh * 0.23));
   const g = W / W0;
   const endY = desk ? vh * 0.22 : vh * (vw >= 600 ? 0.14 : 0.1);
   const endS = desk ? 0.95 : 0.8;
   const pivotY = endY - H0 * g * endS / 2 + (desk ? 20 * g : -12 * g);
-  // Reserve space above the outer corners for the nav and hover lift.
-  const headroom = vh / 2 + pivotY - $('.nav').offsetHeight - (coarse ? 10 : 45);
+  // Allow room for the close button and hover lift.
+  const headroom = vh / 2 + pivotY - 45 - (coarse ? 10 : 45);
   const R = Math.min(desk ? Math.min(330, vw * 0.25) : Math.min(vw * 0.377, 300), Math.max(42, headroom / 1.39));
   const FW = desk ? R * 0.46 : R * 0.5;
   L = {
     vw, vh, desk, W, g, H: H0 * g, D: D0 * g, CW: CW0 * g, CH: CH0 * g, R, sc: FW / (CW0 * g), A: desk ? 66 : 52,
-    introX: desk ? vw * 0.2 : 0, introY: desk ? vh * 0.02 : vh * 0.2, introS: desk ? 1.2 : 1,
     endY, endS, pivotY,
   };
-  measure();
 }
-const heroP = () => clamp((scrollY - heroTop) / heroSpan);
-
-/* ================= captions ================= */
-const capState = {};
-function setCap(name, o, dy = 0) {
-  const c = caps[name];
-  const key = o.toFixed(3) + '|' + dy.toFixed(1) + '|' + (L.desk ? 1 : 0);
-  if (capState[name] === key) return;
-  capState[name] = key;
-  c.style.opacity = o;
-  c.style.visibility = o < 0.01 ? 'hidden' : 'visible';
-  c.classList.toggle('live', o > 0.6);
-  const center = (name === 'intro' || c.classList.contains('cap-fact')) && L.desk ? 'translateY(-50%) ' : name === 'open' ? 'translateX(-50%) ' : '';
-  c.style.transform = center + `translateY(${dy}px)`;
-}
-const bump = (v, a, b, f = 18) => clamp((v - a) / f) * clamp((b - v) / f);
 
 /* ================= choreography (shared) ================= */
-let sp = 0, sv = 0, last = performance.now(), mx = 0, my = 0, smx = 0, smy = 0, hovered = -1, navUntil = 0, lastDrawnP = -1, needDraw = false;
+let last = performance.now(), elapsed = 0, hovered = -1, lastDrawnP = -1;
 const pose = { cards: BL.SETS.map(() => ({ vis: false, hover: 0 })) };
 window.__BLpose = pose; // read-only handle for automated tests
 function step(now) {
-  const dt = clamp((now - last) / 1000, 0, .05);
+  const dt = Math.max(0, (now - last) / 1000);
   last = now;
   const t = now / 1000;
-  const target = heroP();
-  if (reduce || now < navUntil) {
-    // menu/logo jumps: follow the page exactly so we don't replay the story after arriving
-    sp = target; sv = 0;
-  } else {
-    // critically damped spring toward the scroll position, with a capped speed
-    sv += (SPRING * SPRING * (target - sp) - 2 * SPRING * sv) * dt;
-    sv = clamp(sv, -MAX_SPEED, MAX_SPEED);
-    sp += sv * dt;
-    if (Math.abs(sp - target) < 2e-4 && Math.abs(sv) < 2e-3) { sp = target; sv = 0; }
-  }
-  const p = sp;
-  smx += (mx - smx) * Math.min(1, dt * 4);
-  smy += (my - smy) * Math.min(1, dt * 4);
+  elapsed += dt;
+  const p = reduce ? 1 : clamp(elapsed / 3.6);
+  if (p >= .95 && pose.p < .95) hint.textContent = 'Pick a card to see its set.';
   const idle = reduce ? 0 : 1;
   const { H, D, g, CH } = L;
 
@@ -117,11 +68,11 @@ function step(now) {
   pose.move = move;
   pose.lidT = esine(seg(p, 0.465, 0.592));
   pose.bob = bob;
-  pose.bx = lerp(L.introX, 0, move);
-  pose.by = lerp(L.introY, L.endY, move) + bob;
-  pose.bs = lerp(L.introS, L.endS, move);
-  pose.ry = lerp(-28, 360, spin) + (smx * 8 + Math.sin(t * 0.7) * 3 * idle * (1 - spin)) * (1 - move);
-  pose.rx = lerp(-12, -24, move) - smy * 5 * (1 - move);
+  pose.bx = 0;
+  pose.by = L.endY * move + bob;
+  pose.bs = lerp(1.45, L.endS, move);
+  pose.ry = lerp(-28, 360, spin);
+  pose.rx = lerp(-12, -24, move);
   pose.rz = lerp(-2, 0, move);
 
   // Lift the packet in box space. Even its trailing edge is clear of the
@@ -156,24 +107,7 @@ function step(now) {
     c.s = lerp(pose.bs, L.sc, level) * (1 + 0.08 * c.hover);
   }
 
-  setCap('intro', 1 - seg(p, 0.03, 0.065), -seg(p, 0.03, 0.065) * 40);
-  setCap('f52', bump(pose.ry, 4, 128, 22), 0);
-  setCap('f12', bump(pose.ry, 134, 232, 22), 0);
-  setCap('f48', bump(pose.ry, 238, 342, 22), 0);
-  setCap('open', seg(p, 0.47, 0.5) * (1 - seg(p, 0.595, 0.656)), (1 - seg(p, 0.47, 0.5)) * 20);
-  const endO = seg(p, 0.92, 0.975);
-  setCap('end', endO, (1 - endO) * 30);
-  const co = (1 - seg(p, 0.01, 0.04)).toFixed(3);
-  if (cue._o !== co) {
-    cue.style.opacity = co;
-    cue._o = co;
-    cue.classList.toggle('off', co === '0.000');
-  }
-  // anything still moving? (idle motion, spring, mouse parallax, a card easing in/out of hover)
-  let easing = false;
-  for (const c of pose.cards) if (c.vis && c.hover > 1e-3 && c.hover < 1 - 1e-3) easing = true;
-  const activeMotion = easing || Math.abs(sp - target) > 2e-4 || Math.abs(sv) > 2e-3 || Math.abs(smx - mx) > 1e-4 || Math.abs(smy - my) > 1e-4;
-  pose.active = activeMotion || p !== lastDrawnP;
+  pose.active = p !== lastDrawnP || pose.cards.some(c => c.hover > .001 && c.hover < .999);
   pose.dirty = idle === 1 || pose.active;
   return pose;
 }
@@ -182,28 +116,15 @@ function step(now) {
 function openCard(i) {
   const target = $(`#setGrid .card[data-set="${BL.SETS[i].id}"]`);
   if (!target) return;
+  dialog.close();
   const slot = target.closest('.slot');
+  target.focus({ preventScroll: true });
   slot.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'center' });
   if (!reduce) setTimeout(() => slot.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.08)' }, { transform: 'scale(1)' }], { duration: 700, easing: 'ease-out' }), 900);
 }
-addEventListener('pointermove', (e) => {
-  if (e.pointerType !== 'mouse') return; // touch scrolling shouldn't tilt the box
-  mx = (e.clientX / innerWidth - 0.5) * 2;
-  my = (e.clientY / innerHeight - 0.5) * 2;
-}, { passive: true });
-
-// In-page links (logo, menu, "Meet the cards"): follow the scroll exactly until it settles.
-document.addEventListener('click', (e) => {
-  const a = e.target.closest && e.target.closest('a[href^="#"]');
-  if (a) navUntil = performance.now() + 1600;
-});
-addEventListener('scrollend', () => { if (navUntil) navUntil = Math.min(navUntil, performance.now() + 50); });
 
 /* ================= boot ================= */
 computeLayout();
-// If the page opens already scrolled into the hero (slow network, restored scroll), play the story
-// up from the start instead of popping straight to the end.
-sp = heroP() < 1 ? 0 : 1;
 let renderer = null;
 if (!forceFlat) {
   try {
@@ -212,61 +133,50 @@ if (!forceFlat) {
 }
 const boot = renderer ? startGL(renderer) : start2D();
 boot.then((draw) => {
-  let visible = true, force = true, raf = 0, lastDraw = 0, size = stage.clientWidth + 'x' + stage.clientHeight;
-  const stopLoop = () => { if (raf) { cancelAnimationFrame(raf); raf = 0; } };
-  const startLoop = () => {
-    if (raf || !visible || document.hidden) return;
-    last = performance.now();
-    raf = requestAnimationFrame(loop);
-  };
-  const loop = (now) => {
+  let raf = 0, lastDraw = 0, force = true;
+  function loop(now) {
     raf = 0;
-    if (!visible || document.hidden) return;
+    if (!dialog.open || document.hidden) return;
     const q = step(now);
-    // Gentle idle bob runs at ~30fps to save GPU/battery; any scroll, mouse, or hover motion runs at full display rate.
-    const skipIdle = !q.active && !force && !needDraw && (now - lastDraw < 31);
-    if (!skipIdle && (q.dirty || force || needDraw)) {
+    if (force || q.active || now - lastDraw >= 31) {
       draw(q);
       lastDrawnP = q.p;
       lastDraw = now;
-      force = needDraw = false;
+      force = false;
     }
-    // Keep ticking only while something is moving (idle bob, spring, hover, scroll);
-    // under reduced motion, stop scheduling rAF once settled and wake on input/scroll.
-    if (q.dirty || needDraw) raf = requestAnimationFrame(loop);
-  };
-  new IntersectionObserver((es) => {
-    const v = es[0].isIntersecting;
-    // coming back into view (scrolling up from below, logo jump): match the page instead of replaying
-    if (v && !visible) { sp = heroP(); sv = 0; force = true; }
-    visible = v;
-    cue.classList.toggle('off', !v || cue._o === '0.000');
-    if (v) startLoop();
-    else stopLoop();
-  }).observe(hero);
-  document.addEventListener('visibilitychange', () => {
-    if (document.hidden) stopLoop();
-    else startLoop();
-  });
-  addEventListener('scroll', () => { if (visible) startLoop(); }, { passive: true });
-  addEventListener('pointermove', (e) => { if (visible && e.pointerType === 'mouse') startLoop(); }, { passive: true });
-  let rT;
-  addEventListener('resize', () => {
-    clearTimeout(rT);
-    rT = setTimeout(() => {
-      measure();
-      const now = stage.clientWidth + 'x' + stage.clientHeight;
-      if (now === size) return; // e.g. iPhone address bar: the pinned frame didn't change
-      size = now; computeLayout(); draw.resize(); force = true; startLoop();
-    }, 60);
-  });
-  draw(step(performance.now()));
-  startLoop();
-});
+    if (q.dirty) raf = requestAnimationFrame(loop);
+  }
+  function startLoop() {
+    if (raf || !dialog.open || document.hidden) return;
+    last = performance.now();
+    raf = requestAnimationFrame(loop);
+  }
+  function play() {
+    if (!dialog.open) return;
+    last = performance.now();
+    elapsed = 0;
+    hovered = -1;
+    pose.p = 0;
+    hint.textContent = '';
+    force = true;
+    startLoop();
+  }
+  new MutationObserver(play).observe(dialog, { attributes: true, attributeFilter: ['open'] });
+  new ResizeObserver(() => {
+    if (!dialog.open || (L.vw === stage.clientWidth && L.vh === stage.clientHeight)) return;
+    computeLayout();
+    draw.resize();
+    force = true;
+    startLoop();
+  }).observe(stage);
+  document.addEventListener('visibilitychange', startLoop);
+  stage.addEventListener('pointermove', startLoop, { passive: true });
+  stage.addEventListener('pointerleave', startLoop);
+  play();
+}).catch(() => { hint.textContent = 'Couldn’t display the box on this device.'; });
 
 /* ================= WebGL renderer ================= */
 async function startGL(renderer) {
-  hero.classList.add('gl-on');
   renderer.setClearColor(0x000000, 0);
   renderer.outputColorSpace = SRGBColorSpace;
   renderer.toneMapping = NoToneMapping;
@@ -284,7 +194,7 @@ async function startGL(renderer) {
   fill.position.set(700, -150, 600);
   scene.add(key, key.target, fill, fill.target, new AmbientLight(0xffffff, 1.05));
 
-  const A = await P.preloadBox();
+  const A = await P.preload();
   const aniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
   const tex = (cv) => {
     const t = new CanvasTexture(cv);
@@ -397,9 +307,9 @@ async function startGL(renderer) {
     return { g, front, edge };
   });
   const pickables = cards.map((c) => c.front);
-  let restReady = false, backPainted = false, painted = 0;
+  let backPainted = false, painted = 0;
   function paintBack() {
-    if (backPainted || !restReady) return;
+    if (backPainted) return;
     backPainted = true;
     const fanCanvases = {};
     for (const id of ['food', 'family', 'goals', 'friends', 'money']) fanCanvases[id] = P.cardFront(A, BL.set(id), 220);
@@ -408,29 +318,15 @@ async function startGL(renderer) {
     backFaceMat.map = bt;
     backFaceMat.needsUpdate = true;
     renderer.initTexture(bt);
-    needDraw = true;
   }
   function paintFront() {
-    if (!restReady || painted >= N) return;
+    if (painted >= N) return;
     const i = painted++;
     const t = tex(P.cardFront(A, BL.SETS[i], cardRes));
     frontMats[i].map.dispose();
     frontMats[i].map = t;
     renderer.initTexture(t);
-    needDraw = true;
   }
-  const idle = (fn) => (window.requestIdleCallback ? requestIdleCallback(fn, { timeout: 450 }) : setTimeout(fn, 32));
-  const paintLater = () => {
-    if (!backPainted) { paintBack(); idle(paintLater); return; }
-    if (painted < N) { paintFront(); idle(paintLater); }
-  };
-  P.preloadRest(A).then(() => {
-    restReady = true;
-    if (pose.p > 0.04) paintBack();
-    if (pose.p > 0.64) { while (painted < N) paintFront(); }
-    if (!backPainted || painted < N) idle(paintLater);
-  });
-
   // ---------- picking ----------
   const ray = new Raycaster(), ndc = new Vector2();
   let canvasRect = null, pickRaf = 0, pickX = 0, pickY = 0;
@@ -481,14 +377,10 @@ async function startGL(renderer) {
   const m = new Matrix4(), tmp = new Matrix4();
   function draw(q) {
     const { g, H } = L;
-    if (restReady) {
-      if (q.p > 0.04 && !backPainted) paintBack();
-      if (painted < N) {
-        // Spread card-front texture uploads across frames so fast scrollers never hit a 12-card stall
-        if (q.p > 0.64) { while (painted < N) paintFront(); }
-        else if (q.p > 0.35) { paintFront(); if (q.p > 0.5 && painted < N) paintFront(); }
-      }
-    }
+    if (q.p > 0.04 && !backPainted) paintBack();
+    // Spread card-front texture uploads across frames as the box spins.
+    if (q.p > 0.64) { while (painted < N) paintFront(); }
+    else if (q.p > 0.35 && painted < N) { paintFront(); if (q.p > 0.5) paintFront(); }
     anchor.position.set(q.bx, -q.by, 0);
     anchor.scale.setScalar(q.bs);
     anchor.rotation.x = -q.rx * DEG;
@@ -525,14 +417,11 @@ async function startGL(renderer) {
     renderer.render(scene, camera);
   }
   draw.resize = resize;
-  draw(step(performance.now()));
-  canvas.classList.add('ready');
   return draw;
 }
 
 /* ================= 2D fallback (no GPU / software rendering) ================= */
 async function start2D() {
-  hero.classList.add('flat');
   const A = await P.preload();
   const layer = BL.el('div', 'flat-layer');
   layer.setAttribute('aria-hidden', 'true');

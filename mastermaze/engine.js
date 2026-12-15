@@ -18,7 +18,7 @@
     marble: { r: 46, count: 5 },
     cup: { r: 45 },
     cups: [
-      { n: 1, x: 485, y: 245 }, { n: 2, x: 300, y: 372 }, { n: 3, x: 168, y: 192 },
+      { n: 1, x: 485, y: 245 }, { n: 2, x: 300, y: 372, topEntryY: 212 }, { n: 3, x: 168, y: 192 },
       { n: 4, x: 72, y: 465 }, { n: 5, x: 153, y: 715 }, { n: 6, x: 65, y: 925 },
       { n: 7, x: 293, y: 915 }, { n: 8, x: 410, y: 597 }, { n: 9, x: 725, y: 228 },
       { n: 10, x: 930, y: 75 }, { n: 11, x: 925, y: 428 }, { n: 12, x: 668, y: 438 },
@@ -30,8 +30,9 @@
     rails: [
       { id: 'chuteL', a: [440, 0], b: [440, 95], r: 5 },
       { id: 'chuteR', a: [552, 0], b: [552, 200], r: 5 },
-      { id: '3-2', a: [205, 235], b: [265, 320], r: 5 },
-      { id: '2-1 bar', a: [358, 345], b: [438, 290], r: 11 },
+      // Keep a full marble width plus steering room above cup 2, including the rounded tips.
+      { id: '3-2', a: [205, 235], b: [242, 288], r: 5 },
+      { id: '2-1 bar', a: [365, 340], b: [438, 290], r: 11 },
       { id: '2-down', a: [272, 448], b: [195, 650], r: 5 },
       { id: '8-down', a: [385, 668], b: [322, 850], r: 5 },
       { id: '9-12', a: [712, 285], b: [690, 385], r: 5 },
@@ -179,7 +180,9 @@
       g[c.n] = Infinity;
       for (var i = 0; i < path.pts.length; i++) {
         var p = path.pts[i], dx = p.x - c.x, dy = p.y - c.y;
-        if (dx * dx + dy * dy <= r2) { g[c.n] = p.s; break; }
+        // The upper stretch passes over the entrance to 2, beyond the normal cup radius.
+        var atTop = c.topEntryY != null && p.y <= c.topEntryY && Math.abs(dx) <= path.step;
+        if (atTop || dx * dx + dy * dy <= r2) { g[c.n] = p.s; break; }
       }
     });
     return g;
@@ -1144,7 +1147,9 @@
         for (i = 0; i < BLay.cups.length; i++) {
           var c = BLay.cups[i];
           if (g.occupied[c.n] || g.progress < BGates[c.n] - PHYS.gateSlack) continue;
-          dx = c.x - mb.x; dy = c.y - mb.y;
+          // Keep the path lamp on through the narrow approach to a lit cup.
+          var nearestY = c.topEntryY == null ? c.y : Math.max(c.topEntryY, Math.min(c.y, mb.y));
+          dx = c.x - mb.x; dy = nearestY - mb.y;
           if (dx * dx + dy * dy <= reach) { near = true; break; }
         }
       }

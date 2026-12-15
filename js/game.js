@@ -22,21 +22,20 @@
   const tagYou = $('#tagYou'), tagThem = $('#tagThem');
   const youInfo = $('#youInfo'), themInfo = $('#themInfo');
   const startScreen = $('#startScreen'), endScreen = $('#endScreen');
-  const smileyAv = $('#smileyAv'), menuSmileyIco = $('#menuSmileyIco'), menuMultiIco = $('#menuMultiIco'), endBot = $('#endBot');
+  const smileyAv = $('#smileyAv'), menuSmileyIco = $('#menuSmileyIco'), endBot = $('#endBot');
 
   for (let i = 0; i < 4; i++) pileEl.append(BL.card('money', { cls: 'down', label: false }));
   pileEl.setAttribute('aria-hidden', 'true');
   handThem.setAttribute('aria-hidden', 'true');
   board.tabIndex = -1;
 
-  // Mount the animated Smiley Bot and non-emoji multiplayer icon
+  // The menu and board each get a Smiley with independent reactions.
   if (smileyAv) smileyAv.innerHTML = BL.smileyBotHTML('idle');
   if (menuSmileyIco) menuSmileyIco.innerHTML = BL.smileyBotHTML('idle');
-  if (menuMultiIco) menuMultiIco.innerHTML = BL.multiIconHTML();
 
   // Pause Smiley animations whenever #play is off-screen, backgrounded, or covered by start/end overlay
   let playInView = false;
-  const syncOverlay = () => board.classList.toggle('overlay-on', startScreen.classList.contains('on') || endScreen.classList.contains('on'));
+  const syncOverlay = () => board.classList.toggle('overlay-on', !startScreen.hidden || endScreen.classList.contains('on'));
   const syncPlayLive = () => { if (playSec) playSec.classList.toggle('play-live', playInView && !document.hidden); };
   syncOverlay();
   if (playSec && typeof IntersectionObserver !== 'undefined') {
@@ -84,13 +83,45 @@
   }
   BL.setSmileyMood = setSmileyMood;
 
-  const menuSmileyCard = $('#menuSmileyCard');
-  if (menuSmileyCard && menuSmileyIco) {
-    const setMenuMood = (m) => changeMood(menuSmileyIco.querySelector('.smiley-bot'), m);
-    menuSmileyCard.addEventListener('pointerenter', () => setMenuMood('happy'));
-    menuSmileyCard.addEventListener('pointerleave', () => setMenuMood('idle'));
-    menuSmileyCard.addEventListener('focusin', () => setMenuMood('happy'));
-    menuSmileyCard.addEventListener('focusout', () => setMenuMood('idle'));
+  // Look towards the pointer, wink at the solo player and react to a tap on the deal.
+  const menuBot = menuSmileyIco.querySelector('.smiley-bot');
+  const deal = $('#smileyDeal'), playSolo = $('#startBtn');
+  const homeHand = $('#homeHand');
+  ['food', 'goals', 'humor', 'money', 'family'].forEach((id) => homeHand.append(BL.flatCard(id, true)));
+
+  let helloTimer, helloCount = 0;
+  function greet(mood, duration) {
+    clearTimeout(helloTimer);
+    changeMood(menuBot, mood);
+    helloTimer = setTimeout(() => changeMood(menuBot, 'idle'), duration);
+  }
+  deal.addEventListener('click', () => greet(['happy', 'celebrate', 'wink'][helloCount++ % 3], 1450));
+  const wink = () => greet('wink', 950);
+  playSolo.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') wink(); });
+  playSolo.addEventListener('focus', () => { if (playSolo.matches(':focus-visible')) wink(); });
+
+  if (!reduce) {
+    let gazeFrame = 0;
+    const look = (x, y) => {
+      menuBot.style.setProperty('--look-x', x + 'px');
+      menuBot.style.setProperty('--look-y', y + 'px');
+    };
+    startScreen.addEventListener('pointermove', (e) => {
+      if (e.pointerType !== 'mouse' || gazeFrame) return;
+      gazeFrame = requestAnimationFrame(() => {
+        gazeFrame = 0;
+        if (startScreen.hidden) return;
+        const r = menuSmileyIco.getBoundingClientRect();
+        const x = e.clientX - r.left - r.width / 2, y = e.clientY - r.top - r.height / 2;
+        const dist = Math.max(160, Math.hypot(x, y));
+        look(6 * x / dist, 4 * y / dist);
+      });
+    }, { passive: true });
+    startScreen.addEventListener('pointerleave', () => {
+      cancelAnimationFrame(gazeFrame);
+      gazeFrame = 0;
+      look(0, 0);
+    });
   }
   let tapTimer;
   if (smileyAv) {
@@ -1121,15 +1152,22 @@
     yourTurn(false);
   }
 
+  // The menu and board share the top of the page. Reveal the board before
+  // requesting full screen so the first deal is measured at its actual size.
+  function showTable() {
+    startScreen.hidden = true;
+    stage.hidden = false;
+  }
+
   async function start(e) {
     if (starting) return;
     starting = true;
     BL.stats.hit('soloGamesStarted');
+    showTable();
     if (e && e.isTrusted !== false) BL.fs.enter();
     kbd = !!e && e.detail === 0;
     const id = ++gameId;
     newGame();
-    startScreen.classList.remove('on');
     endScreen.classList.remove('on');
     if (endBot) endBot.innerHTML = '';
     syncOverlay();
@@ -1239,7 +1277,7 @@
   };
 
   if (SPEED < 1) window.__BLtest = { render: () => render(), sizeCards, setTurn, say, showAction, humanAsk, yourTurn, setSmileyMood };
-  $('#startBtn').addEventListener('click', start);
+  playSolo.addEventListener('click', start);
   $('#againBtn').addEventListener('click', start);
   $('#shareBtn').addEventListener('click', (e) => BL.shareText(endScreen._share || 'Come play Best Life!', e.currentTarget));
   if ($('#feedbackBtn')) {
@@ -1259,6 +1297,7 @@
     }
   }
   function scrollStageBelowNav() {
+    if (stage.hidden) return;
     const nav = document.getElementById('nav');
     const navH = nav ? nav.getBoundingClientRect().height : 0;
     const top = stage.getBoundingClientRect().top + window.scrollY - navH - 10;
@@ -1282,7 +1321,7 @@
       inertOutside(true);
       stage.classList.add('fs');
       document.documentElement.classList.add('fs-lock');
-      if (canNativeFS && !document.fullscreenElement) stage.requestFullscreen({ navigationUI: 'hide' }).catch(() => {});
+      if (canNativeFS && !document.fullscreenElement && navigator.userActivation?.isActive !== false) stage.requestFullscreen({ navigationUI: 'hide' }).catch(() => {});
       setTimeout(fit, 60);
     },
     exit() {
@@ -1328,6 +1367,7 @@
   addEventListener('resize', fit);
   document.addEventListener('fullscreenchange', () => {
     if (!document.fullscreenElement && BL.fs.on) BL.fs.exit();
+    else if (stage.hidden) playSolo.focus({ preventScroll: true });
     else fit();
   });
   addEventListener('keydown', (e) => { if (e.key === 'Escape' && BL.fs.on && !document.fullscreenElement && !pop) BL.fs.exit(); });
@@ -1346,11 +1386,13 @@
     BL.showBoard('solo');
     endScreen.classList.remove('on');
     if (endBot) endBot.innerHTML = '';
-    startScreen.classList.add('on');
+    startScreen.hidden = false;
+    stage.hidden = true;
     syncOverlay();
     syncBar();
     if (BL.fs.on) BL.fs.exit();
-    (startScreen.querySelector('button') || board).focus({ preventScroll: true });
+    window.scrollTo({ top: 0, behavior: 'instant' });
+    playSolo.focus({ preventScroll: true });
   };
   $('#menuBtn').addEventListener('click', () => BL.playMenu());
 
@@ -1374,7 +1416,7 @@
         if (room) oCode.innerHTML = `<span class="code-lbl">Code</span> <b>${room.code}</b>`;
       }
     } else {
-      stBack.hidden = !(G && !G.done) || startScreen.classList.contains('on');
+      stBack.hidden = !(G && !G.done) || !startScreen.hidden;
       stBack.innerHTML = '<span aria-hidden="true">←</span> Menu';
       if (oCode) oCode.hidden = true;
     }
@@ -1412,13 +1454,12 @@
   };
   async function openOnline(kind, code) {
     if (!window.BL_FIREBASE) {
-      BL.showBoard('solo');
-      startScreen.classList.add('on');
-      syncOverlay();
-      const m = startScreen.querySelector('.menu-card:last-child p');
-      if (m) m.textContent = 'Online play is almost ready. Check back soon!';
+      const note = $('#onlineNote');
+      note.hidden = false;
+      note.textContent = 'Online play is unavailable. You can still play against Smiley.';
       return;
     }
+    showTable();
     BL.showBoard('online');
     BL.fs.enter();
     try {
@@ -1435,7 +1476,6 @@
   // invite links: bestlifecards.com/?join=ABCD
   const joinCode = (new URLSearchParams(location.search).get('join') || '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4);
   if (joinCode.length === 4) {
-    document.getElementById('play').scrollIntoView({ behavior: 'auto' });
     openOnline('join', joinCode);
   }
   board.style.setProperty('--pile-w', '110px');
