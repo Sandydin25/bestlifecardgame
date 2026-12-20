@@ -1,4 +1,4 @@
-﻿const { test, before, after } = require('node:test');
+const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const { chromium } = require('playwright');
@@ -50,6 +50,18 @@ test('the footer setting follows players across games, including after a preview
   await toggle.click();
   await page.reload();
   assert.equal(await toggle.getAttribute('aria-pressed'), 'true');
+});
+
+test('greeting Smiley animates the hat and sends out a short flurry', async t => {
+  const page = await visit(t);
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.locator('#smileyDeal').press('Enter');
+  const burst = page.locator('.holiday-burst');
+  await burst.waitFor({ state: 'visible' });
+  assert.equal(await burst.getAttribute('aria-hidden'), 'true');
+  assert.equal(await page.locator('#menuSmileyIco .holiday-pom').evaluate(
+    el => getComputedStyle(el).animationName), 'holiday-bob');
+  await burst.waitFor({ state: 'hidden', timeout: 3000 });
 });
 
 test('reduced motion keeps the hat and stops the seasonal animations', async t => {
