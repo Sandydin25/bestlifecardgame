@@ -5,6 +5,24 @@ Live at https://bestlifecards.com (bestlifecardgame.us forwards there)
 
 A plain static site (HTML, CSS and JavaScript). GitHub Pages serves this folder as is.
 
+## Christmas 2026
+
+All four title screens use the shared holiday layer in `js/christmas.js` and
+`christmas.css`. It runs in December 2026 by the visitor's local clock. From
+January 1, 2027, new page loads use the regular design automatically.
+
+- The **Christmas decorations** button in the Best Life footer remembers the
+  player's choice across all four games in the same browser.
+- Append `?theme=classic` or `?theme=christmas` to any title page to preview
+  a version without saving a preference. Only the footer button saves a choice.
+- The original site is tagged `classic-before-christmas-2026`. To turn off
+  the automatic theme early, set `inSeason` to `false` in `js/christmas.js`,
+  bump the script version on all four pages, and publish. The preview URLs
+  still work. To remove the whole feature, revert the Christmas commits on
+  main, preserving any subsequent unrelated work.
+- Run `npm ci` and `npx playwright install chromium` in `build/`, then
+  `node --test test/christmas.test.cjs` there to check the seasonal behavior.
+
 ## Files
 - `index.html`, `styles.css`: the page.
 - `js/art.js`: the 12 sets, all 48 Connecting Points, icons and card builders.
