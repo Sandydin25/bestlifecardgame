@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 264 152">
+  <g id="pine">
+    <path fill="#141854" d="M35 143V96H46V143Z"/>
+    <path fill="#192665" d="M40 8L14 54L26 52L6 84L21 81L0 117Q42 130 81 117L60 81L74 84L55 52L66 54Z"/>
+    <path fill="#365099" d="M40 8L14 54L26 52L6 84L21 81L0 117Q22 122 40 116Z"/>
+    <path fill="#a9ccff" d="M40 8L14 54Q22 55 29 49Q37 55 44 49Q55 55 66 54L43 16ZM19 64L6 84Q22 86 32 79Q44 86 52 80Q63 86 74 84L62 64Q56 72 45 67Q31 75 19 64ZM12 96L0 117Q17 123 30 114Q44 123 55 115Q70 122 81 117L69 96Q62 105 50 100Q35 107 29 100Q23 104 12 96Z"/>
+    <path fill="#fff" d="M40 8L19 46L39 39L53 43ZM18 68L10 81L31 74L40 77L49 70Q28 76 18 68ZM11 100L4 113L26 108L37 111L48 104Q29 108 11 100Z"/>
+  </g>
+  <use href="#pine" transform="translate(84 46) scale(.73)"/>
+  <use href="#pine" transform="translate(145 82) scale(.46)" opacity=".72"/>
+  <path fill="#a9ccff" d="M0 124Q40 120 114 135T264 152H0Z"/>
+  <path fill="#edf6ff" d="M0 124Q40 120 114 135T264 152Q156 150 89 137T0 133Z"/>
+  <path fill="#ffe16a" d="M40 0L43 7L51 8L45 13L47 21L40 17L33 21L35 13L29 8L37 7Z"/>
+</svg>

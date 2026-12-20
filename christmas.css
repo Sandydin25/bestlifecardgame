@@ -1,0 +1,116 @@
+/* Decorations are opt-in and never participate in hit testing or board layout. */
+.holiday-scene, .holiday-hat, .holiday-burst { display: none; }
+.christmas .holiday-hat { display: inline; }
+.christmas .home { position: relative; isolation: isolate; }
+.christmas .holiday-scene {
+  display: block; position: absolute; inset: 0; overflow: hidden;
+  pointer-events: none; user-select: none; color: white;
+}
+.christmas .home .holiday-scene { z-index: -1; }
+.christmas .app:not([data-screen="title"]) .holiday-scene { display: none; }
+.christmas .bg + .holiday-scene { color: #6493bf; }
+.holiday-flake {
+  position: absolute; top: -24px; aspect-ratio: 1; border-radius: 50%; background: currentColor;
+  font-size: 36px; animation: holiday-fall linear infinite;
+}
+.holiday-flake:nth-child(5n+1), .holiday-burst i {
+  mask: url(img/snowflake.svg) center / contain no-repeat;
+}
+@keyframes holiday-fall {
+  0% { transform: translateY(0); }
+  42% { transform: translate(var(--drift), 44vh) rotate(72deg); }
+  100% { transform: translate(0, calc(100vh + 54px)) rotate(170deg); }
+}
+.play:not(.play-live) .holiday-scene *, html.doc-hidden .holiday-scene * {
+  animation-play-state: paused !important;
+}
+
+/* Suspended between the game switcher and the links or sound control. */
+.holiday-lights {
+  position: absolute; top: -6px; left: max(445px, 34%); right: 9%; height: clamp(30px, 5vh, 55px);
+  color: #32675d; font-size: clamp(8px, 1vw, 14px);
+}
+.home .holiday-lights { right: max(406px, 33%); color: #18214e; }
+.holiday-lights svg { width: 100%; height: 100%; overflow: visible; }
+.holiday-lights i {
+  position: absolute; margin-left: -.37em; width: .74em; height: 1.07em; transform-origin: top;
+  border-radius: 48% 48% 60% 60%; box-shadow: 0 0 .6em, 0 0 1.45em;
+  background: radial-gradient(ellipse at 35% 33%, white 4%, transparent 40%), currentColor;
+  animation: holiday-glow 3.8s ease-in-out infinite;
+}
+.holiday-lights i::before {
+  content: ""; position: absolute; width: 72%; left: 14%; top: -.15em; height: .32em;
+  border-radius: .1em; background: #194439;
+}
+@keyframes holiday-glow { 0%, 72%, 100% { opacity: .98; } 86% { opacity: .54; } }
+@media (max-width: 1080px) {
+  .home .holiday-lights { right: 156px; }
+}
+@media (max-width: 860px) {
+  .holiday-lights, .home .holiday-lights { left: 0; right: 0; top: -2px; height: 6px; font-size: 7px; }
+  .holiday-flake:nth-child(2n) { display: none; }
+}
+@media (max-height: 540px) {
+  .holiday-lights, .home .holiday-lights { height: 5px; font-size: 6px; top: -1px; }
+}
+
+/* Leave headroom for Smiley's hops without moving the buttons. */
+.christmas .smiley-deal:focus-visible { outline-offset: 7px; }
+.christmas #menuSmileyIco { width: 53%; left: 23.5%; top: 5%; transform: rotate(-5deg); }
+.christmas .play-stage .smiley-bot { scale: .84; translate: 0 7%; }
+.christmas .play-stage .smiley-bot .holiday-holly { display: none; }
+.christmas .holiday-pom { transform-origin: 82px 0; animation: holiday-bob 3.6s ease-in-out infinite; }
+.christmas :is([data-mood="happy"],[data-mood="celebrate"],[data-mood="wink"]) .holiday-pom {
+  animation: holiday-bob .72s ease-in-out infinite;
+}
+@keyframes holiday-bob { 50% { transform: rotate(9deg) translateY(1px); } }
+.christmas .holiday-burst.flurry { display: block; position: absolute; inset: 0; pointer-events: none; }
+.holiday-burst i {
+  position: absolute; width: 4%; aspect-ratio: 1; left: 24%; top: 24%; background: white;
+  opacity: 0; animation: holiday-pop .83s ease-out both;
+}
+.holiday-burst i:nth-child(n+6) { left: 72%; }
+.holiday-burst i:nth-child(2n) { background: #ffe959; }
+@keyframes holiday-pop {
+  from { opacity: 0; transform: scale(.2); }
+  20%, 55% { opacity: 1; }
+  to { opacity: 0; transform: translate(var(--burst-x), var(--burst-y)) rotate(130deg) scale(1.12); }
+}
+@media (max-width: 860px) and (min-height: 721px), (max-width: 559px) {
+  .christmas .smiley-deal { margin-top: min(5svh, 42px); width: min(78vw, 35svh, 396px); }
+}
+@media (max-width: 559px) and (min-height: 721px) and (max-height: 790px) {
+  .christmas .smiley-deal { width: 31svh; }
+}
+@media (max-width: 559px) and (max-height: 720px) {
+  .christmas .smiley-deal { width: 28svh; }
+}
+@media (max-width: 559px) and (max-height: 610px) {
+  .christmas .smiley-deal { width: 25svh; }
+}
+
+/* A snowy border for Best Life, and a sprig above each section heading. */
+.home .holiday-scene::before, .home .holiday-scene::after {
+  content: ""; position: absolute; bottom: 0; width: min(20vw, 34vh); aspect-ratio: 264 / 152;
+  background: url(img/winter-trees.svg) left bottom / contain no-repeat;
+}
+.home .holiday-scene::before { left: 0; }
+.home .holiday-scene::after { right: 0; transform: scaleX(-1); }
+.christmas .sec { padding-top: max(118px, calc(106px + env(safe-area-inset-top))); }
+.christmas .sec-head { position: relative; }
+.christmas .sec-head::before {
+  content: ""; position: absolute; width: 74px; height: 34px; left: calc(50% - 37px); bottom: calc(100% + 12px);
+  background: url(img/holly.svg) center / contain no-repeat;
+}
+.holiday-toggle {
+  display: inline-flex; align-items: center; gap: 10px; min-height: 44px; margin-top: 20px;
+  padding: 0 16px; border: 1px solid #ffffff57; color: white; background: transparent;
+  border-radius: 28px; font: 700 14px var(--body); cursor: pointer;
+}
+.holiday-toggle::before { content: ""; width: 18px; height: 18px; background: url(img/snowflake.svg) center / contain; }
+.holiday-toggle::after { content: "Off"; opacity: .8; }
+.holiday-toggle[aria-pressed="true"]::after { content: "On"; color: #ffe31a; opacity: 1; }
+@media (prefers-reduced-motion: reduce) {
+  .holiday-flake, .christmas .holiday-burst.flurry { display: none; }
+  .holiday-lights i, .christmas .holiday-hat .holiday-pom { animation: none; }
+}

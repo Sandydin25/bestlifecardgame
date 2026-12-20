@@ -452,6 +452,39 @@
   /*  (clipped to the orb) so it looks like it turns its round head.    */
   /* ------------------------------------------------------------------ */
   let botSeq = 0;
+  // Inside the squash group so the cap follows every tilt, hop and wink.
+  function santaHat(k) {
+    if (!document.querySelector('.holiday-scene')) return '';
+    return `<g class="holiday-hat" display="none">
+      <defs>
+        <linearGradient id="hat${k}" x1="0" y1="0" x2=".65" y2="1">
+          <stop stop-color="#ff7860"/><stop offset=".4" stop-color="#ff313c"/>
+          <stop offset=".85" stop-color="#c90936"/><stop offset="1" stop-color="#8d1234"/>
+        </linearGradient>
+        <linearGradient id="fur${k}" x2=".15" y2="1">
+          <stop stop-color="#fff"/><stop offset=".48" stop-color="#fffdf5"/><stop offset="1" stop-color="#c3d6f5"/>
+        </linearGradient>
+      </defs>
+      <path fill="#c45a00" opacity=".28" d="M16 29Q45 10 84 28L85 32Q50 17 14 35Z"/>
+      <path fill="url(#hat${k})" d="M16 21C19 6 26 -12 48 -18C73 -25 89 -11 96 10L82 17L73 5L80 18Q45 10 16 21Z"/>
+      <path fill="#a3052d" d="M66 -5Q76 -2 82 15L73 5L78 17L66 14Q73 3 66 -5"/>
+      <path fill="none" stroke="#ff9381" stroke-width="2.7" stroke-linecap="round" d="M29 3Q36 -9 51 -12"/>
+      <path fill="url(#fur${k})" d="M12 20Q12 15 18 14Q20 10 26 11Q31 6 37 8Q42 4 49 6Q55 4 60 7Q67 5 72 9Q79 8 82 13C92 14 92 31 82 30Q77 31 74 28Q68 29 64 26Q58 27 54 25Q49 27 44 25Q38 28 33 27Q28 31 23 30C15 36 7 28 12 20Z"/>
+      <path fill="#fff" d="M17 19Q42 5 76 14Q49 10 17 23Z" opacity=".8"/>
+      <g class="holiday-holly">
+        <path fill="#006647" d="M27 19Q19 20 15 15Q19 13 16 7Q23 10 25 6Q30 10 27 19M27 19Q29 10 37 10Q36 15 42 17Q36 18 37 23Q31 23 27 19"/>
+        <path fill="none" stroke="#57d881" stroke-width="1" d="M21 12L27 19L36 16"/>
+        <g fill="#d50934"><circle cx="25" cy="21" r="3.1"/><circle cx="30" cy="20" r="3.2"/></g>
+        <circle cx="26" cy="17" r="3" fill="#ff3942"/><circle cx="25" cy="16" r=".95" fill="#fff"/>
+      </g>
+      <g class="holiday-pom">
+        <path fill="url(#fur${k})" d="M85 10Q85 4 91 4Q96 1 100 5Q106 6 105 12Q109 18 103 22Q100 28 94 25Q88 28 85 22Q79 19 83 14Q81 12 85 10Z"/>
+        <ellipse cx="91" cy="10" rx="4" ry="2.5" fill="#fff" transform="rotate(-27 91 10)"/>
+      </g>
+    </g>`;
+  }
+
+
   BL.smileyBotHTML = function (mood = 'idle', extraCls = '') {
     const k = ++botSeq;
     const INK = '#1f1d4f';
@@ -509,6 +542,7 @@
               </g>
             </g>
           </g>
+          ${santaHat(k)}
           <path class="sb-drop" d="M80 17 Q84.6 23.4 84.6 26.2 A4.6 4.6 0 0 1 75.4 26.2 Q75.4 23.4 80 17 Z" fill="#bfe8ff"/>
         </g>
         <g class="sb-sparks" fill="#fff8c4">
