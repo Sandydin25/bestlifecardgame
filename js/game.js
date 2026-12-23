@@ -1198,6 +1198,10 @@
     if (a > b) BL.stats.hit('bl_soloWins');
     else if (a < b) BL.stats.hit('bl_soloLosses');
     else BL.stats.hit('bl_soloTies');
+    if (window.BLBoard) {
+      window.BLBoard.record('bl_smiley', a > b ? 'w' : a < b ? 'l' : 'd');
+      window.BLBoard.result($('#endBoard'), 'bl_smiley');
+    }
     G.busy = true;
     G.done = true;
     hideAction(board);

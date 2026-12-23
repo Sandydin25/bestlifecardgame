@@ -30,6 +30,7 @@ January 1, 2027, new page loads use the regular design automatically.
 - `js/game.js`: the round against Smiley, full screen, the game bar. `js/sound.js`: game sounds.
 - `js/engine.js`: the rules used for online games (pure functions, no page code).
 - `js/stats.js`, `stats.html`: anonymous counts (visits, games played).
+- `js/leaderboard.js`: the leaderboards and optional username sign-in, shared by all four games.
 - `js/config.js`: the Firebase web config. These values are public by design; the browser key is
   restricted to this site's addresses in Google Cloud, and `database.rules.json` protects the data.
 
@@ -50,8 +51,21 @@ Same-phone two-player, online play, and practice against the computer.
 - Fonts are self-hosted (Barlow, Barlow Condensed, JetBrains Mono; SIL Open Font License, files in `onguard/fonts/`).
 - The BEST LIFE | ON GUARD switch at the top of both pages links them with a sliding pill and a wipe.
 
+## Leaderboards
+- One board per computer opponent (`bl_smiley`, `og_*`, `stt_*`) and one per maze (`mm_classic`,
+  `mm_daily_<date>`), stored at `lb/boards/<board>/<uid>`. Online and same-device games don't count.
+- Results are kept on the device first (`bl-board` in localStorage), so nobody has to sign in to play.
+  Signing in sends them to the boards and follows the player to other devices.
+- A username is a Firebase email/password account at `<username>@players.bestlifecards.com`. No mail is
+  ever sent, so passwords can't be reset. To remove a name, delete the user under Firebase console >
+  Authentication and their rows under `lb/boards`.
+- Scores come from the player's browser. The rules stop people changing each other's rows, lowering
+  totals or adding games faster than they could be played, but can't prove a game really happened.
+- `?fast` and `?test` games never count.
+- `node --test test/leaderboard.test.cjs` in `build/` checks the parts that work without Firebase.
+
 ## Firebase
-- Project `best-life-card-game`: Realtime Database plus anonymous sign-in.
+- Project `best-life-card-game`: Realtime Database plus anonymous and email/password sign-in.
 - `database.rules.json` is the source of truth for the security rules. Paste it into
   Firebase console > Realtime Database > Rules and publish after any change.
 

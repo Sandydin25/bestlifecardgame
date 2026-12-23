@@ -43,17 +43,18 @@
     @font-face{font-family:'Asap Condensed';font-style:italic;font-weight:600;font-display:swap;src:url(fonts/AsapCondensed-italic-600.woff2) format('woff2');}
     @font-face{font-family:'Asap Condensed';font-style:italic;font-weight:700;font-display:swap;src:url(fonts/AsapCondensed-italic-700.woff2) format('woff2');}
   </style>
-  <link rel="stylesheet" href="styles.css?v=24">
+  <link rel="stylesheet" href="styles.css?v=25">
   <link rel="stylesheet" href="christmas.css?v=1">
   <script defer src="js/christmas.js?v=1"></script>
   <script defer src="js/config.js"></script>
   <script defer src="js/art.js?v=9"></script>
   <script defer src="js/stats.js?v=7"></script>
   <script defer src="js/feedback.js?v=4"></script>
+  <script defer src="js/leaderboard.js?v=1"></script>
   <script defer src="js/engine.js?v=3"></script>
   <script defer src="js/main.js?v=18"></script>
   <script defer src="js/sound.js?v=4"></script>
-  <script defer src="js/game.js?v=23"></script>
+  <script defer src="js/game.js?v=24"></script>
 </head>
 <body>
 
@@ -113,6 +114,10 @@
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/></svg>
             How to play
           </a>
+          <button class="how-link" type="button" data-leaderboard="bl_smiley">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10v5a5 5 0 0 1-10 0V4Zm0 2H3v1a4 4 0 0 0 4 4m10-5h4v1a4 4 0 0 1-4 4m-5 3v4m-4 3h8"/></svg>
+            Leaderboard
+          </button>
         </div>
         <button class="smiley-deal" id="smileyDeal" type="button" aria-label="Say hi to Smiley">
           <span id="menuSmileyIco" aria-hidden="true"></span>
@@ -164,6 +169,7 @@
             <h3 id="endTitle">You win!</h3>
             <p id="endText"></p>
             <p class="end-cp" id="endCp"></p>
+            <div id="endBoard"></div>
             <button class="btn btn-y" id="againBtn" type="button">Play again</button>
             <button class="btn btn-ghost" id="shareBtn" type="button">Share results</button>
             <div class="end-links">

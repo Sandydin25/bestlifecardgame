@@ -20,7 +20,7 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='10' fill='%230b0b0c'/%3E%3Crect x='7' y='7' width='50' height='50' rx='4' fill='%23e2651e'/%3E%3Cpath d='M32 9c0 12-16 6-16 20s20 6 20 18' fill='none' stroke='%230d0a08' stroke-width='4' stroke-linecap='round'/%3E%3Ccircle cx='36' cy='47' r='9' fill='%230b0b0c'/%3E%3Ccircle cx='33' cy='44' r='2.4' fill='%23fff'/%3E%3C/svg%3E">
 <link rel="preload" href="fonts/Unbounded-var.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/Outfit-var.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="mastermaze.css?v=9">
+<link rel="stylesheet" href="mastermaze.css?v=10">
 <link rel="stylesheet" href="tray.css?v=3">
 <script>try{var _f=sessionStorage.getItem('mm-from');if(_f){document.documentElement.classList.add('from-other');sessionStorage.removeItem('mm-from')}}catch(e){}</script>
 <link rel="stylesheet" href="../christmas.css?v=1">
@@ -68,7 +68,10 @@
           <button class="btn" type="button" data-act="party"><span>Pass &amp; Play</span></button>
           <button class="btn" type="button" data-act="how"><span>How to play</span></button>
         </div>
-        <p class="best-line" id="bestLine" hidden><span id="bestLabel">Your best</span><b id="bestVal">0</b><span id="bestAward"></span><span class="streak-pill" id="bestStreak" hidden></span></p>
+        <div class="t-foot">
+          <p class="best-line" id="bestLine" hidden><span id="bestLabel">Your best</span><b id="bestVal">0</b><span id="bestAward"></span><span class="streak-pill" id="bestStreak" hidden></span></p>
+          <button class="today-jump" type="button" data-act="leaders">Leaderboard</button>
+        </div>
         <button class="today-jump" id="todayJump" type="button" data-act="today-daily" hidden>Play today&rsquo;s maze &rarr;</button>
       </div>
 
@@ -175,7 +178,10 @@
       <div class="r-actions">
         <button class="btn btn-primary" type="button" data-act="again"><span>Play again</span><small>Bet you can&rsquo;t play it just once</small></button>
         <button class="btn" type="button" data-act="menu"><span>Menu</span></button>
-        <button class="r-fb" type="button" data-act="feedback">Give feedback</button>
+        <div class="r-links">
+          <button class="r-fb" type="button" data-act="leaders" id="rBoard">Leaderboard</button>
+          <button class="r-fb" type="button" data-act="feedback">Give feedback</button>
+        </div>
       </div>
     </div>
   </section>
@@ -258,10 +264,11 @@
 <script src="../js/config.js"></script>
 <script src="../js/stats.js?v=7"></script>
 <script src="../js/feedback.js?v=4"></script>
+<script src="../js/leaderboard.js?v=1"></script>
 <script src="engine.js?v=9"></script>
 <script src="sound.js?v=5"></script>
 <script src="input.js?v=5"></script>
 <script src="render.js?v=6"></script>
-<script src="game.js?v=9"></script>
+<script src="game.js?v=10"></script>
 </body>
 </html>

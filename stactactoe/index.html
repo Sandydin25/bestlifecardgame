@@ -18,7 +18,7 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' fill='%230a0a0b'/%3E%3Cpath d='M32 0v64M0 32h64' stroke='%23f0ece2' stroke-width='3'/%3E%3Ccircle cx='16' cy='48' r='10' fill='%23f5cf16'/%3E%3Ccircle cx='48' cy='48' r='10' fill='%23f25c05'/%3E%3Ccircle cx='48' cy='16' r='10' fill='%23f25c05'/%3E%3C/svg%3E">
 <link rel="preload" href="../fonts/ArchivoBlack-normal-400.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="../onguard/fonts/BarlowCondensed-900i.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="stactactoe.css?v=11">
+<link rel="stylesheet" href="stactactoe.css?v=12">
 <script>try{var _f=sessionStorage.getItem('stt-from');if(_f==='bestlife'||_f==='onguard'||_f==='mastermaze'){document.documentElement.classList.add('from-other');sessionStorage.removeItem('stt-from')}}catch(e){}</script>
 <link rel="stylesheet" href="../christmas.css?v=1">
 <script defer src="../js/christmas.js?v=1"></script>
@@ -129,6 +129,12 @@
           <span class="mr-t">How to Play</span>
           <span class="mr-s">1 minute</span>
           <svg class="mr-p" viewBox="0 0 34 14" aria-hidden="true"><circle cx="6" cy="7" r="4.5" class="p-line p-d1"/><circle cx="17" cy="7" r="4.5" class="p-line p-d2"/><circle cx="28" cy="7" r="4.5" class="p-line p-d3"/></svg>
+        </button>
+        <button class="mrow mrow-bone" type="button" data-leaderboard="stt_clever">
+          <span class="mr-n">05</span>
+          <span class="mr-t">Leaderboard</span>
+          <span class="mr-s">You vs the bots</span>
+          <svg class="mr-p" viewBox="0 0 34 14" aria-hidden="true"><path d="M6 12V7M17 12V2M28 12V9" class="p-bars"/></svg>
         </button>
       </nav>
 
@@ -304,6 +310,7 @@
         <div class="ws-col o"><span class="ws-name" id="wsNameO">Orange</span><b id="wsNumO">3</b></div>
       </div>
       <p class="win-note" id="winNote"></p>
+      <div id="winBoard"></div>
       <div class="modal-stack" id="winBtns"></div>
       <button class="win-fb" id="winFeedbackBtn" type="button">Give feedback</button>
     </div>
@@ -401,8 +408,9 @@
 <script src="../js/config.js"></script>
 <script src="../js/stats.js?v=7"></script>
 <script src="../js/feedback.js?v=4"></script>
+<script src="../js/leaderboard.js?v=1"></script>
 <script src="engine.js?v=5"></script>
 <script src="board3d.js?v=4"></script>
-<script src="game.js?v=10"></script>
+<script src="game.js?v=11"></script>
 </body>
 </html>

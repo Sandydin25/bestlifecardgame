@@ -440,6 +440,8 @@
       if (streakEl) { streakEl.hidden = true; streakEl.textContent = ''; }
     }
   }
+  // the signed-in player has a better score from another device
+  window.addEventListener('bl-board-best', function () { best = Math.max(best, readBest()); refreshBest(); });
   // another tab finished a better game: take it (never lower)
   window.addEventListener('storage', function (e) {
     if (e.key && e.key !== 'mm-best' && e.key !== 'mm-daily-' + st.dailyDate && e.key !== 'mm-daily-meta') return;
@@ -644,12 +646,14 @@
         var rec = recordDailyFinish(B.dateKey || st.dailyDate, g.total, g.results);
         p.isBest = rec.isBest;
         p.dailyRec = rec;
+        if (window.BLBoard) BLBoard.score('mm_daily_' + (B.dateKey || st.dailyDate), g.total);
       } else {
         hit('mm_soloFinished');
         best = Math.max(best, readBest());                     // another tab may have raised it
         p.isBest = g.total > best;
         if (p.isBest) { best = g.total; hit('mm_newBest'); }
         store.set('mm-best', best);
+        if (window.BLBoard) BLBoard.score('mm_classic', g.total);
         var recent = readRecent(); recent.unshift({ t: g.total, d: Date.now() }); store.set('mm-recent', recent.slice(0, 8));
       }
     } else if (st.turn >= st.players.length - 1) {
@@ -924,6 +928,7 @@
         else if (input.tiltState === 'on') { if (input.rezero) input.rezero(); else input.calibrate(); }
         return beginTurn(false, true);
       case 'how': S.click(); return openSheet('how');
+      case 'leaders': S.click(); if (window.BLBoard) BLBoard.open({ board: st.boardKind === 'daily' ? 'mm_daily_' + st.dailyDate : 'mm_classic', returnFocus: el }); return;
       case 'close': S.click(); return closeSheet();
       case 'pause': S.click(); return pause();
       case 'resume': S.click(); return resume();

@@ -55,6 +55,27 @@
         "$other": { ".validate": false }
       }
     },
+    "lb": {
+      "boards": {
+        "$board": {
+          ".read": true,
+          ".indexOn": "r",
+          "$uid": {
+            ".write": "auth != null && auth.uid === $uid && newData.exists() && auth.token.email != null && auth.token.email.matches(/^[a-z0-9_-]{3,16}@players\\.bestlifecards\\.com$/) && $board.matches(/^(bl_smiley|og_gentle|og_classic|og_sharp|stt_chill|stt_clever|stt_master|stt_draw|mm_classic|mm_daily_20\\d{2}-[01]\\d-[0-3]\\d)$/)",
+            ".validate": "newData.hasChildren(['n', 'r', 'at']) && ($board.beginsWith('mm_') ? newData.hasChild('s') && !newData.hasChildren(['w']) && !newData.hasChildren(['d']) && !newData.hasChildren(['l']) : !newData.hasChild('s') && newData.hasChildren(['w', 'd', 'l', 'q']) && newData.child('w').val() + newData.child('d').val() + newData.child('l').val() - (data.exists() ? data.child('w').val() + data.child('d').val() + data.child('l').val() : 0) <= (data.exists() ? 3 + (now - data.child('at').val()) / 20000 : 200))",
+            "n": { ".validate": "newData.isString() && newData.val().toLowerCase() + '@players.bestlifecards.com' === auth.token.email" },
+            "w": { ".validate": "newData.isNumber() && newData.val() % 1 === 0 && newData.val() >= (data.exists() ? data.val() : 0) && newData.val() <= 99999" },
+            "d": { ".validate": "newData.isNumber() && newData.val() % 1 === 0 && newData.val() >= (data.exists() ? data.val() : 0) && newData.val() <= 9999" },
+            "l": { ".validate": "newData.isNumber() && newData.val() % 1 === 0 && newData.val() >= (data.exists() ? data.val() : 0) && newData.val() <= 9999" },
+            "s": { ".validate": "newData.isNumber() && newData.val() % 1 === 0 && newData.val() >= (data.exists() ? data.val() : 1) && newData.val() <= ($board === 'mm_classic' ? 89 : 125)" },
+            "r": { ".validate": "newData.isNumber() && newData.val() === ($board.beginsWith('mm_') ? newData.parent().child('s').val() : newData.parent().child('w').val() * 100000000 + newData.parent().child('d').val() * 10000 - newData.parent().child('l').val())" },
+            "q": { ".validate": "newData.isString() && newData.val().matches(/^[a-z0-9]{6,16}$/)" },
+            "at": { ".validate": "newData.isNumber() && newData.val() === now" },
+            "$other": { ".validate": false }
+          }
+        }
+      }
+    },
     "codes": {
       "$code": {
         ".read": "auth != null",
