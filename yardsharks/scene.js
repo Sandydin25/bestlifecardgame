@@ -48,101 +48,207 @@ function createScene(root) {
       line.stroke()
       line.restore()
     }
-    // Firelight at the two tiki torches and small sunlit motes, behind the toy.
-    for (const x of portrait ? [0.281, 0.671] : [0.27, 0.691]) {
-      const y = h * (portrait ? 0.318 : 0.279)
-      const size = (0.047 + 0.007 * Math.sin(t * 8 + x * 9)) * unit
-      const glow = line.createRadialGradient(x * w, y, 0, x * w, y, size)
-      glow.addColorStop(0, '#fffba2b8')
-      glow.addColorStop(0.5, '#ff8c2255')
-      glow.addColorStop(1, '#ff8c2200')
-      oval(x * w, y, size, size, glow)
+    function glow(x, y, radius, alpha) {
+      const g = line.createRadialGradient(x, y, 0, x, y, radius)
+      g.addColorStop(0, 'rgba(255,250,170,' + alpha + ')')
+      g.addColorStop(0.38, 'rgba(255,155,32,' + alpha * 0.6 + ')')
+      g.addColorStop(1, '#ff893500')
+      oval(x, y, radius, radius, g)
     }
-    for (let i = 0; i < 21; i++) {
-      const u = t * 0.82 + i * 11.6
-      const a = Math.max(0, Math.sin(u * 1.12 + i))
-      const x = w * ((i * 0.731) % 1) + Math.sin(i + u) * unit * 0.026,
-        y = h * (0.395 + ((i * 0.385) % 0.32)) + Math.cos(u) * unit * 0.02
-      oval(x, y, unit * 0.002, unit * 0.002, 'rgba(255,255,189,' + a * 0.77 + ')')
+    line.save()
+    line.globalCompositeOperation = 'lighter'
+    const torchX = portrait ? 0.168 : 0.127,
+      torchY = portrait ? 0.352 : 0.26
+    for (let i = 0; i < 9; i++) {
+      const u = (t * (0.8 + (i % 3) * 0.15) + i * 0.37) % 1
+      const x = w * torchX + unit * (0.013 * Math.sin(i * 3 + 3 * u) + u * 0.019)
+      const y = h * torchY - unit * (0.004 + 0.085 * u)
+      glow(x, y, unit * 0.005, 0.7 * (1 - u))
     }
+    glow(w * torchX, h * torchY, unit * (0.058 + 0.006 * Math.sin(t * 13)), 0.29 + 0.06 * Math.sin(t * 9))
+    for (let i = 0; i < 34; i++) {
+      const u = t * 0.64 + i * 1.37
+      const alpha = Math.max(0, Math.sin(u * 1.71 + i)) ** 3
+      if (alpha < 0.015) continue
+      const x = w * ((i * 0.3981) % 1) + Math.sin(u * 0.77) * unit * 0.03
+      const y = h * (0.3 + ((i * 0.273) % 0.47)) + Math.cos(u) * unit * 0.051
+      const r = unit * (0.0015 + 0.001 * Math.sin(i * 2))
+      glow(x, y, r * 7, alpha * 0.45)
+      oval(x, y, r, r, 'rgba(255,240,119,' + alpha + ')')
+    }
+    line.restore()
   }
   function leaves(s) {
     const branch = find('branch')
     if (!branch.naturalWidth) return
     const b = Fishing.branch(view, s)
-    const w = view.w * (b.left ? b.edge : 1 - b.edge),
-      h = Math.min(w * 0.43, view.h * 0.286)
+    const w = view.w * b.width,
+      h = view.h * b.height
     shadow(s.x * view.w, s.y * view.h, w * 0.72, h * 0.7, 0.18)
     line.save()
     line.translate(b.left ? 0 : view.w, b.bottom * view.h)
     line.scale(b.left ? 1 : -1, 1)
-    line.drawImage(branch, -w * 0.26, -h * 1.45, w * 1.26, h * 1.45)
+    line.drawImage(branch, (b.left ? b.edge : 1 - b.edge) * view.w - w, -h, w, h)
     line.restore()
   }
-  function shark(s) {
-    const { x, y } = xy(s),
-      w = s.width
+  // With the plug seated, the catcher is the pivot, including on mirrored toys.
+  // Perspective increases with distance from the fence and each tug tips the nose.
+  function pose(toy, rig, pair) {
+    const base = xy(toy)
+    let width = toy.width,
+      angle = 0
+    if (!rig) return { ...base, width, angle }
+    const u = rig.haul
+    const facing = toy.flip ? -1 : 1
+    const k = (1 + u * (pair ? 0.235 : view.portrait ? 0.29 : 0.4)) / (1 - u * 0.088)
+    width *= k
+    angle = reduce ? 0 : facing * rig.tilt
+    const cx = pair ? (rig.lane ? 0.75 : 0.25) : 0.475
+    const x = mix(base.x, view.w * cx, u) + facing * width * (0.057 * Math.sin(Math.PI * u))
+    const y = mix(base.y, view.h * (pair ? 0.866 : 0.838), u) - width * Math.abs(angle) * 0.14
+    const slot = xy(toy.slots[rig.hit.hole])
+    const dx = (slot.x - base.x) * k,
+      dy = (slot.y - base.y) * k
+    const eye = {
+      x: x + dx * Math.cos(angle) - dy * Math.sin(angle),
+      y: y + dx * Math.sin(angle) + dy * Math.cos(angle),
+    }
+    return { x, y, width, angle, eye }
+  }
+  function grass(x, y, w, motion) {
     line.save()
     line.translate(x, y)
-    line.scale(s.flip ? -1 : 1, 1)
-    shadow(w * 0.015, -w * 0.045, w * 0.536, w * 0.055, 0.68)
-    shadow(w * 0.07, -w * 0.042, w * 0.389, w * 0.025, 0.88)
-    if (find('toy').naturalWidth) line.drawImage(find('toy'), -w * 0.5, -w * 0.4, w, w * 0.4)
-    // Short blades of grass in front of the flat bottom plant the toy on the lawn.
-    for (let i = 0; i < 41; i++) {
-      const u = (i * 0.2367) % 1
-      const bx = (u - 0.5) * 0.838 * w,
-        by = -(0.042 + 0.013 * Math.sin(u * 9)) * w
-      const height = (0.004 + 0.021 * ((4.9 * i) % 1)) * w
-      line.fillStyle = ['#78a718', '#80bc12', '#588b16', '#9dce1a'][i % 4]
+    for (let i = 0; i < 53; i++) {
+      const u = (i * 0.35463) % 1,
+        bx = (u - 0.5) * w * 0.89
+      const by = w * (-0.033 - 0.013 * Math.sin(u * 12) + 0.009 * Math.cos(i * 2))
+      const h = w * (0.008 + 0.022 * ((i * 0.919) % 1)) * (1 + motion * 0.74)
+      const hue = ['#426416', '#5f8e28', '#7e9d23', '#6d941a', '#a9b92b', '#377025'][i % 6]
+      for (let j = -1; j <= 1; j++) {
+        const lean = h * (0.5 * j + 0.37 * Math.cos(i))
+        const tip = by - h * (0.62 + 0.37 * Math.sin(i + j))
+        line.beginPath()
+        line.moveTo(bx - 0.002 * w, by)
+        line.lineTo(bx + 0.002 * w, by)
+        line.quadraticCurveTo(bx + 0.002 * w, tip + h * 0.28, bx + lean, tip)
+        line.quadraticCurveTo(bx - 0.002 * w, tip + h * 0.28, bx - 0.002 * w, by)
+        line.fillStyle = hue
+        line.fill()
+      }
+    }
+    line.restore()
+  }
+  function skid(toy, rig, p) {
+    const start = xy(toy)
+    if (!rig.haul || reduce) return
+    // Compressed grass under the belly. Highlights along the two fin tracks.
+    for (let j = 0; j < 18; j++) {
+      const u = j / 18
+      const wd = mix(toy.width, p.width, u)
+      const x = mix(start.x, p.x, u),
+        y = mix(start.y, p.y, u) - wd * 0.039
+      shadow(x, y, wd * 0.364, wd * 0.046, 0.055)
+      for (const dir of [-1, 1]) {
+        const cx = x + dir * wd * 0.212 + Math.sin(j * 1.55) * wd * 0.012
+        oval(cx, y, wd * 0.041, wd * 0.011, '#e6e26021')
+      }
+    }
+  }
+  function clippings(rig, p) {
+    if (reduce || !rig.haul) return
+    // Each tufty clump is thrown once as a fin passes it, then falls back.
+    const count = 42
+    for (let j = 0; j < count; j++) {
+      const dt = rig.time - (rig.blades?.[j] ?? -10)
+      if (dt > 0.39 || dt < 0) continue
+      const dir = j % 2 ? 1 : -1,
+        u = dt / 0.39
+      const arc = u * (1 - u) * 4 * (0.05 + 0.056 * ((j * 0.573) % 1))
+      const x = p.x + p.width * dir * (0.2 + 0.21 * ((j * 0.423) % 1) + u * 0.124)
+      const y = p.y - p.width * (0.043 + arc + u * 0.044)
+      line.save()
+      line.globalAlpha = 1 - u * u
+      line.translate(x, y)
+      line.rotate(dir * 6 * u + j)
       line.beginPath()
-      line.moveTo(bx, by)
-      line.lineTo(bx + w * 0.004, by)
-      line.quadraticCurveTo(bx + w * 0.006, by - height * 0.72, bx + w * 0.012 * Math.cos(i), by - height)
+      line.moveTo(0, 0)
+      line.lineTo(0.011 * p.width, 0)
+      line.quadraticCurveTo(0, -0.022 * p.width, 0.012 * p.width, -0.032 * p.width)
+      line.fillStyle = ['#e8e77b', '#699314', '#acd332'][j % 3]
       line.fill()
+      line.restore()
     }
-    line.restore()
   }
-  function marker(pt, t, hit = false) {
-    const { x, y } = xy(pt)
-    const size = clamp(view.unit * 0.021, 9, 26)
+  function shark(toy, rig, p) {
+    const { x, y, width: w, angle } = p
+    shadow(x + w * 0.055, y - w * 0.03, w * 0.57, w * 0.084, 0.54)
+    shadow(x, y - w * 0.036, w * 0.49, w * 0.048, 0.92)
     line.save()
-    line.translate(x, y - size * (2.14 + Math.sin(t * 4) * 0.17))
+    line.translate(x, y)
+    line.rotate(angle)
+    line.scale(toy.flip ? -1 : 1, 1)
+    const art = find('toy')
+    if (art.naturalWidth) line.drawImage(art, -0.5 * w, -0.4 * w, w, 0.4 * w)
+    line.restore()
+    grass(x, y, w, rig ? rig.tension * 0.43 : 0)
+    if (rig) clippings(rig, p)
+  }
+  function marker(pt, t) {
+    const { x, y } = xy(pt)
+    const size = clamp(view.unit * 0.022, 10, 27)
+    line.save()
+    line.translate(x, y - size * (2.47 + 0.18 * Math.sin(4 * t)))
     line.scale(size, size)
-    line.beginPath()
-    line.moveTo(-0.85, -0.63)
-    line.lineTo(0.85, -0.63)
-    line.lineTo(0, 0.43)
-    line.closePath()
-    line.strokeStyle = '#542406'
-    line.lineWidth = 0.26
     line.lineJoin = 'round'
+    line.beginPath()
+    line.moveTo(-0.83, -0.29)
+    line.lineTo(0.83, -0.29)
+    line.lineTo(0, 0.56)
+    line.closePath()
+    line.lineWidth = 0.28
+    line.strokeStyle = '#66270c'
     line.stroke()
-    line.fillStyle = hit ? '#a5ff61' : '#ffce1c'
+    line.fillStyle = '#ffc226'
     line.fill()
-    line.fillStyle = '#fff5a9'
-    line.fillRect(-0.69, -0.6, 1.38, 0.18)
+    line.fillStyle = '#fff7a7'
+    line.fillRect(-0.72, -0.29, 1.44, 0.15)
     line.restore()
   }
-  function guide(s, from, sharks, t) {
-    const point = xy(s.end)
-    const valid = Fishing.contact(view, sharks, from, s.end)
-    const color = s.snag ? '#ff7654' : valid ? '#ffef4e' : '#fff9dd'
-    const radius = clamp(view.unit * 0.022, 10, 26)
-    for (let i = 0; i < 21; i++) {
-      const q = (i + ((t * 2) % 1)) / 21
-      const at = xy(Fishing.path(view, from, s.end, s.low, q))
-      const r = Math.max(2, view.unit * 0.0047 * (1 - q * 0.48))
-      oval(at.x, at.y, r + 1, r + 1, '#40210b9d')
-      oval(at.x, at.y, r, r, color)
-    }
-    oval(point.x, point.y, radius, radius * 0.55, '#27370070')
-    oval(point.x, point.y, radius, radius * 0.55, color, 2.6)
-    oval(point.x, point.y, radius * 0.26, radius * 0.14, color)
-    if (valid && !s.snag) {
-      const seat = xy(valid.slot)
-      oval(seat.x, seat.y, radius * 0.79, radius * 0.79, '#ffdb282d')
-      oval(seat.x, seat.y, radius * 0.79, radius * 0.79, '#fff547', 2.7)
+  // Just a short bearing indicator. No projected landing dot or hit prediction.
+  function guide(s, from, pair) {
+    const a = xy(from),
+      end = xy(s.end)
+    const dx = end.x - a.x,
+      dy = end.y - a.y
+    const dist = Math.hypot(dx, dy)
+    if (dist < 1) return
+    const length = Math.min(dist * 0.57, view.unit * (pair ? 0.102 : 0.116))
+    line.save()
+    line.translate(a.x, a.y)
+    line.rotate(Math.atan2(dy, dx))
+    line.lineCap = 'round'
+    line.setLineDash([1, Math.max(7, view.unit * 0.016)])
+    line.beginPath()
+    line.moveTo(0, 0)
+    line.lineTo(length, 0)
+    line.strokeStyle = '#4e2516'
+    line.lineWidth = 7
+    line.stroke()
+    line.strokeStyle = '#fff7b3'
+    line.lineWidth = 4
+    line.stroke()
+    line.restore()
+    if (s.key) {
+      const w = Math.min(view.unit * 0.234, view.w * 0.28)
+      const y = a.y + view.h * 0.071
+      line.fillStyle = '#3b1414'
+      line.beginPath()
+      line.roundRect(a.x - w * 0.5 - 3, y - 3, w + 6, 14, 8)
+      line.fill()
+      line.fillStyle = '#ffca28'
+      line.beginPath()
+      line.roundRect(a.x - w * 0.5, y, w * s.charge, 8, 6)
+      line.fill()
     }
   }
   // Conical, hookless casting weight with a narrow neck and an eye for the line.
@@ -187,164 +293,231 @@ function createScene(root) {
     oval(-4, -33, 5, 3, '#fffad8')
     line.restore()
   }
-  function rodTip(s, t, pair) {
-    const { w, h, portrait } = view
-    const rodWidth = pair
-      ? Math.min(w * 0.36, h * 0.58)
-      : portrait
-        ? Math.min(w * 0.65, h * 0.306)
-        : clamp(h * 0.755, w * 0.41, w * 0.63)
-    const end = {
-      x: w * (pair ? 0.812 : portrait ? 0.61 : 0.582),
-      y: h * (pair ? 0.718 : portrait ? 0.67 : 0.653),
-    }
-    let x = end.x,
-      y = end.y
-    // Sweep the tip to the side as the shark draws close to the player.
-    if (s.hit && !pair) {
-      const lift = clamp((s.pull - s.hit.t) / (1 - s.hit.t), 0, 1)
-      x += w * (portrait ? 0.27 : 0.052) * lift
-      y -= h * 0.068 * lift
-    }
-    if (!reduce) {
-      y += Math.sin(t * 1.6) * view.unit * 0.004
-      if (s.phase === 'aim') {
-        x += view.unit * 0.033
-        y -= view.unit * 0.038
-      } else if (s.phase === 'flight') {
-        y -= Math.sin((Math.PI * s.age) / s.duration) * view.h * 0.11
-        x -= Math.sin((Math.PI * s.age) / s.duration) * view.w * 0.03
-      } else if (s.phase === 'reel' && s.pulling) {
-        y += Math.sin(s.age * 17) * view.unit * 0.012
-      }
-    }
-    // Keep the hand end beyond the screen edge, and rotate about the grip.
-    const bx = end.x + rodWidth * 0.963,
-      by = end.y + rodWidth * (portrait ? 0.735 : 0.637)
-    const angle = Math.atan2(by - y, bx - x) - Math.atan2(0.637, 0.963)
-    const rw = Math.hypot(bx - x, by - y) / Math.hypot(0.963, 0.637)
-    const rh = (rw * 2) / 3
-    line.save()
-    line.translate(x, y)
-    line.rotate(angle)
-    const rod = find('rod')
-    if (rod.naturalWidth) line.drawImage(rod, -rw * 0.011, -rh * 0.017, rw, rh)
+  function cord(start, end, bow, color) {
     line.beginPath()
-    line.moveTo(0, 0)
-    for (const [u, v] of [
-      [0.052, 0.04],
-      [0.089, 0.062],
-      [0.131, 0.091],
-      [0.202, 0.134],
-      [0.332, 0.21],
-      [0.603, 0.452],
-    ]) {
-      line.lineTo(rw * (u - 0.011), rh * (v - 0.017))
-    }
-    line.lineWidth = Math.max(1, rw * 0.002)
-    line.strokeStyle = '#ffe798bf'
+    line.moveTo(start.x, start.y)
+    line.quadraticCurveTo((start.x + end.x) * 0.5, (start.y + end.y) * 0.5 + bow, end.x, end.y)
+    line.strokeStyle = '#2111209a'
+    line.lineWidth = Math.max(2.65, view.unit * 0.0047)
     line.stroke()
+    line.strokeStyle = color
+    line.lineWidth = Math.max(1.42, view.unit * 0.00245)
+    line.stroke()
+  }
+  function sparks(point, u, count, radius) {
+    if (u >= 1 || reduce) return
+    line.save()
+    line.lineCap = 'round'
+    line.globalAlpha = 1 - u * u
+    line.translate(point.x, point.y)
+    for (let i = 0; i < count; i++) {
+      const a = i * 2.4
+      const r = radius * (0.42 + 0.58 * ((i * 0.931) % 1))
+      const start = r * (0.18 + 0.82 * u),
+        end = start + (1 - u) * 0.21 * r
+      line.strokeStyle = i % 3 === 0 ? '#fff' : i % 3 === 1 ? '#ffe592' : '#ffc335'
+      line.lineWidth = Math.max(1.6, radius * 0.041)
+      line.beginPath()
+      line.moveTo(Math.cos(a) * start, Math.sin(a) * start + u * u * 0.2 * r)
+      line.lineTo(Math.cos(a) * end, Math.sin(a) * end + u * u * 0.2 * r)
+      line.stroke()
+    }
     line.restore()
-    return { x, y }
   }
-
-  function position(s, i, pair, sharks, t) {
+  function tackle(s, i, pair, poses, t, detail = false) {
+    const { w, h, unit, portrait } = view
     const from = Fishing.origin(view, i, pair)
-    if (s.phase === 'flight')
-      return Fishing.path(view, from, s.end, s.low, (s.age / s.duration) * (s.snag || 1))
-    if (s.phase === 'reel' || s.phase === 'result') {
-      if (s.snag && !s.pull) return Fishing.path(view, from, s.end, s.low, s.snag)
-      const start = s.snag ? Fishing.path(view, from, s.end, s.low, s.snag) : s.end
-      const pt = { x: mix(start.x, from.x, s.pull), y: mix(start.y, from.y, s.pull) }
-      if (s.hit) {
-        const q = (s.pull - s.hit.t) / (1 - s.hit.t)
-        const toy = sharks[s.hit.index]
-        const offset = (toy.x - toy.slots[s.hit.hole].x) * 1.29
-        const halfWidth = (0.66 * toy.width) / view.w
-        const finish = pair ? from.x : clamp(from.x, halfWidth - offset, 1 - halfWidth - offset)
-        pt.x = mix(s.hit.slot.x, finish, q)
-        pt.y = mix(s.hit.slot.y, from.y - (pair ? 0.075 : 0.103), q)
-      }
-      return pt
-    }
-    return { ...from, y: from.y + Math.sin(2 * t + i) * 0.003 }
-  }
-  function tackle(s, i, pair, sharks, t) {
-    const { w, h, unit } = view
-    const from = Fishing.origin(view, i, pair)
-    const pos = xy(position(s, i, pair, sharks, t))
-    const idle = ['ready', 'aim'].includes(s.phase)
-    const size = clamp(unit * (pair ? 0.096 : 0.102), 34, h * 0.108) * (idle ? 1 : 0.39 + 0.38 * s.pull)
-    if (s.hit) pos.y += size * 0.22
-    const accent = pair && i === 1 ? '#27baff' : '#ff4219'
-    if (idle) {
-      const y = pos.y + size * 0.46
-      shadow(pos.x, y, size * 0.63, size * 0.15, 0.53)
-      oval(pos.x, y, size * 0.65, size * 0.18, '#fffcc6a8', 2)
-      const pulse = (t * 0.68) % 1
-      oval(
-        pos.x,
-        y,
-        size * (0.68 + pulse * 0.42),
-        size * (0.19 + 0.115 * pulse),
-        'rgba(255,251,182,' + 0.75 * (1 - pulse) + ')',
-        2,
-      )
-    }
-    if (s.phase === 'aim') guide(s, from, sharks, t)
+    const base = xy(from)
+    const flight = s.phase === 'flight'
+    const idle = s.phase === 'aim' || s.phase === 'ready'
     const mirror = pair && i === 0
-    line.save()
-    if (mirror) {
-      line.translate(w, 0)
-      line.scale(-1, 1)
+    const color = pair ? (i === 1 ? '#76f8ff' : '#ffd390') : '#fff6d8'
+    const accent = pair && i === 1 ? '#109bff' : '#f74315'
+    const size = clamp(unit * (pair ? 0.083 : portrait ? 0.121 : 0.108), 29, h * 0.12)
+    let angle = 0,
+      scale = 1,
+      bow = 0
+    let eye
+    if (idle) {
+      if (s.phase === 'aim') guide(s, from, pair)
+      const y = base.y + size * 0.47
+      shadow(base.x, y, size * 0.6, size * 0.19, 0.57)
+      const pulse = (t * 0.81) % 1
+      oval(base.x, y, size * 0.58, size * 0.154, '#fffabcb5', 2)
+      oval(
+        base.x,
+        y,
+        size * (0.62 + 0.33 * pulse),
+        size * (0.17 + 0.1 * pulse),
+        'rgba(255,238,153,' + 0.86 * (1 - pulse) + ')',
+        1.9,
+      )
+      angle = (mirror ? -1 : 1) * (0.22 + Math.sin(t * 2.94 + i) * 0.085)
+      eye = {
+        x: base.x + Math.sin(angle) * size * 0.46,
+        y: base.y - Math.cos(angle) * size * 0.46 + Math.sin(t * 2.3) * unit * 0.004,
+      }
+      bow = unit * 0.05
+    } else if (flight) {
+      const progress = clamp(s.age / s.duration, 0, 1) * (s.snag || 1)
+      eye = xy(Fishing.path(view, from, s.end, s.low, progress))
+      const shadowPos = xy({ x: mix(from.x, s.end.x, progress), y: mix(from.y, s.end.y, progress) })
+      scale = 1 - progress * 0.62
+      shadow(shadowPos.x, shadowPos.y, size * scale * 0.47, size * scale * 0.12, 0.5)
+      angle = mirror ? -1.14 : 1.14
+      angle *= Math.sin(Math.PI * progress)
+      bow = h * 0.075 * Math.sin(Math.PI * progress)
+      for (let j = 1; j <= 7; j++) {
+        const p = xy(Fishing.path(view, from, s.end, s.low, Math.max(0, progress - j * 0.018)))
+        const r = size * scale * 0.08 * (1 - j / 9)
+        oval(p.x, p.y, r, r, 'rgba(255,247,172,' + (1 - j / 8) + ')')
+      }
+    } else if (s.hit) {
+      const p = poses[s.hit.index]
+      eye = p.eye
+      const bounce = reduce ? 0 : Math.sin(s.seatAge * 20) * Math.exp(-s.seatAge * 6)
+      const turn = reduce ? 1 : clamp(s.seatAge / 0.24, 0, 1)
+      const approach = Math.atan2(base.x - eye.x, eye.y - base.y)
+      const down = (mirror ? -1 : 1) * (0.34 + bounce * 0.4 + s.tension * 0.12)
+      angle = mix(approach, down, turn * turn * (3 - 2 * turn))
+      scale = clamp((0.115 * p.width) / size, 0.31, pair ? 0.63 : 0.94)
+      bow = unit * (1 - s.tension) * 0.008
+    } else {
+      const end = s.snag ? Fishing.path(view, from, s.end, s.low, s.snag) : s.end
+      const p = xy({ x: mix(end.x, from.x, s.pull), y: mix(end.y, from.y, s.pull) })
+      eye = p
+      scale = 0.37 + 0.34 * s.pull
+      // Keep the line tied to the moving nose. The plug trails across the turf.
+      angle = Math.atan2(base.x - eye.x, eye.y - base.y)
+      if (s.pull === 1) angle = 0
+      bow = (1 - s.tension) * unit * 0.021
+      if (s.phase === 'reel') {
+        shadow(p.x, p.y + size * scale * 0.1, size * scale * 0.4, size * scale * 0.14, 0.57)
+        if (s.age < 0.37) sparks(xy(end), s.age / 0.37, 10, unit * 0.057)
+      }
     }
-    const tip = rodTip(s, t, pair)
-    if (mirror) tip.x = w - tip.x
-    line.restore()
-    const tilt = (mirror ? -1 : 1) * (idle ? 0.29 : 0.04)
-    const x = pos.x + Math.sin(tilt) * size * 0.46,
-      y = pos.y - Math.cos(tilt) * size * 0.46
+    const tip = detail ? base : drawRod(line, view, s, base, mirror, pair, t, reduce)
+    if (!idle && s.hit && s.phase === 'result' && s.age > 0.12) {
+      // The line releases, leaving the toy on the near side of the foul line.
+      const q = clamp((s.age - 0.12) / 0.66, 0, 1)
+      eye = { x: mix(eye.x, tip.x, q), y: mix(eye.y, tip.y, q) - Math.sin(q * Math.PI) * unit * 0.094 }
+      angle *= 1 - q
+      scale *= 1 - q * 0.67
+    }
+    const length = scale * size
+    const seated = s.hit && s.phase === 'reel'
+    const lock = seated ? clamp(s.seatAge / 0.16, 0, 1) : 0
+    const offset = length * (0.46 - 0.17 * lock)
+    const loop = {
+      x: eye.x + Math.sin(angle) * length * 0.17 * lock,
+      y: eye.y - Math.cos(angle) * length * 0.17 * lock,
+    }
+    cord(tip, loop, bow, color)
+    if (s.hit && s.phase === 'reel') {
+      const pulse = clamp(s.seatAge / 0.52, 0, 1)
+      sparks(eye, pulse, 20, unit * 0.132)
+      if (pulse < 1)
+        oval(
+          eye.x,
+          eye.y,
+          unit * (0.013 + 0.049 * pulse),
+          unit * (0.013 + 0.049 * pulse),
+          'rgba(255,239,142,' + (1 - pulse) + ')',
+          2,
+        )
+    }
+    plug(eye.x - Math.sin(angle) * offset, eye.y + Math.cos(angle) * offset, length, angle, accent)
+  }
+  // A real magnification of the rail and line, only during the approach and seat.
+  // Re-render the exact rig and the original high-res toy inside the lens.
+  // A lateral offset keeps the incoming weight visible on the lawn.
+  function closeup(toy, r, p) {
+    if (r.phase !== 'reel' || r.snag || r.end.out || r.haul > 0.12 || r.seatAge > 1.38) return
+    const { w, h, unit, portrait } = view
+    const pt = p.eye || xy(toy.slots[1])
+    const center = xy(toy.slots[1])
+    const x0 = p.eye ? pt.x + (center.x - xy(toy.slots[r.hit.hole]).x) : pt.x
+    const y0 = pt.y
+    const srcRadius = Math.max(15, p.width * 0.133)
+    const radius = Math.min(unit * (portrait ? 0.131 : 0.1), 0.159 * w)
+    if (srcRadius >= radius * 0.86 || (r.passed && r.pull > 0.6)) return
+    const side = x0 > w / 2 ? -1 : 1
+    const centerX = clamp(x0 + side * 1.77 * radius, radius + 11, w - radius - 11)
+    const centerY = y0 - srcRadius - radius - 14
+    if (centerY < radius + 12) return
+    const yard = find('yard')
+    line.save()
+    const alpha = reduce ? 1 : Math.min(1, r.age * 8, (1.38 - r.seatAge) * 4, (0.12 - r.haul) * 16)
+    line.globalAlpha = alpha
+    shadow(centerX, centerY + radius * 0.12, radius * 1.27, radius * 1.27, 0.67)
+    const rim = line.createLinearGradient(0, centerY - radius, 0, centerY + radius)
+    rim.addColorStop(0, '#fffbb7')
+    rim.addColorStop(0.3, '#ffae36')
+    rim.addColorStop(0.6, '#9e4224')
+    rim.addColorStop(1, '#ffdf6e')
+    oval(centerX, centerY, radius + 6, radius + 6, '#321424')
+    oval(centerX, centerY, radius + 4, radius + 4, rim)
+    oval(centerX, centerY, radius + 1, radius + 1, '#2c1816')
     line.beginPath()
-    line.moveTo(tip.x, tip.y)
-    line.quadraticCurveTo((x + tip.x) * 0.5, (y + tip.y) * 0.5 + h * (idle ? 0.054 : 0.008), x, y)
-    line.lineWidth = Math.max(2.6, unit * 0.0045)
-    line.strokeStyle = '#2916008f'
+    line.arc(centerX, centerY, radius - 2, 0, TAU)
+    line.clip()
+    const dx = centerX - radius,
+      dy = centerY - radius,
+      d = 2 * radius
+    const sx = x0 - srcRadius,
+      sy = y0 - srcRadius,
+      sw = 2 * srcRadius
+    if (yard.naturalWidth)
+      line.drawImage(
+        yard,
+        (sx / w) * yard.naturalWidth,
+        (sy / h) * yard.naturalHeight,
+        (sw / w) * yard.naturalWidth,
+        (sw / h) * yard.naturalHeight,
+        dx,
+        dy,
+        d,
+        d,
+      )
+    line.save()
+    line.translate(centerX, centerY)
+    line.scale(radius / srcRadius, radius / srcRadius)
+    line.translate(-x0, -y0)
+    shark(toy, r, p)
+    tackle(r, 0, false, [p], 0, true)
+    line.restore()
+    line.beginPath()
+    line.arc(centerX, centerY, radius * 0.89, 3.6, 4.31)
+    line.strokeStyle = '#fffdd791'
+    line.lineCap = 'round'
+    line.lineWidth = radius * 0.045
     line.stroke()
-    line.lineWidth = Math.max(1.3, unit * 0.0022)
-    line.strokeStyle = pair ? (i === 0 ? '#ffba73' : '#7affff') : '#fffddd'
-    line.stroke()
-    plug(pos.x, pos.y, size, tilt, accent)
+    line.restore()
   }
   function draw(m, rigs, clock) {
     const { w, h } = view
-    const t = reduce ? 0 : clock,
-      pair = m.mode === 'frenzy'
+    const t = reduce ? 0 : clock
+    const pair = m.mode === 'frenzy'
     const board =
       m.mode === 'structure' && rigs[0].phase === 'result' ? { ...m, spot: rigs[0].lastSpot } : m
     const sharks = Fishing.targets(view, board)
     line.clearRect(0, 0, w, h)
     lawn(t, pair || m.mode === 'around')
     if (m.mode === 'structure') leaves(sharks[0])
-    for (const toy of sharks) {
-      if (toy.landed) continue
-      const i = rigs.findIndex((r) => r.hit?.index === toy.index)
-      if (i === -1) {
-        shark(toy)
-        if (!pair && rigs[0].phase === 'ready') marker(toy.slots[1], t)
-      } else {
-        const s = rigs[i],
-          p = position(s, i, pair, sharks, t),
-          slot = toy.slots[s.hit.hole]
-        const k = 1 + (pair ? 0.18 : 0.29) * s.pull
-        shark({
-          ...toy,
-          x: p.x + (toy.x - slot.x) * k,
-          y: p.y + (toy.y - slot.y) * k,
-          width: toy.width * k,
-        })
-      }
+    const poses = sharks.map((toy) => {
+      const r = rigs.find((s) => s.hit?.index === toy.index)
+      const p = pose(toy, r, pair)
+      if (r) skid(toy, r, p)
+      return p
+    })
+    for (const toy of sharks.slice().sort((a, b) => poses[a.index].y - poses[b.index].y)) {
+      const rig = rigs.find((s) => s.hit?.index === toy.index)
+      if (toy.landed && !rig) continue
+      shark(toy, rig, poses[toy.index])
+      if (!pair && rigs[0].phase === 'ready') marker(toy.slots[1], t)
     }
-    rigs.forEach((s, i) => tackle(s, i, pair, sharks, t))
+    rigs.forEach((s, i) => tackle(s, i, pair, poses, t))
+    if (!pair) closeup(sharks[0], rigs[0], poses[0])
   }
   return { resize, draw }
 }

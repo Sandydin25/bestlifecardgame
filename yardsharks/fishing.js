@@ -35,20 +35,14 @@ const Fishing = (() => {
     if (mode === 'frenzy') players = 2
     const field = []
     if (mode === 'frenzy') {
-      // Stagger the rows so the far and near catchers have distinct lines of approach.
+      // Randomize the two rows, then mirror each pair. Both rods get the
+      // same angles and room to land beyond the outermost catcher.
       const shift = rand() > 0.5
-      for (let i = 0; i < 4; i++) {
-        const right = i % 2 === 1,
-          back = i < 2
-        const inward = back === shift
-        const side = (inward ? 0.326 : 0.173) + (rand() - 0.5) * 0.032
-        field.push({
-          x: right ? 1 - side : side,
-          distance: back ? 19 + rand() : 15 + rand(),
-          flip: !right,
-          owner: -1,
-          landed: false,
-        })
+      for (const back of [true, false]) {
+        const side = (back === shift ? 0.323 : 0.225) + (rand() - 0.5) * 0.024
+        const distance = (back ? 19 : 15) + rand()
+        for (const flip of [true, false])
+          field.push({ x: flip ? side : 1 - side, distance, flip, owner: -1, landed: false })
       }
     }
     return {
@@ -155,50 +149,90 @@ const Fishing = (() => {
   function distance(v, a, b) {
     return Math.hypot((b.x - a.x) * v.w, (b.y - a.y) * v.h)
   }
+  // The lawn is foreshortened. Measure the stroke in yard coordinates so
+  // a diagonal cast has the same power on tall phones and wide monitors.
+  const yardWidth = 0.36
+  const range = (dx, dy) => Math.hypot(dx * yardWidth, dy)
+  function landing(v, from, dx, dy) {
+    // Stop at the first boundary on the actual ray. Hitting a fence
+    // spoils the cast even if the line happens to cross a catcher.
+    if (dy >= 0) return { ...from, out: false }
+    const side = dx < 0 ? (0.02 - from.x) / dx : dx > 0 ? (0.98 - from.x) / dx : Infinity
+    const limit = Math.min(side, (v.back - from.y) / dy)
+    const fraction = Math.min(1, limit)
+    return { x: from.x + dx * fraction, y: from.y + dy * fraction, out: limit <= 1 }
+  }
   function aim(v, from, start, pos, speed = 0) {
     const dx = pos.x - start.x,
       dy = pos.y - start.y
-    const boost =
-      clamp(speed / (v.h * 0.00155), 0, 1) * clamp(0.32 / Math.max(0.08, Math.abs(dy)) - 0.98, 0, 1.65)
-    const reach = dy < 0 ? Math.min(1 + boost, (from.y - v.back) / -dy) : 1
-    return { x: clamp(from.x + dx * reach, 0.026, 0.974), y: clamp(from.y + dy * reach, v.back, v.front) }
+    if (dy >= 0) return { ...from, out: false }
+    const stroke = range(dx, dy)
+    const pace = clamp(speed / (0.0021 * clamp(v.h, 480, 1000)), 0, 1)
+    // Diminishing returns at high speed keep release timing controllable.
+    // Stopping before release leaves no momentum, even after a long drag.
+    const travel = Math.sqrt(0.394 * stroke) * pace ** 0.36
+    return landing(v, from, (dx * travel) / stroke, (dy * travel) / stroke)
+  }
+  function aimPower(v, from, bearing, charge) {
+    const angle = (bearing * Math.PI) / 180
+    const travel = 0.12 + 0.36 * clamp(charge, 0, 1)
+    return landing(v, from, (travel * Math.sin(angle)) / yardWidth, -travel * Math.cos(angle))
   }
   function path(v, from, end, low, t) {
-    const height = Math.min(0.19, Math.max(0.055, (from.y - end.y) * 0.62)) * (low ? 0.24 : 1)
+    const height = Math.min(0.21, range(end.x - from.x, end.y - from.y) * 0.62) * (low ? 0.31 : 1)
     return { x: mix(from.x, end.x, t), y: mix(from.y, end.y, t) - 4 * height * t * (1 - t) }
   }
   function branch(v, shark) {
     const left = shark.x < 0.5
-    const bottom = shark.slots[1].y - 0.036
-    return { left, bottom, edge: shark.slots[1].x + (left ? 0.124 : -0.124) }
+    const bottom = shark.slots[1].y - 0.029
+    const edge = shark.slots[1].x + (left ? 0.124 : -0.124)
+    // Same crop as leaves() in scene.js, in view fractions.
+    const span = left ? edge : 1 - edge
+    const height = Math.min((span * v.w * 0.43) / v.h, 0.286) * 1.45
+    return { left, bottom, edge, width: span * 1.26, height }
   }
   function snag(v, m, from, end, low) {
     if (m.mode !== 'structure') return 0
-    const b = branch(v, targets(v, m)[0])
-    // Check the overhead portion of the flight as it approaches the tree.
-    // Low sidearm releases travel below the branch.
-    for (let i = 1; i < 60; i++) {
-      const t = i / 60,
-        pt = path(v, from, end, low, t)
-      const under = b.left ? pt.x < b.edge : pt.x > b.edge
-      if (under && pt.y < b.bottom && mix(from.y, end.y, t) - pt.y > 0.086) return t
+    const shark = targets(v, m)[0]
+    const b = branch(v, shark)
+    // Check the height above the lawn as well as the painted silhouette.
+    // A low lure can pass under the bough even if it overlaps the leaves
+    // in the projected view. A long, hard sidearm throw can still clip it.
+    for (let i = 1; i < 96; i++) {
+      const t = i / 96
+      const ground = mix(from.y, end.y, t)
+      if (ground < shark.slots[1].y - 0.055) break
+      const pt = path(v, from, end, low, t)
+      if (ground - pt.y < 0.041) continue
+      const u = 1 + ((b.left ? 1 : -1) * (pt.x - b.edge)) / b.width
+      const y = 1 + (pt.y - b.bottom) / b.height
+      // Approximate the taper out to the drooping tip in branch.webp.
+      if (u >= 0 && u <= 0.99 && y >= Math.max(0, 1.4 * u - 0.65) && y <= (u < 0.4 ? 0.6 : 0.9)) return t
     }
     return 0
   }
-  // Walk the actual return segment from the landing spot back to the foul line.
-  // The line, not the body of the toy, must pass into one of the three notches.
+  // CSS pixels. Even on the smallest toys the mouths stay narrower than
+  // half the spacing between slots, leaving solid plastic between them.
+  const aperture = (shark) => Math.min(shark.width * 0.02, Math.max(2.25, shark.width * 0.014))
+  const clearance = (v, shark) => Math.min(v.h * 0.018, shark.width * 0.042)
+  const railSlope = (holes[2][1] - holes[0][1]) / (holes[2][0] - holes[0][0])
+  // Intersect the returning line with the sloped rail through each slot.
+  // This keeps shallow cross-yard casts playable from either rod.
   function contact(v, sharks, from, end) {
     let nearest = null
-    if (end.y >= from.y - 0.012) return null
+    if (end.out || end.y >= from.y) return null
+    const length = distance(v, from, end)
     for (const shark of sharks) {
       if (shark.landed || shark.owner !== -1) continue
+      const slope = (shark.flip ? -1 : 1) * railSlope
+      const across = (from.y - end.y) * v.h - (from.x - end.x) * v.w * slope
+      if (across <= 0) continue
       for (const [hole, slot] of shark.slots.entries()) {
-        if (end.y > slot.y - 0.003) continue
-        const t = (slot.y - end.y) / (from.y - end.y)
-        if (t < 0 || t > 1) continue
+        if (end.y >= slot.y) continue
+        const t = ((slot.y - end.y) * v.h - (slot.x - end.x) * v.w * slope) / across
+        if (t * length < clearance(v, shark) || t > 1) continue
         const error = Math.abs(slot.x - mix(end.x, from.x, t)) * v.w
-        const tolerance = Math.max(shark.width * 0.034, Math.min(10, v.w * 0.019))
-        if (error > tolerance) continue
+        if (error > aperture(shark)) continue
         if (!nearest || (nearest.index === shark.index ? error < nearest.error : t < nearest.t)) {
           nearest = { index: shark.index, hole, slot, t, error }
         }
@@ -221,9 +255,12 @@ const Fishing = (() => {
     targets,
     distance,
     aim,
+    aimPower,
     path,
     branch,
     snag,
+    aperture,
+    clearance,
     contact,
     course,
   }

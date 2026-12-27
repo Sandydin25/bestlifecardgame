@@ -3,27 +3,30 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
-    <meta name="theme-color" content="#103e36" />
+    <meta name="theme-color" content="#261c45" />
     <meta
       name="description"
       content="Try all four Yard Sharks lawn fishing games. Cast past the toy shark and reel it back across the yard."
     />
     <title>Yard Sharks · Best Life Cards</title>
-    <link rel="icon" href="assets/logo.webp" />
-    <link rel="stylesheet" href="style.css" />
+    <link rel="icon" href="assets/logo.webp?v=4642c3b459" />
+    <link rel="stylesheet" href="style.css?v=706162af5a" />
   </head>
   <body>
     <main id="game" aria-label="Yard Sharks" data-phase="ready">
       <picture aria-hidden="true">
-        <source media="(max-aspect-ratio: 4/5)" srcset="assets/tiki-phone.webp" />
-        <img id="yard" src="assets/tiki-yard.webp" alt="" draggable="false" />
+        <source
+          media="(max-aspect-ratio: 4/5), (max-width:620px) and (orientation:portrait)"
+          srcset="assets/tiki-phone.webp?v=f9922aed85"
+        />
+        <img id="yard" src="assets/tiki-yard.webp?v=88ab39521b" alt="" draggable="false" />
       </picture>
 
       <div
         id="play"
         tabindex="0"
         role="application"
-        aria-label="Yard Sharks lawn. Flick toward the slots, or aim with arrow keys and cast with Space. Hold to reel."
+        aria-label="Yard Sharks lawn. Flick toward the slots, or aim with arrow keys and cast with Space. Hold to reel, then pull down to haul."
         aria-describedby="status"
       >
         <canvas id="field" aria-hidden="true"></canvas>
@@ -36,6 +39,7 @@
         <div id="prompt">
           <div id="instruction" class="display"></div>
           <div id="hint"></div>
+          <div id="haul" aria-hidden="true"><i id="haulLine"></i></div>
         </div>
         <div id="split" hidden>
           <div id="p1"></div>
@@ -44,7 +48,7 @@
         <div id="status" class="sr" role="status" aria-live="polite"></div>
       </div>
       <header>
-        <img id="logo" src="assets/logo.webp" alt="Yard Sharks" draggable="false" />
+        <img id="logo" src="assets/logo.webp?v=4642c3b459" alt="Yard Sharks" draggable="false" />
         <div id="stats" class="wood">
           <div>
             <svg
@@ -75,7 +79,7 @@
             <div><b id="label1">Distance</b><strong id="measure">18 ft</strong></div>
           </div>
           <div id="lastStat">
-            <img src="assets/cup.webp" alt="" />
+            <img src="assets/cup.webp?v=d5f95a1506" alt="" />
             <div><b id="label2">Best</b><strong id="record">–</strong></div>
           </div>
         </div>
@@ -132,15 +136,16 @@
       <button id="low" class="wood" aria-pressed="false" hidden>Sidearm</button>
       <dialog id="dialog" aria-labelledby="title"><div id="panel"></div></dialog>
       <div id="images" hidden aria-hidden="true">
-        <img id="rod" src="assets/rod.webp" alt="" /><img
-          id="toy"
-          src="assets/yard-shark.webp"
+        <img id="toy" src="assets/yard-shark.webp?v=c44dd3c4f1" alt="" /><img
+          id="branch"
+          src="assets/branch.webp?v=bbbb896e10"
           alt=""
-        /><img id="branch" src="assets/branch.webp" alt="" />
+        />
       </div>
     </main>
-    <script src="fishing.js"></script>
-    <script src="scene.js"></script>
-    <script src="game.js"></script>
+    <script src="fishing.js?v=2efb479076"></script>
+    <script src="rod.js?v=b2fa74a6b1"></script>
+    <script src="scene.js?v=c2c7f2ada3"></script>
+    <script src="game.js?v=0ddcd90a5f"></script>
   </body>
 </html>

@@ -65,7 +65,16 @@
     }
     if (event === 'land') effect(680, 120, 0.19, 0.14, 0, true)
     if (event === 'tick') effect(1140, 370, 0.039, 0.035)
-    if (event === 'hook') effect(225, 1070, 0.25, 0.085)
+    if (event === 'hook') {
+      effect(1120, 280, 0.062, 0.27, 0, true)
+      effect(124, 71, 0.18, 0.18)
+      effect(1420, 1250, 0.34, 0.054, 0.025)
+    }
+    if (event === 'grass') effect(2600, 600, 0.17, 0.086, 0, true)
+    if (event === 'fence') {
+      effect(185, 70, 0.17, 0.19)
+      effect(1500, 86, 0.15, 0.24, 0, true)
+    }
     if (event === 'win') {
       effect(460, 1550, 0.28, 0.08)
       effect(850, 1900, 0.36, 0.046, 0.11)
@@ -84,7 +93,7 @@
     draft
   const pair = () => m.mode === 'frenzy'
   const active = (i) => (pair() ? i : m.turn)
-  const recordKey = () => (m.mode === 'yard' ? 'yard-' + m.distance : m.mode)
+  const recordKey = () => 'flick2-' + (m.mode === 'yard' ? 'yard-' + m.distance : m.mode)
   function rig(low = false) {
     return {
       phase: 'ready',
@@ -92,6 +101,17 @@
       pointer: null,
       low,
       pull: 0,
+      speed: 0,
+      haul: 0,
+      wound: 0,
+      crank: 0,
+      tension: 0,
+      seatAge: 0,
+      tilt: 0,
+      spin: 0,
+      charge: 0,
+      bearing: 0,
+      held: false,
       pulling: false,
       hit: null,
       snag: 0,
@@ -118,38 +138,56 @@
   }
   function label(r, i) {
     const name = pair() ? 'P' + (i + 1) + ' · ' : ''
-    const act = 'Hold to reel'
+    const button = pair() && !i ? 'F' : 'Space'
     if (r.phase === 'ready')
       return [
-        name + 'Flick to <em>cast!</em>',
-        pair()
-          ? touch
-            ? 'Swipe from this side'
-            : i
-              ? 'Arrows + Space'
-              : 'W A S D + F'
-          : 'Aim past the slots on the head',
+        name + (r.stopped ? 'Keep <em>moving!</em>' : 'Flick to <em>cast!</em>'),
+        r.stopped
+          ? 'Release during the flick'
+          : pair()
+            ? touch
+              ? 'Start on your side'
+              : i
+                ? 'Arrows + Space'
+                : 'A/D + F'
+            : r.low
+              ? 'Flick low past the head'
+              : 'Aim just beyond a slot',
       ]
     if (r.phase === 'aim')
       return [
-        name + (r.key ? (pair() && !i ? 'F to cast' : 'Space to cast') : 'Release to <em>cast!</em>'),
-        r.snag ? 'Watch the branches' : r.low ? 'Low sidearm cast' : 'Land beyond the slots',
+        name + (r.key ? (r.charging ? 'Release to cast' : 'Hold ' + button) : 'Flick & <em>release!</em>'),
+        r.key ? 'Release at the right power' : r.low ? 'Low sidearm cast' : 'Speed controls distance',
       ]
     if (r.phase === 'flight') return [name + 'Casting…', '']
     if (r.phase === 'result')
-      return [name + (r.hit ? 'Caught it!' : r.snag ? 'Snagged!' : 'Missed!'), r.notice]
+      return [name + (r.hit ? 'Landed!' : r.snag ? 'Snagged!' : 'Missed!'), r.notice]
     if (r.hit)
-      return [name + (r.pulling ? 'Hooked!' : act), pair() ? 'Keep holding' : 'Pull it all the way in']
-    if (r.snag) return [name + 'Snagged!', r.pulling ? 'Use a low sidearm cast' : act + ' it back']
+      return [
+        name + (r.keyboard ? 'Reel it in!' : 'Pull <em>down!</em>'),
+        r.keyboard
+          ? 'Hold ' + button + ' to haul'
+          : pair()
+            ? 'Repeat to land it'
+            : 'Keep pulling to land it',
+      ]
+    if (r.snag || r.end.out)
+      return [
+        name + (r.snag ? 'Snagged!' : 'Hit the fence!'),
+        r.snag ? (r.low ? 'Try a shorter cast' : 'Use a low sidearm cast') : 'Try a shorter flick',
+      ]
+    if (r.passed) return [name + 'Missed!', r.notice]
     return [
       name + (r.pulling ? 'Reeling…' : 'Hold to <em>reel!</em>'),
-      pair()
-        ? 'Hold on this side'
-        : r.pulling
-          ? 'Keep holding to pull the lure in'
-          : touch
-            ? 'Press and hold the lawn'
-            : 'Hold the mouse button or Space',
+      r.pulling
+        ? 'Ease it into a slot'
+        : pair()
+          ? 'Hold your side'
+          : r.keyboard
+            ? 'Hold ' + button
+            : touch
+              ? 'Press and hold the lawn'
+              : 'Hold the mouse or Space',
     ]
   }
   function refresh() {
@@ -185,6 +223,8 @@
     $('low').textContent = rigs[0].low ? 'Sidearm on' : 'Sidearm'
     $('cue').hidden = fight || rigs[0].phase !== 'ready'
     root.dataset.phase = rigs[0].phase
+    root.dataset.haul = String(!fight && rigs[0].phase === 'reel' && Boolean(rigs[0].hit))
+    if (root.dataset.haul === 'true') updateHaul(rigs[0])
     root.dataset.second = fight ? rigs[1].phase : ''
     let speech = ''
     rigs.forEach((r, i) => {
@@ -198,21 +238,30 @@
     })
     $('status').textContent = speech
   }
+  function updateHaul(r) {
+    if (pair()) return
+    const left = Math.ceil(F.feet(m) * (1 - r.haul))
+    $('haulLine').style.transform = 'scaleX(' + r.haul + ')'
+    if (left !== r.feetLeft || $('label1').textContent !== 'To go') {
+      r.feetLeft = left
+      $('label1').textContent = 'To go'
+      $('measure').textContent = left + ' ft'
+    }
+  }
   function target(i, end, key = false) {
     const r = rigs[i]
-    r.end = { x: F.clamp(end.x, 0.02, 0.98), y: F.clamp(end.y, v.back, v.front) }
-    const snag = F.snag(v, m, F.origin(v, i, pair()), r.end, r.low)
-    const update = r.phase !== 'aim' || !!r.snag !== !!snag || r.key !== key
+    r.end = end
+    r.snag = F.snag(v, m, F.origin(v, i, pair()), end, r.low)
     r.key = key
-    r.snag = snag
-    if (update) phase(r, 'aim')
+    if (r.phase !== 'aim') phase(r, 'aim')
   }
   function cast(i) {
     const r = rigs[i]
-    r.duration = (0.45 + (0.82 - r.end.y) * 0.6) * (r.snag || 1) * (r.low ? 0.76 : 1)
+    r.duration = (0.42 + (0.82 - r.end.y) * 0.88) * (r.snag || 1) * (r.low ? 0.76 : 1)
     m.scores[active(i)].casts++
     r.pointer = null
-    r.key = false
+    r.keyboard = r.key
+    r.key = r.charging = false
     fx('cast')
     phase(r, 'flight')
   }
@@ -225,15 +274,7 @@
     r.lastPlayer = p
     r.lastSpot = m.spot
     r.outcome = F.scoreCast(m, p, hit)
-    r.notice = hit
-      ? r.outcome === 'next'
-        ? 'On to spot ' + (m.spot + 1)
-        : 'Reeled all the way in'
-      : r.snag
-        ? 'Use a low sidearm cast'
-        : r.end.y > F.targets(v, m)[0].slots[1].y
-          ? 'Cast farther past the head'
-          : 'Line up with a slot'
+    if (hit) r.notice = r.outcome === 'next' ? 'On to spot ' + (m.spot + 1) : 'Reeled all the way in'
     if (hit) fx('win')
     else fx('miss')
     if (m.over && !pair()) {
@@ -251,35 +292,118 @@
     r.pulling = value
     refresh()
   }
+  function winding(r, amount) {
+    // A stroke feeds the reel. The spring between the rod and toy takes up the load.
+    r.wound = Math.min(1, r.wound + amount)
+  }
+  function clickReel(r, distance) {
+    const before = r.crank
+    r.crank += distance
+    if (Math.floor(10 * before) !== Math.floor(10 * r.crank)) {
+      fx('tick')
+      if (r.hit && Math.floor(4 * before) !== Math.floor(4 * r.crank)) fx('grass')
+    }
+  }
+  function haul(r, i, dt) {
+    r.seatAge += dt
+    if (r.held && r.seatAge > 0.22) winding(r, dt * 0.57)
+    const gap = r.wound - r.haul
+    const speed = r.seatAge < 0.16 ? 0 : Math.min(gap * 10, 0.87 + 0.095 * Math.sin(34 * r.haul))
+    r.speed += (speed - r.speed) * (1 - Math.exp(-dt * 13))
+    const drag = Math.min(gap, r.speed * dt)
+    r.time += dt
+    const first = Math.floor(42 * r.haul)
+    r.haul += drag
+    for (let j = first; j < Math.floor(42 * r.haul); j++) r.blades[j] = r.time
+    updateHaul(r)
+    r.tension += (Math.min(1, gap * 11 + r.speed * 0.3) - r.tension) * (1 - Math.exp(-dt * 18))
+    // Fins catch briefly on turf, then the toy rocks back to level.
+    const torque = r.tension * Math.sin(r.haul * 32) * 0.047 - r.tension * 0.06
+    r.spin += ((torque - r.tilt) * 150 - r.spin * 12) * dt
+    r.tilt += r.spin * dt
+    clickReel(r, drag * 3.8)
+    if (r.wound === 1 && r.haul > 0.996) {
+      r.haul = 1
+      r.tension = r.speed = 0
+      finish(i)
+    }
+  }
+  function missHint(sharks, end, from) {
+    const nearest = sharks
+      .filter((s) => !s.landed)
+      .sort((a, b) => F.distance(v, a.slots[1], end) - F.distance(v, b.slots[1], end))[0]
+    if (!nearest) return 'Try another shark'
+    const slot = nearest.slots[1]
+    if ((slot.y - end.y) * v.h < F.clearance(v, nearest) * 0.55) return 'Flick a little farther'
+    const x = F.mix(from.x, end.x, (from.y - slot.y) / (from.y - end.y))
+    if (Math.abs(x - slot.x) * v.w < nearest.width * 0.08) return 'Just between slots'
+    return x < slot.x ? 'Aim farther right' : 'Aim farther left'
+  }
+  function retrieve(r, i, dt) {
+    const from = F.origin(v, i, pair())
+    const sharks = F.targets(v, m)
+    const fast = r.passed || r.snag || r.end.out
+    const desired = fast ? 1.55 : r.pulling ? 0.51 : 0
+    r.speed += (desired - r.speed) * (1 - Math.exp(-dt * (desired ? 11 : 24)))
+    r.tension = Math.min(1, r.speed * 2)
+    const before = r.pull
+    r.pull = Math.min(1, r.pull + dt * r.speed)
+    clickReel(r, (r.pull - before) * 2.1)
+    if (!fast && r.pull > before) {
+      const hit = F.contact(v, sharks, from, r.end)
+      if (hit && hit.t >= before && hit.t <= r.pull) {
+        r.hit = hit
+        r.lane = i
+        r.blades = []
+        r.time = 0
+        r.pull = hit.t
+        r.spin = -0.98
+        r.speed = 0
+        if (pair()) m.field[hit.index].owner = i
+        fx('hook')
+        if (touch && navigator.vibrate) navigator.vibrate(23)
+        refresh()
+        return
+      }
+      const y = F.mix(r.end.y, from.y, r.pull)
+      if (
+        r.pull > 0.045 &&
+        sharks.every((s) => s.owner !== -1 || s.landed || s.slots.every((slot) => y > slot.y + 0.012))
+      ) {
+        r.passed = true
+        r.notice = missHint(sharks, r.end, from)
+        refresh()
+      }
+    }
+    if (r.pull >= 1) finish(i)
+  }
   function step(r, i, dt) {
     r.age += dt
-    if (r.phase === 'flight' && r.age >= r.duration) {
+    if (r.stopped && r.age > 1.6) {
+      r.stopped = false
+      refresh()
+    }
+    if (r.phase === 'aim' && r.charging) {
+      // Power sweeps back down after the high point. Direction is independent of charge.
+      r.charge = 1 - Math.abs(1 - ((r.chargeTime += dt * 1.05) % 2))
+      keyAim(i)
+    } else if (r.phase === 'flight' && r.age >= r.duration) {
       phase(r, 'reel')
-      fx('land')
+      r.notice = r.snag
+        ? r.low
+          ? 'Try a shorter cast'
+          : 'Use a low sidearm cast'
+        : r.end.out
+          ? 'Try a shorter flick'
+          : ''
+      fx(r.end.out ? 'fence' : 'land')
       if (r.pointer !== null || r.held) pulling(r, true)
-    } else if (r.phase === 'reel' && r.pulling) {
-      const before = r.pull
-      r.pull = Math.min(1, before + dt / (r.hit ? 1.45 : 1.08))
-      if (Math.floor(r.pull * 20) !== Math.floor(before * 20)) fx('tick')
-      if (!r.hit && !r.snag) {
-        const hit = F.contact(v, F.targets(v, m), F.origin(v, i, pair()), r.end)
-        if (hit && hit.t <= r.pull) {
-          r.hit = hit
-          if (pair()) m.field[hit.index].owner = i
-          fx('hook')
-          refresh()
-        }
-      }
-      if (r.pull >= 1) finish(i)
-    } else if (r.phase === 'result' && r.age > (r.hit ? 1.12 : 0.93)) {
-      if (r.outcome === 'over') {
-        open('end')
-        return
-      }
-      if (r.outcome === 'pass') {
-        open('pass')
-        return
-      }
+    } else if (r.phase === 'reel') {
+      if (r.hit) haul(r, i, dt)
+      else retrieve(r, i, dt)
+    } else if (r.phase === 'result' && r.age > (r.hit ? 1.1 : 0.65)) {
+      if (r.outcome === 'over') return open('end')
+      if (r.outcome === 'pass') return open('pass')
       rigs[i] = rig(r.low)
       refresh()
     }
@@ -323,12 +447,26 @@
     return { x: (e.clientX - box.left) / v.w, y: (e.clientY - box.top) / v.h, t: e.timeStamp }
   }
   function move(i, pos) {
-    const r = rigs[i],
-      trace = r.trace
+    const r = rigs[i]
+    if (r.phase === 'reel' || r.phase === 'flight') {
+      if (r.hit && r.previousPoint) {
+        // Lifting the rod for the next stroke never pays line back out.
+        const delta = pos.y - r.previousPoint.y
+        if (delta > 0) winding(r, delta * (pair() ? 2.18 : 1.86))
+      }
+      r.previousPoint = pos
+      return
+    }
+    const trace = r.trace
     if (F.distance(v, r.start, pos) < 7 && r.phase === 'ready') return
     trace.push(pos)
-    while (trace.length > 2 && pos.t - trace[1].t >= 80) trace.shift()
-    const speed = F.distance(v, trace[0], pos) / Math.max(18, pos.t - trace[0].t)
+    while (trace.length > 2 && pos.t - trace[1].t >= 85) trace.shift()
+    const anchor = trace[0]
+    const recent = trace[trace.length - 2]
+    // Exclude the pause before the swing and account for stopping before release.
+    const ms = Math.max(18, pos.t - anchor.t)
+    const pace = F.distance(v, anchor, pos) / ms
+    const speed = pos.t - recent.t > 115 && F.distance(v, recent, pos) < 2 ? 0 : pace
     target(i, F.aim(v, F.origin(v, i, pair()), r.start, pos, speed))
   }
   play.addEventListener('pointerdown', (e) => {
@@ -342,20 +480,27 @@
     play.setPointerCapture(e.pointerId)
     r.pointer = e.pointerId
     if (r.phase === 'reel' || r.phase === 'flight') {
+      r.previousPoint = start
+      r.keyboard = false
       pulling(r, true)
+      refresh()
       return
     }
     r.start = start
     r.trace = [start]
     if (r.key) {
-      r.key = false
+      r.key = r.charging = false
       phase(r, 'ready')
     }
   })
   const findPointer = (e) => rigs.findIndex((r) => r.pointer === e.pointerId)
   play.addEventListener('pointermove', (e) => {
     const i = findPointer(e)
-    if (i >= 0 && ['ready', 'aim'].includes(rigs[i].phase)) move(i, point(e))
+    if (i < 0 || m.over) return
+    const events = e.getCoalescedEvents?.()
+    if (events?.length) {
+      for (const sample of events) move(i, point(sample))
+    } else move(i, point(e))
   })
   play.addEventListener('pointerup', (e) => {
     const i = findPointer(e)
@@ -364,21 +509,21 @@
       end = point(e)
     r.pointer = null
     if (r.phase === 'reel' || r.phase === 'flight') {
+      move(i, end)
       pulling(r, false)
       return
     }
-    if (F.distance(v, r.start, end) < 10) {
-      if (end.y < v.back - 0.03 || end.y > 0.72 || pair()) {
-        rigs[i] = rig(r.low)
-        refresh()
-        return
-      }
-      target(i, end)
-    } else if (r.start.y - end.y < 0.014) {
+    if (F.distance(v, r.start, end) < Math.max(13, 0.036 * v.unit) || r.start.y - end.y < 0.022) {
       rigs[i] = rig(r.low)
       refresh()
       return
-    } else if (r.phase !== 'aim' || F.distance(v, r.trace.at(-1), end) > 2) move(i, end)
+    }
+    move(i, end)
+    if (F.distance(v, F.origin(v, i, pair()), r.end) < 2) {
+      rigs[i] = { ...rig(r.low), stopped: true }
+      refresh()
+      return
+    }
     cast(i)
   })
   for (const type of ['pointercancel', 'lostpointercapture'])
@@ -414,6 +559,11 @@
     KeyS: [0, 1],
     KeyW: [0, -1],
   }
+  function keyAim(i) {
+    const r = rigs[i],
+      from = F.origin(v, i, pair())
+    target(i, F.aimPower(v, from, r.bearing, r.charging ? r.charge : 0.56), true)
+  }
   document.addEventListener('keydown', (e) => {
     if (dialog.open || m.over || e.ctrlKey || e.metaKey || e.altKey) return
     if (e.code === 'Escape' || e.code === 'KeyP') {
@@ -436,24 +586,30 @@
     play.focus({ preventScroll: true })
     if (['flight', 'reel'].includes(r.phase)) {
       if (fire) {
-        r.held = true
+        r.held = r.keyboard = true
         pulling(r, true)
+        refresh()
       }
       return
     }
     if (!['aim', 'ready'].includes(r.phase)) return
     if (dir) {
-      const at = r.key ? r.end : { x: F.origin(v, i, pair()).x, y: v.back + 0.018 }
-      const step = e.shiftKey ? 0.003 : 0.012
-      target(i, { x: at.x + dir[0] * step, y: at.y + dir[1] * step }, true)
+      r.bearing = F.clamp(r.bearing + (dir[0] || -dir[1]) * (e.shiftKey ? 0.1 : 0.9), -79, 79)
     } else {
-      if (!r.key) target(i, { x: F.origin(v, i, pair()).x, y: v.back + 0.018 }, true)
-      cast(i)
+      r.charging = true
+      r.charge = r.chargeTime = 0
     }
+    keyAim(i)
+    if (fire) refresh()
   })
   document.addEventListener('keyup', (e) => {
     if (!['Space', 'KeyF', 'Enter'].includes(e.code)) return
-    const r = rigs[pair() && e.code !== 'KeyF' ? 1 : 0]
+    const i = pair() && e.code !== 'KeyF' ? 1 : 0
+    const r = rigs[i]
+    if (r.charging && r.phase === 'aim' && !dialog.open && !m.over) {
+      cast(i)
+      return
+    }
     if (r.held) {
       r.held = false
       pulling(r, false)
@@ -504,7 +660,7 @@
   }
   function content() {
     const current = F.modes[m.mode],
-      sw = touch ? 'Swipe' : 'Drag'
+      sw = touch ? 'Flick' : 'Drag quickly'
     let title = '',
       body = '',
       kicker = current.name
@@ -556,8 +712,8 @@
           (duel
             ? '<p>' +
               (touch
-                ? 'Start a swipe on your own half of the lawn, then hold that half to reel. Both players can cast together.'
-                : 'Player 1 uses WASD to aim and F to cast. Player 2 uses the arrows and Space. Hold your cast key to reel. Both players can also use touch.') +
+                ? 'Flick on your side, hold to reel, then pull down to haul. Both players can cast together.'
+                : 'Player 1 uses A/D and F. Player 2 uses the arrows and Space. Hold to charge, release to cast, then hold again to reel. You can also play on a touchscreen.') +
               '</p>'
             : choose('Players on this device', 'players', [1, 2, 3, 4], draft.players)) +
           (draft.mode === 'yard'
@@ -578,12 +734,12 @@
           '</p><ol class="steps">' +
           '<li><b>Cast past the head</b>' +
           sw +
-          ' up from the lure. A quicker flick travels farther. Aim so the line crosses one of the three slots on the shark’s head.' +
+          ' up from the lure. Line up with one of the three slots and release while moving. Go past the head but stop short of the fence.' +
           (m.mode === 'structure' ? ' Turn on Sidearm for a low cast.' : '') +
           '</li>' +
           '<li><b>Hold to reel</b>Once the lure lands, hold ' +
           (pair() ? 'your side of ' : '') +
-          'the lawn. The lure wedges in a slot on its way back. Keep holding until the shark reaches you.</li>' +
+          'the lawn to ease the lure back. When it wedges in a slot, drag down in long strokes until the shark reaches you.</li>' +
           '<li><b>' +
           (F.isLow(m.mode) ? 'Fewest casts wins' : 'Most catches wins') +
           '</b>' +
@@ -596,8 +752,8 @@
           (!touch
             ? '<p class="keys">' +
               (pair()
-                ? 'Player 1 uses WASD and F. Player 2 uses arrows and Space. Hold your cast key to reel.'
-                : 'Use arrows to aim and Space to cast. Hold Space to reel.' +
+                ? 'Player 1 uses A/D and F. Player 2 uses arrows and Space. Hold to charge, release to cast, then hold again to reel.'
+                : 'Aim with ← and →. Add Shift for fine aim. Hold Space to charge, release to cast, then hold again to reel.' +
                   (m.mode === 'structure' ? ' Press L for sidearm.' : '')) +
               '</p>'
             : '') +
