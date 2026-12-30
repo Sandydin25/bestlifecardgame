@@ -16,6 +16,8 @@ A plain static site (HTML, CSS and JavaScript). GitHub Pages serves this folder 
 - `js/travel.js`: the change from one game to the next: a cover in the next game's style that turns into its title.
   Loaded in `<head>` on all four pages; keep its `?v=` the same everywhere so it comes from the cache.
 - `js/faces.js`: Smiley, Sam, Rosie, Max, Lou and the computer opponents, all on one spring-driven rig (`<bl-face>`).
+- `js/board3d.js`: the Best Life board in 3D (three.js), built from `build/src/path-board3d.js` with `npm run build:path`.
+  Fetched only when someone reaches for the board; without WebGL, `js/progress.js` draws a flat one.
 - `js/progress.js`, `progress.css`: the Best Life board (points, medals, streaks), shared by all four games.
 - `js/config.js`: the Firebase web config. These values are public by design; the browser key is
   restricted to this site's addresses in Google Cloud, and `database.rules.json` protects the data.

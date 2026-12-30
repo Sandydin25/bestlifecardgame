@@ -35,7 +35,7 @@ function fakeCloud(opts = {}) {
   };
 }
 /** Every request is answered here, so nothing reaches the real site or its database. */
-async function device(t, { site = 'https://game.test', cloud, saved = {}, clock } = {}) {
+async function device(t, { site = 'https://game.test', cloud, saved = {}, clock, solid = false } = {}) {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' });
   t.after(() => context.close());
   const page = await context.newPage();
@@ -45,6 +45,7 @@ async function device(t, { site = 'https://game.test', cloud, saved = {}, clock 
   if (clock) await page.clock.install({ time: clock });
   await context.route('**/*', (route) => {
     const { origin, pathname } = new URL(route.request().url());
+    if (pathname === '/js/board3d.js' && !solid) return route.abort(); // most checks read the drawn board
     if (origin === site) return route.fulfill({ path: path.join(root, pathname.endsWith('/') ? pathname + 'index.html' : pathname) });
     const body = cloud && cloud.answer(route.request());
     if (!cloud) return route.abort();
@@ -180,6 +181,27 @@ test('the Hall of Fame: the whole deck stays lit and the piece goes around again
   assert.equal(await page.locator('.blp-tile.on').count(), 48);
   assert.match(await page.locator('.blp-rank').innerText(), /50 points[\s\S]*Hall of Fame, lap 2/);
   assert.match(await page.locator('.blp-found').innerText(), /GOALS[\s\S]*card 2 of 4/);
+});
+
+test('the 3D board shows the same score, answers taps, and survives closing, reopening and resizing', async (t) => {
+  const page = await device(t, { solid: true, saved: { 'bl-board': board({ bl_smiley: { w: 13, d: 0, l: 0 } }) } });
+  const made = page.evaluate(() => new Promise((ok) => { let lib; Object.defineProperty(window, 'BLBoard3D', { configurable: true, get: () => lib, set: (v) => { lib = { create: (...a) => { const b = v.create(...a); window.boards = (window.boards || []).concat(b); ok(); return b; } }; } }); }));
+  await page.evaluate(() => BLPath.open());
+  await made;
+  await page.waitForFunction(() => document.querySelector('.blp-gl') && document.querySelector('.blp-gl').style.opacity === '', null, { timeout: 15000 });
+  assert.deepEqual(await page.evaluate(() => [boards[0].lit(), boards[0].built()]), [14, [0, 1, 2]]);
+  // every landmark can be tapped where it stands
+  const found = await page.evaluate(() => { const b = boards[0], r = b.canvas.getBoundingClientRect(), seen = new Set(); for (let y = 4; y < r.height; y += 10) for (let x = 4; x < r.width; x += 10) { const k = b.pick(r.left + x, r.top + y); if (k != null) seen.add(k); } return seen.size; });
+  assert.equal(found, 12);
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(() => !document.querySelector('.blp-gl'));
+  await page.evaluate(() => BLPath.open());
+  await page.locator('.blp-gl').waitFor();
+  assert.equal(await page.evaluate(() => boards.length), 1);
+  await page.setViewportSize({ width: 1200, height: 800 }); // the wide layout is a different board
+  await page.waitForFunction(() => boards.length === 2 && document.querySelectorAll('.blp-gl').length === 1, null, { timeout: 15000 });
+  assert.deepEqual(await page.evaluate(() => boards[1].built()), [0, 1, 2]);
+  assert.deepEqual(page.errors, []);
 });
 
 test('pieces unlock by playing and stay chosen', async (t) => {

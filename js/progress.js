@@ -221,18 +221,23 @@
   const CUP = `<path d="M-15-52h-9c0 13 5 19 13 20M15-52h9c0 13-5 19-13 20" fill="none" stroke="#c98a00" stroke-width="5" stroke-linecap="round"/><path d="M-17-58h34c0 22-5 33-12 36v7h8v7h-26v-7h8v-7c-7-3-12-14-12-36Z" fill="#ffc91f" stroke="#8a6200" stroke-width="2" stroke-linejoin="round"/><path d="M-11-54c.5 14 2.500 22 6 27" fill="none" stroke="#fff6b0" stroke-width="4" stroke-linecap="round"/><path d="${STAR}" transform="translate(2 -42) scale(8)" fill="#a87200"/>`;
 
   /* ------------------------------------------------------------ the short track: win screens, menus, the daily visit */
-  const TW = 38; // one space
+  const TW = 40; // one space
+  let strips = 0;
   function trackSVG(t, at) {
-    const from = Math.max(0, spaceOf(at) - 2), cells = [];
+    const from = Math.max(0, spaceOf(at) - 2), cells = [], id = `bls${++strips}`, all = at >= SPACES;
     for (let n = from; n <= from + 6; n++) {
       if (n > SPACES) break;
-      const x = (n - from) * TW, set = n ? cardOf(n).set : null, medal = TIERS.find((q) => q.at === n && n);
-      const col = set ? set.bg : '#ffffff', skew = (dx, y) => `${x + dx + (44 - y) * 0.22},${y}`;
-      cells.push(`<g data-n="${n}" class="${n && n > spaceOf(at) ? 'far' : ''}"><polygon points="${skew(1, 57)} ${skew(TW - 1, 57)} ${skew(TW - 1, 50)} ${skew(1, 50)}" fill="${col}"/><polygon points="${skew(1, 57)} ${skew(TW - 1, 57)} ${skew(TW - 1, 50)} ${skew(1, 50)}" fill="#000" opacity=".4"/>
-        <polygon class="top" points="${skew(1, 50)} ${skew(TW - 1, 50)} ${skew(TW - 1, 28)} ${skew(1, 28)}" fill="${col}"/>${medal ? `<g transform="translate(${x + TW / 2 + 1} 39)">${medalArt(medal.id, 9)}</g>` : !n ? `<text x="${x + TW / 2 + 1}" y="42.500" text-anchor="middle">START</text>` : ''}</g>`);
+      const x = (n - from) * TW, set = n ? cardOf(n).set : null, medal = TIERS.find((q) => q.at === n && n), on = all || n <= spaceOf(at);
+      const col = set ? set.bg : '#ffffff', skew = (dx, y) => `${(x + dx + (44 - y) * 0.2).toFixed(1)},${y}`, mx = x + TW / 2 + 1.4;
+      const face = `${skew(2, 48)} ${skew(TW - 2, 48)} ${skew(TW - 2, 25)} ${skew(2, 25)}`;
+      cells.push(`<g data-n="${n}" class="${on ? '' : 'far'}"><polygon points="${skew(2, 48)} ${skew(TW - 2, 48)} ${skew(TW - 2, 55)} ${skew(2, 55)}" fill="${set ? set.shade : '#c9c4d8'}" stroke="${set ? set.shade : '#c9c4d8'}" stroke-width="2.400" stroke-linejoin="round"/>
+        <polygon class="top" points="${face}" fill="${col}" stroke="${col}" stroke-width="2.400" stroke-linejoin="round"/><polygon points="${face}" fill="url(#${id})"/><path d="M${skew(3, 25.4)}L${skew(TW - 3, 25.4)}" stroke="#fff" stroke-width="1.600" stroke-linecap="round" opacity=".55"/>${medal ? `<g transform="translate(${mx} 36.500) scale(1 .74)">${medalArt(medal.id, 11)}</g>`
+          : n ? `<ellipse cx="${mx}" cy="36.500" rx="10.500" ry="8" fill="#fff"/><image href="${BL.iconURI(set.icon)}" x="${mx - 7}" y="29.500" width="14" height="14"/>` : `<text x="${mx}" y="40.500" text-anchor="middle">START</text>`}<polygon class="dim" points="${face}"/></g>`);
     }
-    const foot = (n) => (n - from) * TW + TW / 2 + 1;
-    return { from, foot, html: `<svg class="blp-track" viewBox="-4 -14 ${TW * 5 + 8} 74" aria-hidden="true">${cells.join('')}<ellipse class="blp-shade" cy="41" rx="10" ry="3.500" fill="#000" opacity=".35"/><g class="blp-piece">${pieceArt(pieceOf(t))}</g></svg>` };
+    const foot = (n) => (n - from) * TW + TW / 2 + 1.4;
+    return { from, foot, html: `<svg class="blp-track" viewBox="-5 -16 ${TW * 5 + 6} 80" aria-hidden="true"><defs><linearGradient id="${id}" x2="0" y2="1"><stop stop-color="#fff" stop-opacity=".3"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".14"/></linearGradient></defs>
+      <path d="M-20 60H${TW * 6}V27H-13Z" fill="#7ccb62"/><path d="M-20 60H${TW * 6}V66H-20Z" fill="#4d9a48"/><path d="M-20 57.500H${TW * 6}V22.500H-13Z" fill="#fff6e2"/>
+      ${cells.join('')}<ellipse class="blp-shade" cy="41" rx="10" ry="3.500" fill="#000" opacity=".35"/><g class="blp-piece">${pieceArt(pieceOf(t))}</g></svg>` };
   }
   const tracks = new Map();
   /** a few sparks off the space the piece just hit */
@@ -296,7 +301,7 @@
         const a = at(i), b = at(i + 1), dip = 0.16, e = k < dip ? 0 : (k - dip) / (1 - dip), z = 4 * e * (1 - e) * high;
         const stretch = k < dip ? 1 - Math.sin((k / dip) * Math.PI * 0.5) * 0.2 : 1 + Math.abs(1 - 2 * e) * 0.17 - 0.02;
         const lean = clamp((b.x - a.x) * 0.24, -13, 13) * (e < 0.5 ? 1 : 1 - (e - 0.5) * 2.6);
-        move({ x: a.x + (b.x - a.x) * e, y: a.y + (b.y - a.y) * e }, z, stretch, k < dip ? 0 : lean);
+        move({ x: a.x + (b.x - a.x) * e, y: a.y + (b.y - a.y) * e, h: a.h + (b.h - a.h) * e }, z, stretch, k < dip ? 0 : lean);
       }
       requestAnimationFrame(tick);
     })(performance.now());
@@ -379,12 +384,16 @@
       const to = back;
       back = null; walking = false; here = null;
       clearTimeout(lively);
+      drawing++; V = null;
+      if (solid) solid.canvas.remove();
       $('.blp-map').innerHTML = '';
       if (to && to.isConnected) to.focus({ preventScroll: true });
       repaint();
     });
     let wait = 0;
-    addEventListener('resize', () => { clearTimeout(wait); wait = setTimeout(() => { if (dlg.open && L && Math.abs($('.blp-map').clientWidth - L.W) > 2) { walking = false; drawBoard(); } }, 150); });
+    addEventListener('resize', () => { clearTimeout(wait); wait = setTimeout(() => { if (!dlg.open || !V) return; if (V.resize && solid.wide === ($('.blp-map').clientWidth >= 540)) { V.resize(); follow(spaceOf(shown), 'auto'); } else { walking = false; drawBoard(); } }, 150); });
+    // the board leans a touch with the pointer
+    dlg.addEventListener('pointermove', (e) => { if (solid && V && e.pointerType === 'mouse') solid.drift((e.clientX / innerWidth) * 2 - 1, (e.clientY / innerHeight) * 2 - 1); });
   }
   function open(returnFocus) {
     if (!BL.SETS) return;
@@ -407,60 +416,128 @@
     account.pull();
     sync();
   }
-  function drawBoard(first) {
-    const t = tally(), map = $('.blp-map');
-    map.innerHTML = '';
+  /* Two ways to show the board, and the rest of this file can't tell them apart:
+       foot(n), stand(foot, height, stretch, lean), settle(space, all, justLanded), at(n) -> page pixels,
+       hit(n), built(), perform(k)
+     `solid` is the 3D one (js/board3d.js, fetched the first time it's wanted). `flat` is drawn here, for
+     browsers without WebGL or when that file can't be reached. */
+  function flatView(map, t) {
     L = layout(Math.floor(map.clientWidth));
     map.innerHTML = boardSVG(L, t);
-    const svg = map.firstElementChild;
-    if (first && !still()) { svg.classList.add('enter'); setTimeout(() => svg.classList.remove('enter'), 1300); }
-    settle(shown, true);
-    follow(spaceOf(shown), 'auto');
-    if (t.points > shown) walk(t.points, first ? 1150 : 500);
+    const svg = map.firstElementChild, man = svg.querySelector('.blp-piece'), shade = svg.querySelector('.blp-shade');
+    const site = (k) => svg.querySelector(`[data-set="${k}"]`);
+    return {
+      el: svg, high: 34, foot: L.foot,
+      enter() { svg.classList.add('enter'); setTimeout(() => svg.classList.remove('enter'), 1300); },
+      stand(at, z, s, lean = 0) {
+        man.setAttribute('transform', `translate(${at.x.toFixed(2)} ${(at.y - z).toFixed(2)}) rotate(${lean.toFixed(1)}) scale(${(1.15 / Math.sqrt(s)).toFixed(3)} ${(s * 1.15).toFixed(3)})`);
+        shade.setAttribute('transform', `translate(${at.x} ${at.y}) scale(${1 - z / 90})`);
+      },
+      settle(space, all, landed) {
+        svg.querySelectorAll('.blp-tile').forEach((el) => el.classList.toggle('on', all || +el.dataset.n <= space));
+        svg.querySelectorAll('.blp-site').forEach((el) => {
+          const have = all ? 4 : clamp(space - el.dataset.set * 4, 0, 4);
+          if (landed && have === 4 && !el.classList.contains('on')) el.classList.add('done');
+          el.classList.toggle('on', have === 4);
+          el.classList.toggle('some', have > 0 && have < 4);
+        });
+        svg.querySelector('.blp-fame').classList.toggle('on', all);
+      },
+      at(n) { const r = svg.getBoundingClientRect(), f = L.foot(n); return { x: r.left + f.x, y: r.top + f.y }; },
+      hit(n) { const c = svg.querySelector(`[data-n="${n}"]`); if (c) c.classList.add('hit'); },
+      built: () => [...svg.querySelectorAll('.blp-site.on')].map((el) => +el.dataset.set),
+      perform: (k) => perform(site(k)), pick: (e) => { const el = e.target.closest('.blp-site'); return el ? +el.dataset.set : null; },
+      piece(p) { man.innerHTML = pieceArt(p); }, resize: null, busy() {},
+    };
   }
-  /** light the board up to p points and stand the piece there */
-  function settle(p, move) {
+  let solid = null, solidFile = null;
+  const HOME = document.currentScript ? new URL('.', document.currentScript.src).href : '';
+  const load3D = () => (solidFile = solidFile || new Promise((ok) => {
+    const tag = document.createElement('script');
+    tag.src = `${HOME}board3d.js?v=1`;
+    tag.onload = () => ok(window.BLBoard3D || null);
+    tag.onerror = () => { solidFile = null; tag.remove(); ok(null); };
+    document.head.append(tag);
+  }));
+  /** how tall the board may be before it would need scrolling. On a phone it scrolls with everything else. */
+  const roomFor = (map) => (getComputedStyle($('.blp-body')).display === 'grid' ? map.clientHeight : 0);
+  function solidView(map) {
+    const wide = map.clientWidth >= 540;
+    if (solid && solid.wide !== wide) { solid.dispose(); solid = null; }
+    if (!solid) solid = window.BLBoard3D.create(map, { sets: BL.SETS, icon: BL.iconURI, reduced: still(), most: roomFor(map) });
+    else { map.append(solid.canvas); solid.resize(map.clientWidth, roomFor(map)); }
+    const b = solid, px = (n, up) => { const r = b.canvas.getBoundingClientRect(), p = b.spot(n, up); return { x: r.left + p.x, y: r.top + p.y }; };
+    return {
+      el: b.canvas, high: 32, foot: b.foot, stand: b.stand, settle: b.settle, at: (n) => px(n, 0), hit: b.hit, built: b.built, perform: b.perform, enter: b.enter,
+      pick: (e) => (e.target === b.canvas ? b.pick(e.clientX, e.clientY) : null), piece: (p) => b.piece(p.id, p.base), ready: b.ready,
+      resize: () => b.resize(map.clientWidth, roomFor(map)), busy: b.near,
+    };
+  }
+  let V = null, drawing = 0;
+  async function drawBoard(first) {
+    const map = $('.blp-map'), turn = ++drawing, mine = () => turn === drawing && dlg.open;
+    let view = null;
+    map.innerHTML = '';
+    V = null;
+    try {
+      if (!window.BLBoard3D) {
+        map.innerHTML = '<p class="blp-wait"><i></i><i></i><i></i><span>Setting up the board</span></p>';
+        const lib = await Promise.race([load3D(), new Promise((ok) => setTimeout(ok, 7000))]);
+        if (!mine()) return;
+        map.innerHTML = '';
+        if (!lib) throw new Error('flat');
+      }
+      view = solidView(map);
+      view.el.style.opacity = 0;
+      view.settle(spaceOf(shown), shown >= SPACES);
+      await view.ready;
+      if (!mine()) return;
+      view.el.style.opacity = '';
+    } catch (e) {
+      if (!mine()) return;
+      if (solid) { try { solid.dispose(); } catch (x) {} solid = null; }
+      view = flatView(map, tally());
+    }
+    V = view;
+    const t = tally();
+    V.piece(pieceOf(t));
+    settle(shown, true);
+    if (first && !still()) V.enter();
+    follow(spaceOf(shown), 'auto');
+    if (t.points > shown) walk(t.points, first ? 1500 : 500);
+  }
+  /** light the board up to p points. move: stand the piece there. landed: it just got there */
+  function settle(p, move, landed) {
     const all = p >= SPACES, space = spaceOf(p);
-    dlg.querySelectorAll('.blp-tile').forEach((el) => el.classList.toggle('on', all || +el.dataset.n <= space));
-    dlg.querySelectorAll('.blp-site').forEach((el) => {
-      const have = all ? 4 : Math.max(0, Math.min(4, space - el.dataset.set * 4));
-      el.classList.toggle('on', have === 4);
-      el.classList.toggle('some', have > 0 && have < 4);
-    });
-    $('.blp-fame').classList.toggle('on', all);
-    if (move) stand(L.foot(space), 0, 1);
+    if (V) { V.settle(space, all, landed); if (move) stand(V.foot(space), 0, 1); }
     drawRank(p);
     drawFound(p);
   }
   const fan = () => { const f = $('.blp-fan'); return f && f.react ? f : null; };
-  function stand(at, z, s, lean = 0) {
-    const man = $('.blp-map .blp-piece'), shade = $('.blp-map .blp-shade');
-    man.setAttribute('transform', `translate(${at.x.toFixed(2)} ${(at.y - z).toFixed(2)}) rotate(${lean.toFixed(1)}) scale(${(1.15 / Math.sqrt(s)).toFixed(3)} ${(s * 1.15).toFixed(3)})`);
-    shade.setAttribute('transform', `translate(${at.x} ${at.y}) scale(${1 - z / 90})`);
-    here = at;
-  }
+  function stand(at, z, s, lean = 0) { if (V) V.stand(at, z, s, lean); here = at; }
   // on a phone everything scrolls together; with room for two columns each has its own
   const scroller = () => (getComputedStyle($('.blp-body')).display === 'grid' ? $('.blp-map') : $('.blp-body'));
   function follow(space, behavior) {
-    const body = scroller(), svg = $('.blp-map svg'), y = svg.getBoundingClientRect().top - body.getBoundingClientRect().top + body.scrollTop + L.foot(space).y;
+    if (!V) return;
+    const body = scroller(), y = V.at(space).y - body.getBoundingClientRect().top + body.scrollTop;
     body.scrollTo({ top: y - body.clientHeight * 0.52, behavior: still() ? 'auto' : behavior });
   }
   function walk(to, delay = 600) {
     const from = shown, n = to - from, seen = () => change((s) => { bucket(s, owner()).board = to; });
     if (still()) { shown = to; seen(); settle(to, true); follow(spaceOf(to), 'auto'); return; }
+    if (!V) return;
     walking = true;
-    const svg = $('.blp-map svg');
+    const view = V;
+    view.busy(true);
     hop({
-      from, to, ms: Math.max(85, Math.min(430, 3600 / n)), delay, high: 34,
-      alive: () => walking && svg.isConnected,
-      at: (p) => L.foot(spaceOf(p)), move: stand,
+      from, to, ms: Math.max(85, Math.min(430, 3600 / n)), delay, high: view.high,
+      alive: () => walking && V === view && dlg.open,
+      at: (p) => view.foot(spaceOf(p)), move: stand,
       land(p) {
         shown = p;
-        settle(p);
+        settle(p, false, true);
         const space = spaceOf(p), tier = TIERS.find((q) => q.at === p && p);
-        const tile = svg.querySelector(`[data-n="${space}"]`);
-        if (tile) tile.classList.add('hit');
-        if (space % 4 === 0) svg.querySelector(`[data-set="${space / 4 - 1}"]`).classList.add('done');
+        view.hit(space);
         if (tier && p > to - 12) cheer(tier);
         const f = fan();
         if (f) { gazeAt(f); if (tier) f.react('celebrate', 3000); else if (space % 4 === 0) f.react(p === to ? 'celebrate' : 'happy', 1800); else if (p === to) f.react(pick(['happy', 'wink', 'gg']), 1500); }
@@ -468,23 +545,22 @@
         chime(tier ? 'tier' : space % 4 === 0 ? 'set' : 'step', p - from);
         if (p % 3 === 0 || p === to) follow(space, 'smooth');
       },
-      done() { walking = false; seen(); drawInfo(tally()); },
+      done() { walking = false; view.busy(false); seen(); drawInfo(tally()); },
     });
   }
   const pick = (list) => list[Math.floor(Math.random() * list.length)];
   function gazeAt(f) {
-    const svg = $('.blp-map svg');
-    if (!svg || !here) return;
-    const r = svg.getBoundingClientRect();
-    f.lookAt(r.left + here.x, r.top + here.y - 20, 900);
+    if (!V || !here) return;
+    const p = V.at(spaceOf(shown));
+    f.lookAt(p.x, p.y - 20, 900);
   }
   /** the card on this space turns over above it, then drops into the bar */
   function dealCard(space) {
     if (still()) return;
-    const main = $('.blp-main'), svg = $('.blp-map svg'), img = $('.blp-got img'), { set } = cardOf(space), at = L.foot(space);
-    if (!svg || !img) return;
-    const m = main.getBoundingClientRect(), r = svg.getBoundingClientRect(), to = img.getBoundingClientRect();
-    const x = clamp(r.left - m.left + at.x, 48, m.width - 48), y = r.top - m.top + at.y - 74, tx = to.left - m.left + to.width / 2, ty = to.top - m.top + to.height / 2;
+    const main = $('.blp-main'), img = $('.blp-got img'), { set } = cardOf(space);
+    if (!V || !img) return;
+    const at = V.at(space), m = main.getBoundingClientRect(), to = img.getBoundingClientRect();
+    const x = clamp(at.x - m.left, 48, m.width - 48), y = Math.max(60, at.y - m.top - 84), tx = to.left - m.left + to.width / 2, ty = to.top - m.top + to.height / 2;
     const el = document.createElement('div');
     el.className = 'blp-deal';
     el.style.setProperty('--c', set.bg);
@@ -530,10 +606,10 @@
     if (!dlg.open || still()) return;
     lively = setTimeout(() => {
       if (!document.hidden) {
-        const done = [...dlg.querySelectorAll('.blp-site.on')], f = fan();
-        if (done.length) perform(pick(done));
+        const done = V ? V.built() : [], f = fan();
+        if (done.length) V.perform(pick(done));
         if (f && !walking && Math.random() < 0.4) gazeAt(f);
-        if (!walking && here && Math.random() < 0.3) { const spot = here; hop({ from: 0, to: 1, ms: 330, high: 9, at: () => spot, move: stand, land() {}, alive: () => dlg.open && !walking && here === spot }); }
+        if (V && !walking && here && Math.random() < 0.3) { const spot = here; hop({ from: 0, to: 1, ms: 330, high: 9, at: () => spot, move: stand, land() {}, alive: () => dlg.open && !walking && here === spot }); }
       }
       enliven();
     }, 700 + Math.random() * 900);
@@ -623,8 +699,8 @@
     if (e.target === dlg) return dlg.close();
     const smiley = e.target.closest('bl-face');
     if (smiley && smiley.poke) return smiley.poke();
-    const site = e.target.closest('.blp-site');
-    if (site) { const k = +site.dataset.set; if (site.classList.contains('on')) { perform(site); chime('set'); } picked = picked === k ? null : k; return drawFound(shown); }
+    const k = V ? V.pick(e) : null;
+    if (k != null) { if (V.built().includes(k)) { V.perform(k); chime('set'); } picked = picked === k ? null : k; return drawFound(shown); }
     const b = e.target.closest('button');
     if (!b) return;
     if (b.dataset.do === 'close') dlg.close();
@@ -633,7 +709,7 @@
     else if (b.dataset.piece && b.getAttribute('aria-disabled') !== 'true') {
       change((s) => { const k = bucket(s, owner()); k.piece = b.dataset.piece; k.picked = true; });
       const t = tally();
-      $('.blp-map .blp-piece').innerHTML = pieceArt(pieceOf(t));
+      if (V) V.piece(pieceOf(t));
       drawInfo(t);
       $(`[data-piece="${b.dataset.piece}"]`).focus({ preventScroll: true });
       chime('step', 4);
@@ -715,6 +791,8 @@
     new MutationObserver((_, w) => { if (app.dataset.screen !== 'title') { w.disconnect(); go(); } }).observe(app, { attributes: true, attributeFilter: ['data-screen'] });
   }
 
+  // fetch the 3D board as soon as someone reaches for it
+  for (const type of ['pointerover', 'touchstart', 'focusin']) document.addEventListener(type, (e) => { if (!window.BLBoard3D && e.target.closest && e.target.closest('[data-path]')) load3D(); }, { passive: true });
   account.onChange(repaint);
   addEventListener('storage', (e) => { if (e.key === KEY) repaint(); });
   addEventListener('online', sync);
