@@ -347,7 +347,7 @@
       /** the k-th card of someone's hand: a little fan, facing them */
       const held = (p, k) => `translate(-50%, -50%) rotate(${p.hand[2] + (k - 2) * 13}deg) translate(0, -26%)`;
       const stack = () => deck.forEach((c, i) => { c.getAnimations().forEach((a) => a.cancel()); c.style.zIndex = i; put(c, MIDDLE, pile(i)); });
-      const NOTE = '<b>5</b> players get <b>5</b> cards each. The other <b>23</b> are the Help Stack.';
+      const NOTE = '<b>5</b> cards each, <b>23</b> in the Help Stack';
       let run = 0;
       /** slide a card from where it is to a new resting place */
       const send = (c, spot, transform, ms, lift) => {
