@@ -236,7 +236,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
   justify-content: center; min-height: 54px; padding: .8em .45em; font-size: clamp(14px, 1.27vw, 17px);
 }
 .home-actions .solo-btn { grid-column: 1 / -1; min-height: 68px; font-size: clamp(22px, 1.9vw, 26px); }
-.home-actions svg { width: 1.22em; height: 1.22em; flex: none; }
+.home-actions .btn svg { width: 1.22em; height: 1.22em; flex: none; }
 .home-actions .btn-ghost { box-shadow: inset 0 0 0 1.5px #ffffff75; }
 .home-actions .btn-ghost svg, .how-link svg {
   stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; fill: none;
@@ -440,40 +440,39 @@ html:has(#boxView[open]) { overflow: hidden; }
 .sets .sec-head p { color: #4a4970; }
 .grid-tools { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin: -18px 0 38px; position: relative; }
 .set-grid {
-  --cw: clamp(128px, 11.4vw, 196px); --big: 1.52; position: relative; max-width: min(1480px, 92vw); margin: 0 auto;
+  --cw: clamp(128px, 11.4vw, 196px); --big: 1.52; --drop: .2; position: relative; max-width: min(1480px, 92vw); margin: 0 auto;
   display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 58px 20px;
 }
-.fan-set { position: relative; z-index: 0; height: calc(var(--cw) * 1.86); cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.fan-set { position: relative; z-index: 0; height: calc(var(--cw) * 1.98); cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .fan-set.open { z-index: 5; }
-.fan-hand { position: absolute; left: 50%; top: calc(var(--cw) * .16); width: var(--cw); height: calc(var(--cw) * 1.4); }
+/* 0 is the punched hole, near the bottom left corner. Everything turns around it. */
+.fan-hand, .fan-thread { position: absolute; left: calc(50% - var(--cw) * .125); top: calc(var(--cw) * 1.66); width: var(--cw); height: 0; transition: transform .45s cubic-bezier(.3, 1.25, .4, 1); }
+.fan-set.open .fan-hand, .fan-set.open .fan-thread { transform: translate(calc(var(--cw) * (.125 - var(--big) * .415)), calc(var(--cw) * var(--drop))); }
 .fan-hand .flatcard {
-  position: absolute; left: 0; top: 0; width: 100%; padding: 0; border: 0; text-align: left; cursor: inherit;
-  transform-origin: 50% 132%; z-index: calc(1 + var(--n));
-  transform: translateX(-50%) translateY(calc(var(--n) * -1.5px)) rotate(0deg);
-  box-shadow: 0 0 0 2.5px #fff, 0 5px 0 2.5px #d9d2c4, 0 12px 20px -4px rgba(30, 20, 80, .4);
-  transition: transform .5s cubic-bezier(.2, 1.35, .35, 1), box-shadow .3s;
+  position: absolute; left: -8.500%; top: calc(var(--cw) * -1.317); width: 100%; padding: 0; border: 0; text-align: left; cursor: inherit;
+  transform-origin: 8.500% 94%; z-index: calc(1 + var(--n));
+  transform: rotate(calc(var(--n) * .7deg - 1deg));
+  box-shadow: 0 0 0 2.5px #fff, 0 4px 0 2.5px #ddd5c5, 0 12px 20px -6px rgba(30, 20, 80, .38);
+  transition: transform .5s cubic-bezier(.3, 1.3, .4, 1), box-shadow .3s;
 }
-.fan-set.in .flatcard { transform: translateX(-50%) rotate(calc(var(--i) * 14.5deg + var(--part, 0) * 7deg)); }
-.fan-set.in:not(.open) .flatcard { transition-delay: calc(var(--n) * 35ms); }
+.fan-set.in .flatcard { transform: rotate(calc((var(--n) - 1.5) * 16deg - 14deg + var(--part, 0) * 9deg)); }
+.fan-set.in:not(.open) .flatcard { transition-delay: calc((3 - var(--n)) * 45ms); }
 .fan-set.in .flatcard.on {
-  z-index: 9; transition-duration: .38s;
-  /* the turning point is below the card, so growing would throw it upward: hold its middle in place instead */
-  transform: translateX(calc(-50% + var(--i) * var(--lean, 13%))) translateY(calc((var(--big) * .82 - .92) * 100%)) rotate(calc(var(--i) * 1.6deg)) scale(var(--big));
-  box-shadow: 0 0 0 2px #fff, 0 4px 0 2px #d9d2c4, 0 20px 30px -6px rgba(30, 20, 80, .55);
+  z-index: 9; transition-duration: .42s; transform: rotate(0deg) scale(var(--big));
+  box-shadow: 0 0 0 2px #fff, 0 3px 0 2px #ddd5c5, 0 20px 30px -8px rgba(30, 20, 80, .55);
 }
 .fan-hand .flatcard:focus-visible { outline: 3px solid var(--indigo); outline-offset: 5px; }
-/* the thread that ties each set together */
-.fan-tie { position: absolute; z-index: 6; left: 50%; top: calc(var(--cw) * 1.33); width: calc(var(--cw) * 1.5); translate: -50% 0; pointer-events: none; transform-origin: 50% 20%; }
-.fan-tie svg { display: block; width: 100%; overflow: visible; }
-.fan-tie path, .fan-tie circle { fill: none; stroke: #fff; stroke-width: 4.5; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 2px 1px rgba(30, 20, 80, .45)); }
-.fan-tie circle { fill: #fff; }
-.fan-tie .cord { transition: transform .4s cubic-bezier(.2, 1.6, .4, 1); transform-origin: 120px 20px; }
-.fan-set.open .fan-tie .cord { transform: scaleY(1.35); }
-.fan-tie.tug .bow { animation: bow-tug .55s ease-out; transform-origin: 120px 39px; }
-@keyframes bow-tug { 25% { transform: translateY(-5px) rotate(-7deg) scale(1.1, .92); } 55% { transform: translateY(2px) rotate(5deg); } 80% { transform: rotate(-2deg); } }
+/* the thread: over the front card and down behind the last, through a bead, two loose ends */
+.fan-thread { z-index: 10; pointer-events: none; }
+.fan-thread.under { z-index: 0; }
+.fan-hand { z-index: 1; }
+.fan-thread svg { position: absolute; left: -60%; top: calc(var(--cw) * -.3); width: 100%; overflow: visible; filter: drop-shadow(0 1.500px 1px rgba(30, 20, 80, .28)); }
+.fan-thread .tails { transform-origin: 41px 48px; }
+.fan-thread.tug .tails { animation: thread-sway 1.1s ease-out; }
+@keyframes thread-sway { 18% { transform: rotate(17deg); } 42% { transform: rotate(-11deg); } 66% { transform: rotate(6deg); } 85% { transform: rotate(-2deg); } }
 @media (max-width: 980px) { .set-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); --cw: clamp(120px, 21vw, 184px); } }
-@media (max-width: 640px) { .set-grid { --cw: 22.5vw; --big: 1.95; --lean: 0%; gap: 40px 0; margin-inline: -8px; } .fan-hand .flatcard { box-shadow: 0 0 0 1.5px #fff, 0 3px 0 1.5px #d9d2c4, 0 8px 14px -4px rgba(30, 20, 80, .4); } }
-@media (prefers-reduced-motion: reduce) { .fan-hand .flatcard, .fan-tie * { transition: none !important; animation: none !important; } }
+@media (max-width: 640px) { .set-grid { --cw: 22.5vw; --big: 1.95; --drop: .5; gap: 40px 0; margin-inline: -8px; } .fan-hand .flatcard { box-shadow: 0 0 0 1.5px #fff, 0 3px 0 1.5px #d9d2c4, 0 8px 14px -4px rgba(30, 20, 80, .4); } }
+@media (prefers-reduced-motion: reduce) { .fan-hand, .fan-thread, .fan-hand .flatcard, .fan-thread * { transition: none !important; animation: none !important; } }
 .reveal { opacity: 0; transform: translateY(40px); transition: opacity .8s var(--ease), transform .8s var(--ease); }
 .reveal.in { opacity: 1; transform: none; }
 
@@ -557,7 +556,7 @@ html:has(#boxView[open]) { overflow: hidden; }
   background: radial-gradient(120% 90% at 50% 40%, #4b4dab, #2c2d7c 70%, #222370);
   box-shadow: 0 30px 60px -20px rgba(40, 30, 0, .45), inset 0 0 0 3px var(--ink);
 }
-.scene { position: absolute; inset: 0; opacity: 0; visibility: hidden; transition: opacity .5s, visibility .5s; }
+.scene { position: absolute; inset: 0; isolation: isolate; z-index: 0; opacity: 0; visibility: hidden; transition: opacity .5s, visibility .5s; }
 .scene.on { opacity: 1; visibility: visible; }
 .scene-cap { position: absolute; left: 0; right: 0; bottom: 18px; text-align: center; font: 800 14px/1.2 var(--body); letter-spacing: .06em; color: rgba(255,255,255,.8); padding: 0 16px; }
 .scene-cap b { color: var(--yellow); }
@@ -595,7 +594,7 @@ html:has(#boxView[open]) { overflow: hidden; }
 .deal-seat span { display: block; margin-top: 3px; font: 800 13px/1 var(--body); color: #fff; }
 .deal-card { position: absolute; width: min(9.6cqw, 52px); aspect-ratio: 100 / 140; border-radius: 5px; background: #6265c4; border: 2px solid #fff; box-shadow: 0 2px 4px rgba(8, 8, 40, .38); display: grid; place-items: center; }
 .deal-card i { font: 400 10.5px/1.05 var(--display); color: var(--yellow); text-align: center; }
-.deal-help { position: absolute; left: 50%; top: 44.5%; translate: -50% 0; text-align: center; font: 700 13px/1.2 var(--body); color: #fff; z-index: 2; white-space: nowrap; }
+.deal-help { position: absolute; left: 50%; top: 44.5%; translate: -50% 0; text-align: center; font: 700 13px/1.2 var(--body); color: #fff; z-index: 80; white-space: nowrap; text-shadow: 0 1px 3px #143d1d, 0 0 6px #1d5429; }
 .deal-help b { display: block; font: 400 24px/1 var(--display); color: var(--yellow); }
 
 /* scene 4: play */

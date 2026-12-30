@@ -95,8 +95,8 @@
     document.body.append(boxScript);
   });
 
-  // Each set is its own four cards, fanned and tied with thread. Run the pointer across a fan and the card
-  // under it slides out to be read, like thumbing through a hand. On a touch screen, tap one.
+  // Each set is its own four cards on a thread through one punched corner, so they swing open around it like
+  // paint swatches. Point at a card and it swings upright to be read. On a touch screen, tap one.
   const grid = $('#setGrid');
   const fans = BL.SETS.map((s) => {
     const fan = BL.el('div', 'fan-set'), hand = BL.el('div', 'fan-hand');
@@ -106,15 +106,19 @@
     const cards = s.quotes.map((q, i) => {
       const c = BL.el('button', `flatcard front set-${s.id}`, BL.frontHTML(s, false, q));
       c.type = 'button';
-      c.style.setProperty('--i', i - 1.5);
       c.style.setProperty('--n', i);
       c.tabIndex = i ? -1 : 0; // one stop per set; the arrow keys go through its cards
       c.setAttribute('aria-label', `${s.name} card ${i + 1} of 4: ${q}`);
       hand.append(c);
       return c;
     });
-    const tie = BL.el('div', 'fan-tie', `<svg viewBox="0 0 240 90" aria-hidden="true"><path class="cord" d="M30 20Q120 58 210 20"/><g class="bow"><path d="M120 39C96 14 70 26 82 40 92 50 108 45 120 39ZM120 39C144 14 170 26 158 40 148 50 132 45 120 39Z"/><path d="M118 41C112 56 104 62 94 66M122 41C127 54 134 62 146 67"/><circle cx="120" cy="39" r="5"/></g></svg>`);
-    fan.append(hand, tie);
+    const strand = `fill="none" stroke-linecap="round" stroke-linejoin="round"`;
+    const thread = (d) => `<path d="${d}" ${strand} stroke="${s.shade}" stroke-width="3.600"/><path d="${d}" ${strand} stroke="${s.bg2}" stroke-width="1.900" stroke-dasharray="2.600 .900"/>`;
+    const under = BL.el('div', 'fan-thread under', `<svg viewBox="0 0 100 100" aria-hidden="true">${thread('M60 30C61 43 52 50 41 48')}</svg>`);
+    const tie = BL.el('div', 'fan-thread', `<svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="60" cy="30" r="5.200" fill="#fbf6e8" stroke="${s.shade}" stroke-opacity=".35" stroke-width=".800"/><circle cx="60" cy="30" r="3" fill="${s.shade}"/>
+      <g class="tails">${thread('M41 48C34 56 38 66 30 78')}${thread('M41 48C43 58 49 63 46 77')}</g>${thread('M60 30C52 31 44 38 41 48')}
+      <circle cx="41" cy="48" r="6" fill="${s.shade}"/><circle cx="41" cy="47.300" r="5.300" fill="#ffd91c"/><circle cx="39.300" cy="45.400" r="1.600" fill="#fff" opacity=".85"/></svg>`);
+    fan.append(under, hand, tie);
     grid.append(fan);
 
     let on = -1;
@@ -125,12 +129,17 @@
       cards.forEach((c, k) => {
         c.classList.toggle('on', k === i);
         // its neighbours lean out of the way
-        c.style.setProperty('--part', i < 0 || k === i ? 0 : k < i ? -1 : 1);
+        c.style.setProperty('--part', i >= 0 && k < i ? -1 : 0);
       });
       if (i >= 0) { tie.classList.remove('tug'); void tie.offsetWidth; tie.classList.add('tug'); fans.forEach((f) => { if (f.fan !== fan) f.pull(-1); }); }
     };
-    // which card is under the pointer goes by where it is along the fan, so a card sliding up never slips out from under it
-    const at = (e) => { const r = fan.getBoundingClientRect(); return Math.max(0, Math.min(3, Math.floor(((e.clientX - r.left) / r.width) * 4.6 - 0.3))); };
+    // which card is under the pointer goes by its angle around the thread, where the cards rest, so one that has
+    // swung up to be read never slips out from under it
+    const at = (e) => {
+      const r = hand.parentNode.getBoundingClientRect(), w = parseFloat(getComputedStyle(hand).width);
+      const a = Math.atan2(e.clientX - (r.left + r.width / 2 - w * 0.125), r.top + w * 1.66 - e.clientY) * 180 / Math.PI;
+      return a < -29 ? 0 : a < -13 ? 1 : a < 3 ? 2 : 3;
+    };
     let touched = false;
     fan.addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse') pull(at(e)); });
     fan.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') pull(-1); });

@@ -160,7 +160,15 @@ test('the 3D board shows the same score, answers taps, and survives closing, reo
   assert.deepEqual(page.errors, []);
 });
 
-test('pieces unlock by playing and stay chosen', async (t) => {
+test('Smiley climbs the steps on the home page and is the piece on the board', async (t) => {
+  const page = await device(t, { saved: { 'bl-record': record({ bl_smiley: { w: 4, d: 0, l: 0 } }) } });
+  assert.equal(await page.locator('#homePath .step-b.lit').count(), 5);
+  assert.equal(await page.locator('#homePath .blp-climber bl-face').getAttribute('skin'), 'smiley');
+  await page.evaluate(() => BLPath.open());
+  assert.equal(await page.locator('.blp-cast .me bl-face').getAttribute('skin'), 'smiley');
+});
+
+test('what Smiley wears unlocks by playing and stays chosen', async (t) => {
   const page = await device(t, { saved: { 'bl-path': path_({ days: run(-2, -1) }) } });
   await page.evaluate(() => BLPath.open());
   await page.locator('[data-piece="globe"]').click({ force: true });
@@ -168,4 +176,5 @@ test('pieces unlock by playing and stay chosen', async (t) => {
   await page.locator('[data-piece="shoe"]').click();
   await page.reload();
   assert.equal((await page.tally()).piece, 'shoe');
+  assert.equal(await page.locator('#homePath .blp-climber bl-face').getAttribute('skin'), 'smiley-band');
 });

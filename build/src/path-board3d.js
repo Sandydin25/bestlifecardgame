@@ -1,13 +1,14 @@
 /* The Best Life board in 3D (three.js). Built to js/board3d.js, loaded only when someone opens the board.
-   js/progress.js keeps the score and decides what happens; this only shows it.
+   js/progress.js keeps the score, decides what happens, and draws the characters over the top; this shows the rest.
 
-   A tabletop game: land that climbs in terraces, a road of 48 painted tiles, and one landmark for each
-   set in the deck. Each one is asleep, in faded colors, until its four cards are collected.
+   A tabletop game made of the deck itself: 48 tiles in the twelve sets' colors, and each set's own picture as
+   a thick cardboard standee beside its four spaces. The land stays in the deck's indigo, so the only bright
+   things on the board are the ones that mean something. A picture stays a blue print until its set is complete.
 
    Measured in tiles: 1 unit = one space of the road. x is right, z is towards the player, y is up. */
 import {
   WebGLRenderer, Scene, PerspectiveCamera, Group, Mesh, InstancedMesh, Object3D, Color, Vector2, Vector3, Matrix4,
-  BufferGeometry, Float32BufferAttribute, SphereGeometry, CylinderGeometry, BoxGeometry, PlaneGeometry, TorusGeometry,
+  BufferGeometry, Float32BufferAttribute, SphereGeometry, CylinderGeometry, BoxGeometry, PlaneGeometry,
   ConeGeometry, LatheGeometry, ExtrudeGeometry, TubeGeometry, IcosahedronGeometry, Shape, CatmullRomCurve3,
   MeshStandardMaterial, MeshPhysicalMaterial, MeshBasicMaterial, ShadowMaterial, DirectionalLight, HemisphereLight,
   PMREMGenerator, CanvasTexture, SRGBColorSpace, NeutralToneMapping, PCFSoftShadowMap, DoubleSide, Raycaster,
@@ -75,189 +76,47 @@ function starShape(r, inner = 0.46) {
   s.closePath();
   return s;
 }
-function heartShape(k) {
-  const s = new Shape();
-  s.moveTo(0, -0.5 * k);
-  s.bezierCurveTo(-0.22 * k, -0.28 * k, -0.62 * k, -0.02 * k, -0.6 * k, 0.26 * k);
-  s.bezierCurveTo(-0.58 * k, 0.56 * k, -0.2 * k, 0.64 * k, 0, 0.32 * k);
-  s.bezierCurveTo(0.2 * k, 0.64 * k, 0.58 * k, 0.56 * k, 0.6 * k, 0.26 * k);
-  s.bezierCurveTo(0.62 * k, -0.02 * k, 0.22 * k, -0.28 * k, 0, -0.5 * k);
-  return s;
-}
 
-/* ------------------------------------------------------------ the landmarks, one per icon in the deck. Each stands on y = 0. */
-const INK = '#2a2047';
-const LEAN = -0.42; // flat things lean back a little, towards the eye
-const faceMat = () => gloss('#ffd21c');
-/** eyes, cheeks and a mouth on a clear square, for anything that needs waking up. ink: for dark things, use light */
-const looks = {};
-const expression = (mood, ink = INK) => looks[mood + ink] || (looks[mood + ink] = drawn(256, 256, (c) => {
-  c.translate(128, 128); c.lineCap = c.lineJoin = 'round'; c.fillStyle = 'rgba(255,110,120,.6)';
-  for (const s of [-1, 1]) { c.beginPath(); c.ellipse(s * 88, 26, 20, 13, 0, 0, TAU); c.fill(); }
-  c.fillStyle = c.strokeStyle = ink;
-  if (mood === 'asleep') { c.lineWidth = 13; for (const s of [-1, 1]) { c.beginPath(); c.arc(s * 50, -26, 21, 0.12 * Math.PI, 0.88 * Math.PI); c.stroke(); } c.beginPath(); c.ellipse(0, 42, 10, 13, 0, 0, TAU); c.fill(); return; }
-  for (const s of [-1, 1]) { c.beginPath(); c.ellipse(s * 48, -22, 17, 29, 0, 0, TAU); c.fill(); }
-  c.beginPath(); c.moveTo(-42, 26); c.quadraticCurveTo(0, 38, 42, 26); c.quadraticCurveTo(36, 82, 0, 82); c.quadraticCurveTo(-36, 82, -42, 26); c.fill();
-  c.save(); c.clip(); c.fillStyle = '#ff6a5e'; c.beginPath(); c.ellipse(0, 84, 26, 18, 0, 0, TAU); c.fill(); c.restore();
-  c.fillStyle = ink === INK ? '#fff' : INK; for (const s of [-1, 1]) { c.beginPath(); c.arc(s * 48 - 5, -34, 7, 0, TAU); c.fill(); }
-}));
-const skin = (ink) => { const m = new MeshStandardMaterial({ map: expression('asleep', ink), transparent: true, roughness: 0.5, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3 }); m.userData.ink = ink; return m; };
-/** a face for a flat front (size across) or wrapped on a ball (r) */
-const flatFace = (size, x, y, z, ink) => { const f = mesh(new PlaneGeometry(size, size), skin(ink), x, y, z); f.castShadow = false; f.name = 'face'; f.renderOrder = 2; return f; };
-const ballFace = (rad, x, y, z, up = 0.35, ink) => { const f = mesh(new SphereGeometry(rad * 1.012, 24, 18, Math.PI * 0.5 - 0.72, 1.44, Math.PI / 2 - 0.72, 1.44), skin(ink), x, y, z); f.rotation.x = -up; f.castShadow = false; f.name = 'face'; f.renderOrder = 2; return f; };
-/** Sam, Rosie, Max, Lou and Smiley, as little figures */
-function friend(id) {
-  const g = new Group(), [col, blush] = { sam: ['#a374ee'], rosie: ['#ff6ba8'], max: ['#ff8a2b'], lou: ['#86d34f'], smiley: ['#ffd91c'] }[id], R = 0.36, y = R;
-  g.add(ball(R, gloss(col, { roughness: 0.25 }), 0, y, 0, 32));
-  const f = ballFace(R, 0, y, 0, 0.86); f.material.map = expression(id === 'lou' ? 'asleep' : 'awake'); g.add(f);
-  const at = (a, up, d = R) => [Math.sin(a) * Math.cos(up) * d, y + Math.sin(up) * d, Math.cos(a) * Math.cos(up) * d];
-  if (id === 'sam') { const m = paint('#231a45'); for (const s of [-1, 1]) { const q = mesh(new TorusGeometry(0.105, 0.017, 10, 28), m, ...at(s * 0.36, 0.72, R * 1.04)); q.lookAt(new Vector3(...at(s * 0.36, 0.72, 4))); g.add(q); } }
-  if (id === 'rosie') { const m = gloss('#ffd91c'); for (const s of [-1, 1]) { const b = ball(0.1, m, s * 0.1, y + R + 0.03, 0.05, 18); b.scale.set(1.15, 0.8, 0.6); b.rotation.z = s * 0.35; g.add(b); } g.add(ball(0.05, paint('#f09a00'), 0, y + R + 0.03, 0.08, 14)); }
-  if (id === 'max') { const b = mesh(new TorusGeometry(0.245, 0.05, 10, 40), gloss('#2f62ea'), 0, y + 0.265, -0.05); b.rotation.x = Math.PI / 2 - 0.3; g.add(b); }
-  if (id === 'lou') { g.add(rod(0.014, 0.014, 0.16, paint('#3f7d22'), 0, y + R + 0.07, 0, 8)); for (let i = 0; i < 6; i++) { const a = (i / 6) * TAU, p = ball(0.055, paint('#ffffff'), Math.cos(a) * 0.075, y + R + 0.18, Math.sin(a) * 0.075, 12); p.scale.y = 0.45; g.add(p); } g.add(ball(0.045, paint('#ffc91c'), 0, y + R + 0.195, 0, 12)); }
-  g.userData.id = id;
+/* ------------------------------------------------------------ the pieces */
+/** the trophy at the end of the road */
+function trophy() {
+  const g = new Group(), gold = metal('#ffc52e', { side: DoubleSide }), base = gloss('#2a1f66');
+  g.add(block(0.98, 0.24, 0.98, 0.08, base)); const b2 = block(0.72, 0.2, 0.72, 0.06, base); b2.position.y = 0.24; g.add(b2);
+  g.add(mesh(new BoxGeometry(0.44, 0.1, 0.01), gold, 0, 0.12, 0.495));
+  g.add(lathe([[0, 0.44], [0.24, 0.44], [0.26, 0.5], [0.1, 0.58], [0.075, 0.76], [0.14, 0.86], [0.34, 1.0], [0.48, 1.28], [0.52, 1.62], [0.56, 1.66], [0.52, 1.69], [0.47, 1.64], [0.42, 1.3], [0.28, 1.06], [0, 0.98]], gold, 64));
+  for (const s of [-1, 1]) g.add(tube([[s * 0.47, 1.52, 0], [s * 0.76, 1.56, 0], [s * 0.82, 1.32, 0], [s * 0.62, 1.12, 0], [s * 0.4, 1.08, 0]], 0.045, gold));
+  const st = cutout(starShape(0.2), 0.03, 0.02, metal('#fff3b0', { roughness: 0.15 })); st.position.set(0, 1.36, 0.5); st.rotation.x = -0.12; g.add(st);
   return g;
 }
-const MODELS = {
-  medal() {
-    const g = new Group(), gold = metal('#ffc52e'), red = paint('#e0303c'), white = paint('#fbf7ef'), blue = paint('#2c57c9');
-    for (const s of [-1, 1]) {
-      const band = new Group();
-      [[-0.1, blue], [0, white], [0.1, red]].forEach(([x, m]) => band.add(mesh(new BoxGeometry(0.1, 0.8, 0.045), m, x, 0, 0)));
-      band.position.set(s * 0.2, 1.2, -0.03 * s); band.rotation.z = -s * 0.42; g.add(band);
-    }
-    const disc = rod(0.5, 0.5, 0.13, gold, 0, 0.56, 0.05, 64); disc.rotation.x = Math.PI / 2; g.add(disc);
-    g.add(mesh(new TorusGeometry(0.47, 0.06, 14, 64), gold, 0, 0.56, 0.1));
-    g.add(flatFace(0.74, 0, 0.55, 0.125));
-    g.scale.setScalar(0.88); g.rotation.x = LEAN;
-    return g;
-  },
-  grin() { const g = new Group(), b = ball(0.62, faceMat(), 0, 0.62, 0, 48); g.add(b, ballFace(0.62, 0, 0.62, 0, 0.55)); return g; },
-  books() {
-    const g = new Group(), page = paint('#f7efdc', { roughness: 0.8 });
-    [['#d8392f', 1.18, 0.27, 0.05, 0], ['#2c6fc4', 1.05, 0.23, -0.12, 0.27], ['#2f9a55', 1.1, 0.25, 0.09, 0.5], ['#f0b429', 0.9, 0.2, -0.2, 0.75]].forEach(([c, w, h, r, y]) => {
-      const b = new Group(), cover = gloss(c), d = 0.74;
-      b.add(block(w, 0.045, d, 0.05, cover)); const top = block(w, 0.045, d, 0.05, cover); top.position.y = h - 0.045; b.add(top);
-      b.add(mesh(new BoxGeometry(w - 0.1, h - 0.06, d - 0.08), page, 0.02, h / 2, 0));
-      const spine = rod(h / 2, h / 2, d, cover, -w / 2 + 0.03, h / 2, 0, 20); spine.rotation.x = Math.PI / 2; spine.scale.set(0.5, 1, 1); b.add(spine);
-      b.add(mesh(new BoxGeometry(w * 0.42, 0.05, 0.006), metal('#ffd970'), 0.05, h / 2, d / 2 - 0.035));
-      b.position.y = y; b.rotation.y = r; g.add(b);
-    });
-    const f = flatFace(0.68, 0.02, 0.212, 0); f.rotation.x = -Math.PI / 2; g.children[3].add(f);
-    return g;
-  },
-  shoe() {
-    const g = new Group(), body = gloss('#2f9be6'), sole = paint('#ffffff', { roughness: 0.5 }), trim = gloss('#ff5338'), dark = paint('#1d3f78', { roughness: 0.8 });
-    const s = new Shape(); // heel on the left, toe on the right
-    s.moveTo(-0.66, 0.16); s.lineTo(0.66, 0.16); s.bezierCurveTo(0.84, 0.18, 0.82, 0.42, 0.6, 0.47); s.bezierCurveTo(0.38, 0.52, 0.2, 0.64, 0.06, 0.84);
-    s.bezierCurveTo(0.0, 0.93, -0.1, 0.93, -0.16, 0.86); s.lineTo(-0.52, 0.72); s.bezierCurveTo(-0.58, 0.7, -0.6, 0.86, -0.68, 0.84); s.bezierCurveTo(-0.76, 0.8, -0.72, 0.4, -0.66, 0.16);
-    g.add(cutout(s, 0.24, 0.1, body, 7));
-    const hole = ball(0.2, dark, -0.33, 0.8, 0, 24); hole.scale.set(1.12, 0.32, 0.7); hole.rotation.z = 0.36; g.add(hole);
-    const u = new Shape(); u.moveTo(-0.72, 0.02); u.lineTo(0.66, 0.02); u.bezierCurveTo(0.92, 0.04, 0.92, 0.2, 0.78, 0.23); u.lineTo(-0.7, 0.2); u.bezierCurveTo(-0.82, 0.16, -0.82, 0.04, -0.72, 0.02);
-    g.add(cutout(u, 0.34, 0.06, sole, 4));
-    for (let i = 0; i < 4; i++) { const l = tube([[0.0 + i * 0.105, 0.87 - i * 0.105, 0.17], [0.045 + i * 0.105, 0.93 - i * 0.105, 0], [0.0 + i * 0.105, 0.87 - i * 0.105, -0.17]], 0.027, sole); g.add(l); }
-    g.add(tube([[-0.56, 0.52, 0.235], [-0.2, 0.33, 0.25], [0.16, 0.42, 0.24], [0.46, 0.56, 0.12]], 0.05, trim));
-    g.children.splice(g.children.indexOf(g.children[g.children.length - 1]), 1); // the face goes where the stripe was
-    g.add(flatFace(0.52, 0.12, 0.42, 0.235));
-    g.scale.setScalar(0.98); g.rotation.set(LEAN, -0.28, 0);
-    return g;
-  },
-  money() {
-    const g = new Group(), green = paint('#3fae5a'), dark = paint('#237a3d'), band = paint('#fff3cf'), gold = metal('#ffc52e');
-    const face = paint('#ffffff', { map: drawn(512, 256, (c, w, h) => { c.fillStyle = '#58c272'; c.fillRect(0, 0, w, h); c.strokeStyle = '#1f7238'; c.lineWidth = 12; c.strokeRect(20, 20, w - 40, h - 40); c.beginPath(); c.arc(w / 2, h / 2, 78, 0, TAU); c.fillStyle = '#a9e8b6'; c.fill(); c.stroke(); c.fillStyle = '#1f7238'; c.font = '900 128px Arial'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('$', w / 2, h / 2 + 8); }) });
-    for (let i = 0; i < 6; i++) { const b = block(1.12, 0.088, 0.6, 0.03, i % 2 ? green : dark); b.position.y = i * 0.088; b.rotation.y = (i % 3 - 1) * 0.03; g.add(b); }
-    const top = mesh(new PlaneGeometry(1.06, 0.54), face, 0, 0.5325, 0); top.rotation.x = -Math.PI / 2; top.castShadow = false; g.add(top);
-    g.add(mesh(new BoxGeometry(0.2, 0.545, 0.63), band, -0.3, 0.268, 0));
-    [[0.62, 0, 0.34, 5], [0.86, 0, 0.06, 3], [0.36, 0, 0.5, 2]].forEach(([x, , z, n]) => { for (let i = 0; i < n; i++) { const c = rod(0.17, 0.17, 0.06, gold, x + (i % 2) * 0.012, 0.03 + i * 0.066, z, 32); g.add(c); } });
-    const mf = flatFace(0.5, 0.18, 0.538, 0.0); mf.rotation.x = -Math.PI / 2; g.add(mf);
-    const coin = rod(0.24, 0.24, 0.06, gold, 0.1, 0.8, -0.34, 40); coin.rotation.x = Math.PI / 2; coin.name = 'coin'; g.add(coin);
-    const st = cutout(starShape(0.13), 0.02, 0.01, metal('#fff0a0')); st.position.set(0.1, 0.8, -0.305); g.add(st);
-    g.position.x = -0.12;
-    return g;
-  },
-  mountain() {
-    const g = new Group(), r = dice(11), rock = paint('#8a7f8f', { roughness: 0.85, flatShading: true }), rock2 = paint('#a0918f', { roughness: 0.85, flatShading: true }), snow = paint('#ffffff', { roughness: 0.6, flatShading: true });
-    const peak = (h, w, x, z, m) => {
-      const geo = new ConeGeometry(w, h, 9, 5), p = geo.attributes.position, cap = [];
-      const amp = {};
-      for (let i = 0; i < p.count; i++) { const y = p.getY(i) / h + 0.5, key = `${p.getX(i).toFixed(2)},${y.toFixed(2)},${p.getZ(i).toFixed(2)}`; if (amp[key] == null) amp[key] = 1 + (r() - 0.5) * 0.42 * (y > 0.98 ? 0 : 1); p.setX(i, p.getX(i) * amp[key]); p.setZ(i, p.getZ(i) * amp[key]); cap.push(y); }
-      geo.computeVertexNormals();
-      g.add(mesh(geo, m, x, h / 2, z));
-      const c = new ConeGeometry(w * 0.41, h * 0.4, 9, 2), q = c.attributes.position;
-      for (let i = 0; i < q.count; i++) { const k = q.getY(i) < -h * 0.15 ? 1 + Math.sin(i * 2.4) * 0.1 : 1.04; q.setX(i, q.getX(i) * k); q.setZ(i, q.getZ(i) * k); if (q.getY(i) < -h * 0.15) q.setY(i, q.getY(i) + Math.sin(i * 3.1) * h * 0.05); }
-      c.computeVertexNormals(); g.add(mesh(c, snow, x, h * 0.81, z));
-    };
-    peak(1.35, 0.68, -0.1, 0, rock); peak(0.88, 0.5, 0.46, 0.14, rock2); peak(0.62, 0.4, -0.56, 0.2, rock2);
-    const cloud = new Group(), w = paint('#ffffff', { roughness: 0.9 }); [[0, 0, 0.15], [0.17, -0.02, 0.12], [-0.17, -0.03, 0.11], [0.06, 0.08, 0.12]].forEach(([x, y, s]) => cloud.add(ball(s, w, x, y, 0, 18))); cloud.position.set(0.34, 1.12, 0.36); cloud.name = 'cloud'; g.add(cloud);
-    const mf = flatFace(0.62, -0.1, 0.52, 0.56, '#ffffff'); mf.rotation.x = -0.5; g.add(mf);
-    return g;
-  },
-  apple() {
-    const g = new Group(), red = gloss('#e02a26', { roughness: 0.22 });
-    g.add(lathe([[0, 0.1], [0.12, 0.03], [0.26, 0], [0.42, 0.1], [0.55, 0.32], [0.61, 0.58], [0.58, 0.82], [0.46, 0.99], [0.3, 1.05], [0.14, 1.0], [0.03, 0.88], [0, 0.86]], red, 56));
-    g.add(tube([[0, 0.86, 0], [0.02, 1.05, 0], [0.09, 1.24, 0]], 0.035, paint('#6b4320')));
-    const l = new Shape(); l.moveTo(0, 0); l.bezierCurveTo(0.08, 0.2, 0.3, 0.26, 0.46, 0.18); l.bezierCurveTo(0.38, 0, 0.18, -0.08, 0, 0);
-    const leaf = cutout(l, 0.015, 0.015, gloss('#4cb944'), 2); leaf.position.set(0.05, 1.1, 0); leaf.rotation.set(-0.4, 0.2, 0.2); g.add(leaf);
-    const f = ballFace(0.6, 0, 0.56, 0, 0.4); g.add(f);
-    return g;
-  },
-  bell() {
-    const g = new Group(), brass = metal('#e9a92c', { side: DoubleSide }), wood = paint('#7a4a26', { roughness: 0.7 });
-    const swing = new Group(); swing.name = 'swing'; swing.position.y = 1.3;
-    const b = lathe([[0.0, 0], [0.12, -0.01], [0.21, -0.07], [0.26, -0.2], [0.29, -0.42], [0.36, -0.62], [0.47, -0.76], [0.49, -0.82], [0.44, -0.84], [0.38, -0.78]], brass, 56); swing.add(b);
-    const rim = mesh(new TorusGeometry(0.465, 0.035, 12, 56), brass, 0, -0.8, 0); rim.rotation.x = Math.PI / 2; swing.add(rim);
-    const mid = mesh(new TorusGeometry(0.3, 0.018, 10, 48), brass, 0, -0.44, 0); mid.rotation.x = Math.PI / 2; swing.add(mid);
-    swing.add(ball(0.1, metal('#8d5c12'), 0, -0.88, 0, 20)); const bf = flatFace(0.58, 0, -0.5, 0.42); bf.rotation.x = -0.34; swing.add(bf); g.add(swing);
-    for (const s of [-1, 1]) { const p = block(0.13, 1.42, 0.2, 0.04, wood); p.position.x = s * 0.66; g.add(p); const f = block(0.24, 0.1, 0.46, 0.04, wood); f.position.x = s * 0.66; g.add(f); }
-    const yoke = block(1.6, 0.17, 0.24, 0.06, wood); yoke.position.y = 1.34; g.add(yoke);
-    return g;
-  },
-  hugface() {
-    const g = new Group();
-    [[0.5, 'hug', -0.3, -0.12, 0.1], [0.43, 'hug', 0.42, -0.02, -0.12], [0.28, 'grin', 0.08, 0.5, 0]].forEach(([q, , x, z]) => { g.add(ball(q, faceMat(), x, q, z, 40), ballFace(q, x, q, z, 0.55)); });
-    const h = cutout(heartShape(0.36), 0.06, 0.05, gloss('#ff3f63')); h.position.set(0.12, 1.2, 0); h.name = 'heart'; g.add(h);
-    return g;
-  },
-  globe() {
-    const g = new Group(), brass = metal('#d9a23a');
-    const tex = drawn(1024, 512, (c, w, h) => {
-      const s = c.createLinearGradient(0, 0, 0, h); s.addColorStop(0, '#4fb3ea'); s.addColorStop(1, '#1f6fc0'); c.fillStyle = s; c.fillRect(0, 0, w, h);
-      c.fillStyle = '#56b949'; c.strokeStyle = '#3d9336'; c.lineWidth = 5; c.lineJoin = 'round';
-      // the continents, near enough, as [longitude, latitude]
-      [[[-165, 66], [-125, 70], [-85, 72], [-60, 56], [-68, 45], [-80, 30], [-97, 25], [-90, 16], [-80, 8], [-105, 20], [-124, 40], [-135, 58]],
-        [[-80, 10], [-60, 9], [-36, -6], [-42, -23], [-58, -36], [-68, -54], [-74, -40], [-71, -18], [-81, -5]],
-        [[-10, 36], [10, 37], [32, 31], [43, 12], [51, 11], [40, -4], [39, -20], [26, -34], [18, -33], [12, -8], [8, 5], [-8, 5], [-17, 15]],
-        [[-9, 38], [-2, 44], [5, 54], [10, 64], [28, 71], [60, 70], [105, 77], [150, 71], [178, 66], [158, 56], [140, 52], [128, 38], [121, 28], [107, 12], [100, 6], [94, 18], [80, 8], [72, 20], [58, 24], [44, 14], [36, 32], [27, 38], [14, 42]],
-        [[114, -22], [130, -12], [142, -11], [153, -27], [146, -39], [130, -32], [115, -34]], [[-52, 60], [-22, 70], [-30, 83], [-60, 80]], [[-180, -74], [180, -74], [180, -90], [-180, -90]]].forEach((poly, i) => {
-        if (i === 6 || i === 5) { c.fillStyle = '#f4f8ff'; c.strokeStyle = '#d6e4f5'; } else { c.fillStyle = '#56b949'; c.strokeStyle = '#3d9336'; }
-        const P = poly.map(([a, b]) => [((a + 180) / 360) * w, ((90 - b) / 180) * h]);
-        c.beginPath(); P.forEach(([x, y], k) => { const n = P[(k + 1) % P.length]; k ? c.quadraticCurveTo(x, y, (x + n[0]) / 2, (y + n[1]) / 2) : c.moveTo((x + n[0]) / 2, (y + n[1]) / 2); }); c.closePath(); c.fill(); c.stroke();
-      });
-    });
-    const spin = new Group(); spin.position.y = 0.92; spin.rotation.z = -0.4;
-    const world = ball(0.52, gloss('#ffffff', { map: tex }), 0, 0, 0, 48); world.name = 'spin'; world.rotation.y = -1.0; spin.add(world);
-    const gf = ballFace(0.52, 0, 0.92, 0, 0.5); g.add(gf);
-    const arc = mesh(new TorusGeometry(0.62, 0.035, 12, 48, Math.PI), brass); arc.rotation.z = -Math.PI / 2; spin.add(arc);
-    for (const s of [-1, 1]) spin.add(rod(0.035, 0.035, 0.14, brass, 0, s * 0.57, 0, 14)); g.add(spin);
-    g.add(lathe([[0, 0], [0.4, 0], [0.42, 0.05], [0.3, 0.1], [0.08, 0.15], [0.055, 0.3], [0, 0.32]], brass, 40));
-    return g;
-  },
-  heart() { const g = new Group(), h = cutout(heartShape(1.02), 0.2, 0.13, gloss('#ff3f7d', { roughness: 0.2 }), 8); h.position.y = 0.7; g.add(h, flatFace(0.8, 0, 0.78, 0.235)); g.rotation.x = LEAN; return g; },
-  bolt() {
-    const s = new Shape(); [[0.16, 0.8], [-0.36, -0.06], [-0.04, -0.06], [-0.2, -0.74], [0.38, 0.18], [0.05, 0.18], [0.36, 0.8]].forEach(([x, y], i) => s[i ? 'lineTo' : 'moveTo'](x, y)); s.closePath();
-    const g = new Group(), b = cutout(s, 0.16, 0.06, gloss('#ffcf1a', { emissive: '#ff8a00', emissiveIntensity: 0.16 }), 4); b.position.y = 0.88; g.add(b, flatFace(0.5, 0.05, 1.12, 0.145)); g.rotation.x = LEAN; return g;
-  },
-  pawn() { const g = new Group(), m = gloss('#ffd91c', { roughness: 0.2 }); g.add(lathe([[0, 0], [0.4, 0], [0.43, 0.05], [0.42, 0.13], [0.33, 0.2], [0.22, 0.3], [0.155, 0.5], [0.13, 0.68], [0.23, 0.72], [0.24, 0.77], [0.15, 0.81], [0.14, 0.83]], m, 48)); g.add(ball(0.265, m, 0, 1.02, 0, 36)); const f = ballFace(0.265, 0, 1.02, 0, 0.5); f.material.map = expression('awake'); g.add(f); return g; },
-  trophy() {
-    const g = new Group(), gold = metal('#ffc52e', { side: DoubleSide }), base = gloss('#3b2a5e');
-    g.add(block(0.98, 0.24, 0.98, 0.08, base)); const b2 = block(0.72, 0.2, 0.72, 0.06, base); b2.position.y = 0.24; g.add(b2);
-    const plate = mesh(new BoxGeometry(0.44, 0.1, 0.01), gold, 0, 0.12, 0.495); g.add(plate);
-    const cup = lathe([[0, 0.44], [0.24, 0.44], [0.26, 0.5], [0.1, 0.58], [0.075, 0.76], [0.14, 0.86], [0.34, 1.0], [0.48, 1.28], [0.52, 1.62], [0.56, 1.66], [0.52, 1.69], [0.47, 1.64], [0.42, 1.3], [0.28, 1.06], [0, 0.98]], gold, 64); g.add(cup);
-    for (const s of [-1, 1]) g.add(tube([[s * 0.47, 1.52, 0], [s * 0.76, 1.56, 0], [s * 0.82, 1.32, 0], [s * 0.62, 1.12, 0], [s * 0.4, 1.08, 0]], 0.045, gold));
-    const st = cutout(starShape(0.2), 0.03, 0.02, metal('#fff3b0', { roughness: 0.15 })); st.position.set(0, 1.36, 0.5); st.rotation.x = -0.12; g.add(st);
-    return g;
-  },
-};
+/* A standee: the card's picture with a white border, on cardboard. The thickness is real: a stack of cut sheets. */
+const LAYERS = 9, THICK = 0.15;
+const SHEET = new PlaneGeometry(1, 1);
+const CARD_ON = new Color('#eadfc6'), CARD_OFF = new Color('#4346b4');
+function standee(size) {
+  const g = new Group(), front = new MeshStandardMaterial({ alphaTest: 0.5, alphaToCoverage: true, roughness: 0.5, envMapIntensity: 0.6 }), core = new MeshStandardMaterial({ alphaTest: 0.5, alphaToCoverage: true, roughness: 0.8, color: CARD_OFF, side: DoubleSide });
+  for (let i = 0; i < LAYERS; i++) { const m = mesh(SHEET, core, 0, size / 2, -THICK * (i + 1) / LAYERS); m.scale.setScalar(size); m.castShadow = i % 4 === 0; g.add(m); }
+  const f = mesh(SHEET, front, 0, size / 2, 0.004); f.scale.setScalar(size); f.castShadow = false; g.add(f);
+  const back = mesh(SHEET, front, 0, size / 2, -THICK - 0.004); back.scale.setScalar(size); back.rotation.y = Math.PI; back.castShadow = false; g.add(back);
+  g.visible = false;
+  return { g, front, core };
+}
+function sticker(img) {
+  const N = 512, pad = 40, edge = 17, shape = document.createElement('canvas');
+  shape.width = shape.height = N;
+  const q = shape.getContext('2d');
+  q.drawImage(img, pad, pad, N - 2 * pad, N - 2 * pad); q.globalCompositeOperation = 'source-in'; q.fillStyle = '#fff'; q.fillRect(0, 0, N, N);
+  const outline = (c) => { for (let a = 0; a < 40; a++) c.drawImage(shape, Math.cos((a / 40) * TAU) * edge, Math.sin((a / 40) * TAU) * edge); };
+  const draw = (c) => c.drawImage(img, pad, pad, N - 2 * pad, N - 2 * pad);
+  // before it's earned: the same picture as a blueprint
+  const plan = document.createElement('canvas'); plan.width = plan.height = N;
+  const b = plan.getContext('2d'); b.drawImage(shape, 0, 0); b.globalCompositeOperation = 'source-atop'; b.filter = 'grayscale(1) contrast(.75) brightness(1.18)'; draw(b); b.filter = 'none'; b.globalCompositeOperation = 'multiply'; b.fillStyle = '#7f84f5'; b.fillRect(0, 0, N, N); b.globalCompositeOperation = 'destination-in'; b.drawImage(shape, 0, 0);
+  const tinted = document.createElement('canvas'); tinted.width = tinted.height = N;
+  const e = tinted.getContext('2d'); outline(e); e.globalCompositeOperation = 'source-in'; e.fillStyle = '#b9bcff'; e.fillRect(0, 0, N, N); e.globalCompositeOperation = 'source-over'; e.drawImage(plan, 0, 0);
+  return { art: drawn(N, N, (c) => { outline(c); draw(c); }), dim: drawn(N, N, (c) => c.drawImage(tinted, 0, 0)), cut: drawn(N, N, outline) };
+}
+/** a soft round shadow, for things drawn over the board */
+let blobTex = null;
+const blob = (r) => { blobTex = blobTex || drawn(128, 128, (c) => { const g = c.createRadialGradient(64, 64, 4, 64, 64, 62); g.addColorStop(0, 'rgba(8,8,40,.75)'); g.addColorStop(0.5, 'rgba(8,8,40,.42)'); g.addColorStop(1, 'rgba(8,8,40,0)'); c.fillStyle = g; c.fillRect(0, 0, 128, 128); }); const m = new Mesh(new PlaneGeometry(r * 2, r * 2).rotateX(-Math.PI / 2), new MeshBasicMaterial({ map: blobTex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 })); m.renderOrder = 2; return m; };
 
 /* ------------------------------------------------------------ the lie of the land */
 function plan(wide) {
@@ -271,7 +130,7 @@ function plan(wide) {
     const a = (d - run) / R;
     return { x: (dir > 0 ? x1 : x0) + dir * Math.sin(a) * R, y: (r + smooth((d - run) / turn)) * STEP, z: rowZ(r) - R + Math.cos(a) * R, nx: -dir * Math.sin(a), nz: -Math.cos(a) };
   };
-  const halfW = run / 2 + R + HALF + 0.85, front = HALF + 1.05, back = rowZ(rows - 1) - 2 * R - 2.75;
+  const halfW = run / 2 + R + HALF + 0.85, front = HALF + 1.0, back = rowZ(rows - 1) - 2 * R - 2.75;
   /** where terrace r (1 up) begins. It draws back around the road's climb so the ramp stays in the open. */
   const edge = (r, x) => {
     const dir = (r - 1) % 2 ? -1 : 1, near = rowZ(r - 1) - HALF - 0.26, far = rowZ(r) + HALF + 0.24;
@@ -323,12 +182,14 @@ export function create(host, { sets, icon, reduced = false, most = 0, onReady } 
   canvas.setAttribute('aria-label', 'Board with 48 spaces from Start to the Hall of Fame');
   host.append(canvas);
 
+  const api = { onframe: null };
+  let dead = false;
   const env = studio(renderer), scene = new Scene();
   scene.environment = env.texture;
-  scene.environmentIntensity = 0.62;
+  scene.environmentIntensity = 0.7;
   const camera = new PerspectiveCamera(30, 1, 1, 400);
-  scene.add(new HemisphereLight(0xdfe6ff, 0x6a5a78, 0.75));
-  const sun = new DirectionalLight(0xfff1da, 2.5);
+  scene.add(new HemisphereLight(0xe6e8ff, 0x4a3f9a, 0.9));
+  const sun = new DirectionalLight(0xfff0d8, 2.7);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
   sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.03; sun.shadow.radius = 5;
@@ -339,18 +200,46 @@ export function create(host, { sets, icon, reduced = false, most = 0, onReady } 
   const midZ = (P.front + P.back) / 2, deep = P.front - P.back;
 
   /* the board it all stands on */
-  const slab = block(P.halfW * 2 + 0.5, 0.46, deep + 0.5, 0.7, gloss('#2b2d7c', { roughness: 0.4 }));
-  slab.position.set(0, -0.62, midZ); world.add(slab);
-  const lip = block(P.halfW * 2 + 0.24, 0.1, deep + 0.24, 0.6, paint('#fff4d6', { roughness: 0.6 }));
-  lip.position.set(0, -0.2, midZ); world.add(lip);
-  const table = mesh(new PlaneGeometry(60, 60), new ShadowMaterial({ opacity: 0.42, color: 0x090a30 }), 0, -0.625, midZ);
+  const slab = block(P.halfW * 2 + 0.62, 0.5, deep + 0.62, 0.72, gloss('#f2b200', { roughness: 0.35 }));
+  slab.position.set(0, -0.68, midZ); world.add(slab);
+  const lip = block(P.halfW * 2 + 0.3, 0.12, deep + 0.3, 0.62, gloss('#ffd91c', { roughness: 0.3 }));
+  lip.position.set(0, -0.22, midZ); world.add(lip);
+  const table = mesh(new PlaneGeometry(60, 60), new ShadowMaterial({ opacity: 0.5, color: 0x070826 }), 0, -0.685, midZ);
   table.rotation.x = -Math.PI / 2; table.castShadow = false; world.add(table);
 
-  /* land: one sheet per terrace, each a little further along in the day */
-  const LAND = wide ? ['#8fdc5a', '#4fc98a', '#ffcf5c', '#b9a2f7'] : ['#8fdc5a', '#5fcb6a', '#3fc79a', '#ffd15c', '#ffab6e', '#d39cf2', '#9d9bfa'];
+  /* the land: indigo, a step lighter with every terrace. Its light and shade are painted on. */
+  const LOW = new Color('#2f33a0'), HIGH = new Color('#7466ea'), tone = (t) => LOW.clone().lerp(HIGH, t / P.rows), hex = (c) => `#${c.getHexString()}`;
+  const outlines = [];
+  for (let t = 0; t <= P.rows; t++) outlines.push(Array.from({ length: 81 }, (_, i) => { const x = lerp(-P.halfW, P.halfW, i / 80); return [x, t ? P.edge(t, x) : P.front]; }));
+  const ground = (() => {
+    const px = wide ? 2048 / (P.halfW * 2) : 2048 / deep, w = Math.round(P.halfW * 2 * px), h = Math.round(deep * px), X = (x) => (x + P.halfW) * px, Z = (z) => (z - P.back) * px;
+    return drawn(w, h, (c) => {
+      const r = dice(5);
+      outlines.forEach((line, t) => {
+        c.save(); c.beginPath(); c.moveTo(0, 0); line.forEach(([x, z]) => c.lineTo(X(x), Z(z))); c.lineTo(w, 0); c.closePath(); c.clip();
+        const near = Z(line[40][1]), g = c.createLinearGradient(0, near, 0, near - 3.4 * px);
+        g.addColorStop(0, hex(tone(t).lerp(new Color('#9a92ff'), 0.2))); g.addColorStop(0.35, hex(tone(t))); g.addColorStop(1, hex(tone(t).lerp(new Color('#1d1c78'), 0.34)));
+        c.fillStyle = g; c.fillRect(0, 0, w, h);
+        c.restore();
+      });
+      // the deck's own scatter of stars and dots, tone on tone
+      for (let i = 0; i < (wide ? 210 : 230); i++) {
+        const x = r() * w, y = r() * h, k = px * (0.07 + r() * 0.1), turn = r();
+        c.save(); c.translate(x, y); c.rotate(turn * 0.5); c.globalAlpha = 0.09 + r() * 0.09; c.fillStyle = '#cfcaff'; c.beginPath();
+        if (r() < 0.55) for (let q = 0; q < 8; q++) { const a = (q * Math.PI) / 4, d = q % 2 ? k * 0.36 : k * 1.25; c.lineTo(Math.cos(a) * d, Math.sin(a) * d); } else c.arc(0, 0, k * 0.55, 0, TAU);
+        c.fill(); c.restore();
+      }
+      // a pool of each set's color around its picture
+      P.sites.forEach((q, k) => { const g = c.createRadialGradient(X(q.x), Z(q.z), px * 0.5, X(q.x), Z(q.z), px * 1.75), col = new Color(sets[k].bg).lerp(new Color('#ffffff'), 0.12); const [R1, G1, B1] = [col.r, col.g, col.b].map((v) => Math.round(255 * Math.pow(v, 1 / 2.2))); g.addColorStop(0, `rgba(${R1},${G1},${B1},.8)`); g.addColorStop(0.45, `rgba(${R1},${G1},${B1},.34)`); g.addColorStop(1, `rgba(${R1},${G1},${B1},0)`); c.fillStyle = g; c.fillRect(0, 0, w, h); });
+      // soft shade where the road and the standees meet the ground
+      c.filter = `blur(${Math.round(px * 0.11)}px)`; c.strokeStyle = 'rgba(14,12,70,.5)'; c.lineWidth = px * (2 * HALF + 0.42); c.lineJoin = c.lineCap = 'round'; c.beginPath();
+      for (let i = 0; i <= 400; i++) { const q = P.road((i / 400) * SPACES); c.lineTo(X(q.x), Z(q.z) + px * 0.05); } c.stroke();
+      c.fillStyle = 'rgba(14,12,70,.55)'; P.sites.forEach((q) => { c.beginPath(); c.ellipse(X(q.x), Z(q.z) + px * 0.08, px * 0.98, px * 0.94, 0, 0, TAU); c.fill(); });
+      c.filter = 'none';
+    });
+  })();
   for (let t = 0; t <= P.rows; t++) {
-    const s = new Shape(), w = P.halfW, r = 0.52, pts = [];
-    for (let i = 0; i <= 60; i++) { const x = lerp(-w, w, i / 60); pts.push([x, t ? P.edge(t, x) : P.front]); }
+    const s = new Shape(), w = P.halfW, r = 0.52, pts = outlines[t];
     // the shape is drawn in x, -z
     if (t) { pts.forEach(([x, z], i) => s[i ? 'lineTo' : 'moveTo'](x, -z)); }
     else { s.moveTo(-w, -P.front + r); s.absarc(-w + r, -P.front + r, r, Math.PI, Math.PI * 1.5); s.lineTo(w - r, -P.front); s.absarc(w - r, -P.front + r, r, -Math.PI / 2, 0); }
@@ -358,20 +247,28 @@ export function create(host, { sets, icon, reduced = false, most = 0, onReady } 
     s.closePath();
     const bev = 0.05, g = new ExtrudeGeometry(s, { depth: (t ? STEP : 0.16) - bev, bevelEnabled: true, bevelThickness: bev, bevelSize: 0.04, bevelOffset: -0.04, bevelSegments: 3, curveSegments: 12 });
     g.rotateX(-Math.PI / 2);
-    const land = new Color(LAND[t]), m = [paint(land, { roughness: 0.92 }), paint(land.clone().lerp(new Color('#5a3a8a'), 0.24), { roughness: 0.9 })];
-    const sheet = mesh(g, m, 0, t ? (t - 1) * STEP : -0.16, 0);
-    world.add(sheet);
+    const at = g.attributes.position, uv = g.attributes.uv;
+    for (let i = 0; i < at.count; i++) uv.setXY(i, (at.getX(i) + P.halfW) / (2 * P.halfW), 1 - (at.getZ(i) - P.back) / deep);
+    world.add(mesh(g, [paint('#ffffff', { map: ground, roughness: 0.85 }), paint(tone(t).lerp(new Color('#1a1870'), 0.3), { roughness: 0.6 })], 0, t ? (t - 1) * STEP : -0.16, 0));
+  }
+  /* a string of little lamps along the lip of every terrace */
+  {
+    const list = [];
+    for (let t = 1; t <= P.rows; t++) for (let x = -P.halfW + 0.35; x < P.halfW - 0.2; x += 0.62) { const z = P.edge(t, x) - 0.1; if (Array.from({ length: 200 }, (_, i) => P.road((i / 199) * SPACES)).every((p) => Math.hypot(p.x - x, p.z - z) > HALF + 0.2)) list.push([x, t * STEP + 0.05, z]); }
+    const lamps = new InstancedMesh(new SphereGeometry(0.058, 14, 10), new MeshStandardMaterial({ color: '#ffe9a0', emissive: '#ffc02e', emissiveIntensity: 0.9, roughness: 0.4 }), list.length), q = new Object3D();
+    list.forEach((p, i) => { q.position.set(...p); q.updateMatrix(); lamps.setMatrixAt(i, q.matrix); });
+    world.add(lamps);
   }
 
   /* the road */
-  const bed = paint('#fff6e2', { roughness: 0.7 });
+  const bed = gloss('#fff4d2', { roughness: 0.5 });
   for (let r = 0; r < P.rows; r++) world.add(mesh(slice(P, r * P.len, (r + 1) * P.len, HALF + 0.09, 0.045, -0.6, 0.02, 60), bed));
   const load = (src) => new Promise((ok) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = src; });
   const tiles = [], coins = {}, plain = {};
   const MEDAL = { 12: '#d98a4e', 24: '#d3d9e4', 36: '#ffc52e', 48: '#ffc52e' };
   for (let n = 1; n <= SPACES; n++) {
-    const set = sets[Math.floor((n - 1) / 4)], pale = new Color(set.bg).lerp(new Color('#ffffff'), 0.46);
-    const on = gloss(set.bg, { roughness: 0.3 }), off = plain[set.id] || (plain[set.id] = paint(pale, { roughness: 0.6 }));
+    const set = sets[Math.floor((n - 1) / 4)], rich = new Color(set.bg).offsetHSL(0, 0.06, -0.035);
+    const on = gloss(rich, { roughness: 0.42, clearcoat: 0.45, envMapIntensity: 0.45 }), off = plain[set.id] || (plain[set.id] = gloss(rich.clone().lerp(new Color('#2a2888'), 0.17), { roughness: 0.62, clearcoat: 0.12, envMapIntensity: 0.4 }));
     const g = new Group(), body = mesh(slice(P, n - 0.965, n - 0.035, HALF, 0.16, 0, 0.045, 8), off), mid = P.road(n - 0.5);
     g.add(body); world.add(g);
     const slope = (P.road(n - 0.4).y - P.road(n - 0.6).y) / 0.2, dirx = P.road(n - 0.45).x - mid.x, dirz = P.road(n - 0.45).z - mid.z, tilt = new Vector3(dirx, slope * 0.05, dirz).normalize();
@@ -379,11 +276,11 @@ export function create(host, { sets, icon, reduced = false, most = 0, onReady } 
     let mark;
     if (MEDAL[n]) {
       mark = new Group();
-      const m = metal(MEDAL[n]); mark.add(rod(0.33, 0.35, 0.09, m, 0, 0.045, 0, 48));
+      const m = metal(MEDAL[n]); mark.add(rod(0.39, 0.4, 0.03, paint(set.shade), 0, 0.012, 0, 48)); mark.add(rod(0.33, 0.35, 0.09, m, 0, 0.045, 0, 48));
       const st = cutout(starShape(0.2), 0.03, 0.015, metal('#fff6d8', { roughness: 0.2 })); st.rotation.x = -Math.PI / 2; st.position.y = 0.105; mark.add(st); coins[n] = mark;
     } else {
-      mark = mesh(new PlaneGeometry(0.52, 0.52).rotateX(-Math.PI / 2), new MeshStandardMaterial({ transparent: true, opacity: 0.5, roughness: 0.5, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }));
-      mark.castShadow = false; mark.visible = false;
+      mark = mesh(new PlaneGeometry(0.56, 0.56).rotateX(-Math.PI / 2), new MeshStandardMaterial({ transparent: true, roughness: 0.55, envMapIntensity: 0.5, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }));
+      mark.castShadow = false; mark.visible = false; mark.renderOrder = 1;
     }
     mark.position.set(mid.x, mid.y, mid.z).addScaledVector(up, 0.163);
     mark.quaternion.setFromUnitVectors(new Vector3(0, 1, 0), up);
@@ -393,41 +290,40 @@ export function create(host, { sets, icon, reduced = false, most = 0, onReady } 
   // each set's own icon is printed on its tiles
   const printed = Promise.all(sets.map((set, k) => load(icon(set.icon)).then((img) => {
     if (!img) return;
-    const map = drawn(192, 192, (c, w, h) => { c.fillStyle = 'rgba(255,255,255,.96)'; c.beginPath(); c.arc(w / 2, h / 2, 92, 0, TAU); c.fill(); c.drawImage(img, 30, 30, 132, 132); });
-    for (let i = 1; i <= 4; i++) { const t = tiles[k * 4 + i]; if (!MEDAL[k * 4 + i]) { t.mark.material.map = map; t.mark.material.needsUpdate = true; t.mark.visible = true; } }
+    // a coin with the picture once you've been there; a pale stamp of it until then
+    const coin = drawn(192, 192, (c, w, h) => { c.fillStyle = set.shade; c.beginPath(); c.arc(w / 2, h / 2 + 3, 92, 0, TAU); c.fill(); c.fillStyle = '#fff'; c.beginPath(); c.arc(w / 2, h / 2 - 2, 90, 0, TAU); c.fill(); c.drawImage(img, 28, 26, 136, 136); });
+    const stamp = drawn(192, 192, (c, w, h) => { c.drawImage(img, 36, 36, 120, 120); c.globalCompositeOperation = 'source-in'; c.fillStyle = 'rgba(255,255,255,.34)'; c.fillRect(0, 0, w, h); });
+    for (let i = 1; i <= 4; i++) { const t = tiles[k * 4 + i]; if (!MEDAL[k * 4 + i]) { t.coin = coin; t.stamp = stamp; t.mark.material.map = t.lit ? coin : stamp; t.mark.material.needsUpdate = true; t.mark.visible = true; } }
   })));
 
   const start = new Group(), sp = P.road(-0.62);
-  start.add(rod(0.62, 0.66, 0.16, gloss('#ffffff'), 0, 0.08, 0, 56));
-  const startTop = mesh(new PlaneGeometry(1.16, 1.16).rotateX(-Math.PI / 2), new MeshStandardMaterial({ transparent: true, roughness: 0.5 }), 0, 0.163, 0);
+  start.add(rod(0.74, 0.78, 0.1, gloss('#fff4d2'), 0, 0.05, 0, 56), rod(0.6, 0.64, 0.18, gloss('#ffd91c', { roughness: 0.25 }), 0, 0.09, 0, 56));
+  const startTop = mesh(new PlaneGeometry(1.1, 1.1).rotateX(-Math.PI / 2), new MeshStandardMaterial({ transparent: true, roughness: 0.5 }), 0, 0.183, 0);
   startTop.castShadow = false; start.add(startTop); start.position.set(sp.x, 0, sp.z); world.add(start);
   const words = (text, size, color, w, h, font = 'Anton, Impact, sans-serif') => drawn(w, h, (c) => { c.fillStyle = color; c.font = `400 ${size}px ${font}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(text, w / 2, h / 2 + size * 0.05); });
 
-  /* landmarks */
-  const naps = new Map(), drowsy = (m) => { if (!naps.has(m)) { const d = m.clone(); const q = d.color.getHSL({}); d.color.setHSL(q.h, q.s, q.l + (0.84 - q.l) * 0.36); if (d.emissive) d.emissiveIntensity *= 0.4; naps.set(m, d); } return naps.get(m); };
-  const hits = [];
+  /* the twelve sets' pictures */
+  const hits = [], SIZE = wide ? 1.72 : 1.6;
   const sites = P.sites.map((s, k) => {
-    const set = sets[k], g = new Group(), model = MODELS[set.icon](), base = rod(0.8, 0.86, 0.13, paint(set.bg), 0, 0.065, 0, 56), size = wide ? 1.0 : 0.95;
+    const set = sets[k], g = new Group(), model = new Group(), card = standee(SIZE);
     g.position.set(s.x, s.y, s.z);
-    const stand = new Group(); stand.position.y = 0.13; stand.scale.setScalar(size); stand.add(model);
-    const baseOff = plain[set.id], baseOn = gloss(set.bg);
-    g.add(base, stand);
-    const pips = [0, 1, 2, 3].map((i) => { const a = Math.PI * (0.5 + (i - 1.5) * 0.17), p = ball(0.062, paint('#cfc6bd'), Math.cos(a) * -0.73, 0.14, Math.sin(a) * 0.73, 16); g.add(p); return p; });
+    model.add(card.g); card.g.position.y = -SIZE * 0.07; model.rotation.x = -0.4; model.position.z = 0.12;
+    const stand = new Group(); stand.position.y = 0.2; stand.add(model);
+    const baseOn = gloss(set.bg, { roughness: 0.35, envMapIntensity: 0.5 }), baseOff = plain[set.id], base = rod(0.74, 0.8, 0.14, baseOff, 0, 0.13, 0, 56), rimOn = metal('#ffc52e'), rimOff = gloss('#8f8ff2', { roughness: 0.5, clearcoat: 0.2 }), rim = rod(0.86, 0.9, 0.08, rimOff, 0, 0.04, 0, 56);
+    g.add(rim, base, stand);
+    const pips = [0, 1, 2, 3].map((i) => { const a = Math.PI * (0.5 + (i - 1.5) * 0.16), p = ball(0.07, paint('#23226e'), Math.cos(a) * -0.62, 0.2, Math.sin(a) * 0.62, 16); g.add(p); return p; });
     const sign = mesh(new PlaneGeometry(1.5, 0.3), new MeshBasicMaterial({ transparent: true, depthWrite: false }), 0, 0.0, 1.02);
     sign.castShadow = sign.receiveShadow = false;
-    const parts = [];
-    const faces = [];
-    model.traverse((o) => { if (o.name === 'face') faces.push(o); else if (o.isMesh) parts.push([o, o.material, drowsy(o.material)]); });
     const hit = mesh(new CylinderGeometry(0.9, 0.9, 2, 12), new MeshBasicMaterial({ visible: false }), 0, 0.9, 0); hit.castShadow = false; hit.userData.k = k; g.add(hit); hits.push(hit);
     world.add(g);
-    const named = {}; model.traverse((o) => { if (o.name) named[o.name] = o; });
-    return { g, stand, model, faces, base, baseOn, baseOff, pips, sign, parts, named, icon: set.icon, rest: model.rotation.clone(), set, size, built: null, some: -1, act: null, pop: null };
+    const pictured = load(icon(set.icon)).then((img) => { if (!img || dead) return; Object.assign(card, sticker(img)); card.core.map = card.cut; card.front.map = sites[k] && sites[k].built ? card.art : card.dim; card.front.needsUpdate = card.core.needsUpdate = true; card.g.visible = true; });
+    return { g, stand, model, card, pictured, base, baseOn, baseOff, rim, rimOn, rimOff, pips, sign, icon: set.icon, set, size: 1, built: null, some: -1, act: null, pop: null, glow: 0 };
   });
 
   /* the Hall of Fame */
-  const hall = new Group(), stone = paint('#fff6e4', { roughness: 0.6 }), dais = paint('#ffd23f', { roughness: 0.5 });
+  const hall = new Group(), stone = gloss('#fff4d8', { roughness: 0.45 }), dais = gloss('#ffd21f', { roughness: 0.3 });
   [[4.5, 0.16, 2.6], [3.9, 0.16, 2.2]].forEach(([w, h, d], i) => { const b = block(w, h, d, 0.2, i ? dais : stone); b.position.y = i * 0.16; hall.add(b); });
-  const cup = MODELS.trophy(), cupParts = []; cup.position.set(0, 0.32, -0.45); cup.scale.setScalar(1.08); cup.traverse((o) => { if (o.isMesh) cupParts.push([o, o.material]); }); hall.add(cup);
+  const cup = trophy(); cup.position.set(0, 0.32, -0.45); cup.scale.setScalar(1.08); hall.add(cup);
   for (const x of [-1.55, -1.02, 1.02, 1.55]) { const c = new Group(); c.add(rod(0.1, 0.115, 1.15, stone, 0, 0.62, 0, 24)); const a = block(0.32, 0.08, 0.32, 0.03, stone); c.add(a); const t = block(0.32, 0.08, 0.32, 0.03, stone); t.position.y = 1.18; c.add(t); c.add(ball(0.12, metal('#ffc52e'), 0, 1.38, 0, 20)); c.position.set(x, 0.32, -0.6); hall.add(c); }
   const hallSign = mesh(new PlaneGeometry(3.5, 0.55), new MeshStandardMaterial({ transparent: true, roughness: 0.6 }), 0, 0.0, 0.93); hallSign.castShadow = false;
   hall.position.set(P.fame.x, P.fame.y, P.fame.z); world.add(hall);
@@ -436,67 +332,62 @@ export function create(host, { sets, icon, reduced = false, most = 0, onReady } 
     for (let i = 0; i < n; i++) { const t = (i + 0.6) / n; world.add(rod(0.24, 0.27, 0.1, stone, lerp(a.x, b.x, t), P.fame.y + 0.05, lerp(a.z, b.z, t) + Math.sin(t * 3) * -0.1, 28)); }
   }
 
+  /* The characters are drawn over the board by js/progress.js. This keeps their places and their shadows. */
   const pals = [];
-  /* growing things, kept off the road and out of the landmarks' way */
   {
+    const path = P.road(SPACES), offPath = (x, z) => !(z > P.back && Math.abs(z - (path.z + P.fame.z) / 2) < 1.1 && x * Math.sign(path.x) > 1.8 && Math.abs(x) < Math.abs(path.x) + 0.5);
     const r = dice(wide ? 23 : 31), spots = [], roadPts = Array.from({ length: 260 }, (_, i) => P.road(-1.4 + (i / 259) * (SPACES + 1.4)));
-    const clear = (x, z, d) => roadPts.every((p) => Math.hypot(p.x - x, p.z - z) > HALF + 0.1 + d) && P.sites.every((s) => Math.hypot(s.x - x, s.z - z) > 0.92 + d && !(Math.abs(s.x - x) < 0.7 && z > s.z && z < s.z + 1.3)) && !(Math.abs(x - P.fame.x) < 2.3 + d && Math.abs(z - P.fame.z) < 1.5 + d) && spots.every((q) => Math.hypot(q[0] - x, q[1] - z) > (d + q[2]) * 0.95);
+    const clear = (x, z, d) => roadPts.every((p) => Math.hypot(p.x - x, p.z - z) > HALF + 0.1 + d) && P.sites.every((s) => Math.hypot(s.x - x, s.z - z) > 0.92 + d + (d === 0.33 ? 0.17 : 0) && !(Math.abs(s.x - x) < 0.72 + d && z > s.z - 1.9 && z < s.z + 1.3)) && !(Math.abs(x - P.fame.x) < 2.3 + d && Math.abs(z - P.fame.z) < 1.5 + d) && spots.every((q) => Math.hypot(q[0] - x, q[1] - z) > (d + q[2]) * 0.95);
+    const open = (x, z) => roadPts.every((p) => Math.abs(p.x - x) > 0.95 || p.z > z || p.z < z - 1.75);
     const level = (x, z, d) => { const h = P.height(x, z); return [[d, 0], [-d, 0], [0, d], [0, -d]].every(([a, b]) => P.height(x + a, z + b) === h) ? h : null; };
-    // Lou, Rosie and Max wait by the medals; Sam reads near the start; Smiley has the best seat
+    // Lou, Rosie and Max wait by the medals; Sam is near the start
     [['lou', 12], ['rosie', 24], ['max', 36], ['sam', 3]].forEach(([id, n]) => {
       const p = P.road(n - 0.5); let best = null;
-      for (let i = 0; i < 900; i++) { const a = r() * TAU, d = 0.86 + r() * 1.9, x = p.x + Math.cos(a) * d, z = p.z + Math.sin(a) * d; if (Math.abs(x) > P.halfW - 0.5 || z > P.front - 0.42 || z < P.back + 0.4) continue; const y = level(x, z, 0.36); if (y == null || !clear(x, z, 0.34)) continue; if (!best || d < best[3]) best = [x, y, z, d]; }
+      for (let i = 0; i < 6000; i++) { const a = r() * TAU, d = 0.86 + r() * 3.6, x = p.x + Math.cos(a) * d, z = p.z + Math.sin(a) * d; if (Math.abs(x) > P.halfW - 0.55 || z > P.front - 0.36 || z < P.back + 0.7) continue; const y = level(x, z, 0.34); if (y == null || !clear(x, z, 0.33) || !open(x, z)) continue; if (!best || d < best[3]) best = [x, y, z, d]; }
       if (!best) return;
-      const f = friend(id); f.position.set(best[0], best[1], best[2]); f.scale.setScalar(1.12); world.add(f); spots.push([best[0], best[2], 0.42]); pals.push({ g: f, y: best[1], id, n, v: 0, h: 0, k: 1, vk: 0 });
+      const sh = blob(0.44); sh.position.set(best[0], best[1] + 0.012, best[2]); world.add(sh);
+      spots.push([best[0], best[2], 0.75]); pals.push({ id, n, at: { x: best[0], y: best[2], h: best[1] } });
     });
-    const trees = [], bushes = [], flowers = [], stones = [];
-    for (let i = 0; i < 5200; i++) {
-      const kind = i < 2600 ? trees : i < 3600 ? bushes : i < 4000 ? stones : flowers, d = kind === trees ? 0.27 + r() * 0.1 : kind === bushes ? 0.17 : 0.09, m = 0.32;
-      if (kind.length >= (kind === trees ? 24 : kind === bushes ? 16 : kind === stones ? 0 : 22)) continue;
+    // trees in the land's own colors, so they add depth and not noise
+    const trees = [], stars = [];
+    for (let i = 0; i < 4200; i++) {
+      const kind = i < 3200 ? trees : stars, d = kind === trees ? 0.24 + r() * 0.12 : 0.13, m = 0.3;
+      if (kind.length >= (kind === trees ? 20 : 10)) continue;
       const x = lerp(-P.halfW + m, P.halfW - m, r()), z = lerp(P.back + m, P.front - m, r()), y = level(x, z, d + 0.04);
-      if (y == null || !clear(x, z, d)) continue;
+      if (y == null || !clear(x, z, d) || !offPath(x, z)) continue;
       spots.push([x, z, d]); kind.push([x, y, z, d, r(), Math.round(y / STEP)]);
     }
     const o = new Object3D(), many = (geo, mat, list, put, tint) => { const im = new InstancedMesh(geo, mat, list.length); list.forEach((t, i) => { put(o, t, i); o.updateMatrix(); im.setMatrixAt(i, o.matrix); if (tint) im.setColorAt(i, new Color(tint(t, i))); }); im.castShadow = true; im.receiveShadow = true; world.add(im); return im; };
-    const leaf = paint('#ffffff', { roughness: 0.75 }), GREEN = ['#3f9e4a', '#57b14c', '#2f8f5b', '#6dbb45'], FALL = ['#f0a030', '#e8743b', '#5aa858', '#f3c13a'], DUSK = ['#7d6fd6', '#a57be0', '#5f7fd8', '#d77fc4'];
-    const pal = (t) => { const k = t[5] / P.rows, list = k < 0.45 ? GREEN : k < 0.72 ? FALL : DUSK; return list[Math.floor(t[4] * list.length)]; };
-    const round = trees.filter((t) => t[4] < 0.6), pine = trees.filter((t) => t[4] >= 0.6);
-    many(new CylinderGeometry(0.035, 0.05, 0.3, 8), paint('#8a5a34', { roughness: 0.9 }), trees, (q, t) => { q.position.set(t[0], t[1] + 0.13, t[2]); q.rotation.set(0, 0, 0); q.scale.setScalar(1); });
-    const blob = new IcosahedronGeometry(1, 3);
-    [[0, 0.44, 0, 1], [0.5, 0.36, 0.25, 0.68], [-0.5, 0.38, 0.1, 0.62], [0.05, 0.68, -0.05, 0.66]].forEach(([dx, dy, dz, k]) => many(blob, leaf, round, (q, t) => { q.position.set(t[0] + dx * t[3], t[1] + dy * (0.75 + t[3]), t[2] + dz * t[3]); q.scale.setScalar(t[3] * k); q.rotation.set(0, t[4] * 6, 0); }, pal));
-    [[0.3, 1.0], [0.5, 0.78], [0.68, 0.52]].forEach(([y, k]) => many(new ConeGeometry(1, 1.25, 14), leaf, pine, (q, t) => { q.position.set(t[0], t[1] + y * 1.02, t[2]); q.scale.set(t[3] * k * 0.98, t[3] * 0.95, t[3] * k * 0.98); }, pal));
-    [[0, 0.07, 0, 1], [0.8, 0.05, 0.2, 0.72], [-0.75, 0.05, 0.1, 0.66]].forEach(([dx, dy, dz, k]) => many(blob, leaf, bushes, (q, t) => { q.position.set(t[0] + dx * 0.12, t[1] + dy, t[2] + dz * 0.12); q.scale.set(0.13 * k, 0.115 * k, 0.13 * k); }, pal));
-    const bloom = ['#ffffff', '#ffe04a', '#ff7fa8', '#ff9d3c', '#b98cff'];
-    many(new SphereGeometry(0.075, 12, 8), paint('#ffffff', { roughness: 0.6 }), flowers, (q, t) => { q.position.set(t[0], t[1] + 0.045, t[2]); q.scale.set(1, 0.7, 1); q.rotation.set(0, 0, 0); }, (t) => bloom[Math.floor(t[4] * bloom.length)]);
+    const leaf = gloss('#ffffff', { roughness: 0.5, clearcoat: 0.25 }), pal = (t) => tone(t[5]).lerp(new Color(['#8f8bff', '#5f7bff', '#a77bf5'][Math.floor(t[4] * 3)]), 0.55);
+    many(new CylinderGeometry(0.035, 0.05, 0.3, 8), paint('#231f6b', { roughness: 0.9 }), trees, (q, t) => { q.position.set(t[0], t[1] + 0.13, t[2]); q.rotation.set(0, 0, 0); q.scale.setScalar(1); });
+    [[0.34, 1.0], [0.56, 0.78], [0.76, 0.52]].forEach(([y, k]) => many(new ConeGeometry(1, 1.25, 20), leaf, trees, (q, t) => { q.position.set(t[0], t[1] + y * 1.02, t[2]); q.scale.set(t[3] * k * 0.98, t[3] * 0.95, t[3] * k * 0.98); }, pal));
+    const s4 = new Shape(); for (let q = 0; q < 8; q++) { const a = (q * Math.PI) / 4 + Math.PI / 2, d = q % 2 ? 0.055 : 0.2; s4[q ? 'lineTo' : 'moveTo'](Math.cos(a) * d, Math.sin(a) * d); } s4.closePath();
+    const sg = new ExtrudeGeometry(s4, { depth: 0.04, bevelEnabled: true, bevelThickness: 0.02, bevelSize: 0.02, bevelSegments: 2 });
+    many(sg, metal('#ffc52e'), stars, (q, t) => { q.position.set(t[0], t[1] + 0.22, t[2]); q.scale.setScalar(0.8 + t[4] * 0.5); q.rotation.set(-0.45, (t[4] - 0.5) * 0.8, (t[4] - 0.5) * 0.5); });
   }
-
-  { const f = friend('smiley'); f.position.set(1.62, P.fame.y + 0.32, P.fame.z + 0.1); f.scale.setScalar(1.3); world.add(f); pals.push({ g: f, y: P.fame.y + 0.32, id: 'smiley', n: 48, v: 0, h: 0, k: 1, vk: 0 }); }
-  /** a little jump. They squash when they land. */
-  const cheer = (p, v = 3.2) => { if (!reduced && p.h <= 0) { p.v = v; p.h = 0.001; wake(1300); } };
-  /* the player's piece */
-  const man = new Group(), figure = new Group(); man.add(figure); world.add(man);
-  let pieceId = null;
-  function piece(id, base) {
-    if (id === pieceId) return;
-    pieceId = id;
-    figure.clear();
-    const m = MODELS[id]();
-    if (id === 'pawn') m.scale.setScalar(0.92);
-    else { m.scale.multiplyScalar(0.66); m.position.set(m.position.x * 0.66, 0.15, 0); const b = rod(0.42, 0.46, 0.15, gloss(base), 0, 0.075, 0, 48); figure.add(b); }
-    figure.add(m); wake(400);
-  }
+  const manShade = blob(0.52); world.add(manShade);
 
   /* ------------------------------------------------------------ the camera: the whole board, as wide as the space allows */
-  let W = 0, H = 0, focal = 0, aim = new Vector3(), dist = 0, drift = [0, 0], driftTo = [0, 0], push = 0, pushTo = 0;
+  let W = 0, H = 0, full = 0, crop = 0, focal = 0, aim = new Vector3(), dist = 0, drift = [0, 0], driftTo = [0, 0], push = 0, pushTo = 0;
+  const mid = { x: 0, y: 0, set: false };
   const PITCH = 0.85, box = [];
   for (const x of [-1, 1]) { box.push([x * (P.halfW + 0.25), -0.6, P.front + 0.25], [x * (P.halfW + 0.25), -0.6, P.back - 0.25], [x * P.halfW, P.fame.y + (0.2), P.back]); }
   box.push([0, P.fame.y + 2.75, P.fame.z - 0.45], [1.55, P.fame.y + 1.95, P.fame.z - 0.6]);
   function look() {
-    const yaw = drift[0] * 0.05, pitch = PITCH + drift[1] * 0.025, d = dist * (1 - push * 0.05);
+    const yaw = drift[0] * 0.05, pitch = PITCH + drift[1] * 0.025, d = dist;
     camera.position.set(aim.x + Math.sin(yaw) * Math.cos(pitch) * d, aim.y + Math.sin(pitch) * d, aim.z + Math.cos(yaw) * Math.cos(pitch) * d);
     camera.lookAt(aim);
   }
   const v = new Vector3(), toPx = (x, y, z) => { v.set(x, y, z).project(camera); return [((v.x + 1) / 2) * W, ((1 - v.y) / 2) * H]; };
+  /** what part of the picture to show: all of it, or a closer look around the piece, never past the edges */
+  function zoom(dt) {
+    camera.setViewOffset(W, full, 0, crop, W, H); camera.updateMatrixWorld();
+    const [x, y] = toPx(at.x, at.h + 0.5, at.y);
+    if (!mid.set) { mid.x = x; mid.y = y; mid.set = true; } else { const k = Math.min(1, dt * 7); mid.x += (x - mid.x) * k; mid.y += (y - mid.y) * k; }
+    if (push < 0.002) return;
+    const z = 1 + smooth(push) * (wide ? 0.9 : 0.45), w = W / z, h = H / z;
+    camera.setViewOffset(W, full, clamp(mid.x - w / 2, 0, W - w), crop + clamp(mid.y - h / 2, 0, H - h), w, h);
+  }
   /** as wide as `width`, or narrower if that keeps the whole board within `most` pixels of height */
   function resize(width, most) {
     fit(width);
@@ -511,9 +402,9 @@ export function create(host, { sets, icon, reduced = false, most = 0, onReady } 
     const spread = () => { camera.clearViewOffset(); camera.aspect = W / H; camera.fov = (2 * Math.atan(H / 2 / focal) * 180) / Math.PI; camera.updateProjectionMatrix(); look(); camera.updateMatrixWorld(); return box.map((b) => toPx(...b)); };
     let lo = 8, hi = 160;
     for (let i = 0; i < 24; i++) { dist = (lo + hi) / 2; const xs = spread().map((p) => p[0]); const pad = Math.max(6, W * 0.018); if (Math.max(...xs) > W - pad || Math.min(...xs) < pad) lo = dist; else hi = dist; }
-    const ys = spread().map((p) => p[1]), top = Math.min(...ys) - 14, tall = Math.ceil(Math.max(...ys) - top + 20), full = H;
-    camera.setViewOffset(W, full, 0, top, W, tall);
-    H = tall;
+    const ys = spread().map((p) => p[1]), top = Math.min(...ys) - 14, tall = Math.ceil(Math.max(...ys) - top + 20);
+    full = H; crop = top; H = tall; mid.set = false;
+    camera.setViewOffset(W, full, 0, crop, W, H);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.setSize(W, H, false);
     canvas.style.width = `${W}px`; canvas.style.height = `${H}px`;
@@ -534,37 +425,35 @@ export function create(host, { sets, icon, reduced = false, most = 0, onReady } 
     const t = tiles[n];
     if (t.lit === on) return;
     t.lit = on; t.body.material = on ? t.on : t.off;
-    if (t.mark.isMesh) t.mark.material.opacity = on ? 1 : 0.55;
+    if (t.coin) { t.mark.material.map = on ? t.coin : t.stamp; if (soft) t.pop = performance.now(); }
     if (soft) t.vd = -2.4;
   }
   function build(k, have, soft) {
     const s = sites[k], done = have === 4;
-    if (s.some !== have) { s.some = have; s.pips.forEach((p, i) => { p.material.color.set(i < have ? '#ffd91c' : '#cfc6bd'); }); }
+    if (s.some !== have) { s.some = have; s.pips.forEach((p, i) => { p.material.color.set(i < have ? '#ffd91c' : '#23226e'); p.material.emissive.set(i < have ? '#a86a00' : '#000000'); }); }
     if (s.built === done) return;
     s.built = done;
-    s.parts.forEach(([o, m, nap]) => { o.material = done ? m : nap; });
-    s.faces.forEach((f) => { f.material.map = expression(done ? 'awake' : 'asleep', f.material.userData.ink); });
-    s.base.material = done ? s.baseOn : s.baseOff;
+    if (s.card.art) s.card.front.map = done ? s.card.art : s.card.dim; s.card.core.color.copy(done ? CARD_ON : CARD_OFF);
+    s.base.material = done ? s.baseOn : s.baseOff; s.rim.material = done ? s.rimOn : s.rimOff;
     if (soft && done) { s.pop = performance.now(); burst(s); }
   }
   /** p points: which tiles are lit and which landmarks are painted */
   function settle(space, all, soft) {
     for (let n = 1; n <= SPACES; n++) light(n, all || n <= space, soft && n === space);
     for (let k = 0; k < 12; k++) build(k, all ? 4 : clamp(space - k * 4, 0, 4), soft);
-    cupParts.forEach(([o, m]) => { o.material = all ? m : drowsy(m); });
     wake(soft ? 900 : 200);
   }
   const foot = (n) => { const p = P.road(n ? n - 0.5 : -0.62); return { x: p.x, y: p.z, h: p.y + (n && MEDAL[n] ? 0.29 : 0.163), n }; };
   let at = foot(0);
-  function stand(p, z, s, lean = 0) {
+  /** the piece is over p, z above it: its shadow, and what the camera follows */
+  function stand(p, z) {
     at = p;
-    man.position.set(p.x, p.h + z / 30, p.y);
-    const k = (wide ? 0.92 : 0.86);
-    figure.scale.set(k / Math.sqrt(s), k * s, k / Math.sqrt(s));
-    figure.rotation.z = (-lean * Math.PI) / 180;
+    manShade.position.set(p.x, p.h + 0.02, p.y); manShade.scale.setScalar(Math.max(0.45, 1 - z / 90)); manShade.material.opacity = Math.max(0.3, 1 - z / 70);
     wake(120);
   }
-  const hitTile = (n) => { if (tiles[n]) { tiles[n].vd = -3.4; wake(900); } pals.forEach((p) => { if (p.n === n) { cheer(p, 4.4); setTimeout(() => cheer(p, 3.6), 800); } else if (Math.abs(p.n - n) < 4) cheer(p, 2.4); }); if (MEDAL[n]) pals.forEach((p, i) => setTimeout(() => cheer(p, 3.8), 150 + i * 90)); };
+  /** where something standing at p, z pixels-ish up, is on the canvas, and how many pixels a unit is there */
+  function px(p, z = 0) { const [x, y] = toPx(p.x, p.h + z / 30, p.y); v.set(p.x, p.h, p.y).applyMatrix4(camera.matrixWorldInverse); return { x, y, k: (focal / -v.z) * (W / camera.view.width) }; }
+  const hitTile = (n) => { if (tiles[n]) { tiles[n].vd = -3.4; wake(900); } };
 
   /* sparks when something is finished */
   const sparks = new InstancedMesh(new IcosahedronGeometry(0.06, 0), new MeshBasicMaterial({ color: '#ffffff' }), 60), bits = [];
@@ -579,18 +468,19 @@ export function create(host, { sets, icon, reduced = false, most = 0, onReady } 
   /* how each finished landmark moves */
   const wave = (t, turns) => Math.sin(t * TAU * turns) * (1 - t);
   const ACTS = {
-    medal: [1.5, (s, t) => { s.model.rotation.y = smooth(t) * TAU; }], grin: [1.1, (s, t) => { const j = Math.abs(Math.sin(t * TAU)) * (1 - t * 0.5); s.model.position.y = j * 0.5; s.model.scale.set(1 - j * 0.05, 1 + j * 0.08, 1 - j * 0.05); s.model.rotation.z = wave(t, 1) * 0.3; }],
-    books: [1.0, (s, t) => { s.model.children.forEach((b, i) => { b.position.y = [0, 0.27, 0.5, 0.75][i] + Math.max(0, Math.sin(clamp(t * 1.5 - i * 0.12, 0, 1) * Math.PI)) * 0.13 * (i + 1); }); }],
-    shoe: [1.2, (s, t) => { const j = Math.abs(Math.sin(t * TAU * 1.5)) * (1 - t); s.model.position.set(Math.sin(t * Math.PI) * 0.22, j * 0.34, 0); s.model.rotation.z = wave(t, 1.5) * 0.35; }],
-    money: [1.3, (s, t) => { const c = s.named.coin; c.position.y = 0.8 + Math.sin(t * Math.PI) * 0.7; c.rotation.z = smooth(t) * TAU * 2; const st = s.model.children[s.model.children.length - 1]; st.visible = t >= 1 || t <= 0; }],
-    mountain: [1.8, (s, t) => { s.named.cloud.position.x = 0.34 + Math.sin(t * TAU) * -0.5; }], apple: [1.2, (s, t) => { s.model.rotation.z = wave(t, 2) * 0.32; }], bell: [1.9, (s, t) => { s.named.swing.rotation.z = wave(t, 3.5) * 0.62; }],
-    hugface: [1.4, (s, t) => { const b = 1 + Math.abs(Math.sin(t * TAU)) * 0.35 * (1 - t); s.named.heart.scale.setScalar(b); s.named.heart.position.y = 1.2 + Math.sin(t * Math.PI) * 0.2; s.model.rotation.z = wave(t, 1.5) * 0.09; }], globe: [2.0, (s, t) => { s.named.spin.rotation.y = -1.0 + smooth(t) * TAU; }],
-    heart: [1.2, (s, t) => { s.model.scale.setScalar(1 + Math.max(0, Math.sin(t * TAU * 2)) * 0.2 * (1 - t * 0.6)); }], bolt: [0.9, (s, t) => { s.model.position.y = Math.abs(Math.sin(t * TAU)) * 0.3 * (1 - t); s.model.children[0].material.emissiveIntensity = 0.16 + Math.max(0, Math.sin(t * TAU * 3)) * 0.9 * (1 - t); }],
+    medal: [1.5, (m, t) => { m.rotation.y = smooth(t) * TAU; }], globe: [1.7, (m, t) => { m.rotation.y = smooth(t) * TAU; }],
+    grin: [1.1, (m, t) => { const j = Math.abs(Math.sin(t * TAU)) * (1 - t * 0.5); m.position.y = j * 0.5; m.scale.set(1 - j * 0.05, 1 + j * 0.08, 1); m.rotation.z = wave(t, 1) * 0.3; }],
+    books: [1.0, (m, t) => { const j = Math.sin(t * Math.PI * 3) * (1 - t); m.scale.set(1 - j * 0.1, 1 + j * 0.16, 1); m.rotation.z = j * 0.06; }],
+    shoe: [1.2, (m, t) => { const j = Math.abs(Math.sin(t * TAU * 1.5)) * (1 - t); m.position.x = Math.sin(t * Math.PI) * 0.2; m.position.y = j * 0.34; m.rotation.z = wave(t, 1.5) * 0.35; }],
+    money: [1.5, (m, t) => { m.position.y = Math.sin(t * Math.PI) * 0.55; m.scale.x = 1 - Math.abs(Math.sin(t * TAU * 2)) * 0.2 * (1 - t * t); }],
+    mountain: [1.0, (m, t) => { const j = Math.sin(t * Math.PI * 3) * (1 - t); m.scale.set(1 - j * 0.07, 1 + j * 0.18, 1); }],
+    apple: [1.2, (m, t) => { m.rotation.z = wave(t, 2) * 0.32; }], bell: [1.7, (m, t) => { m.rotation.z = wave(t, 3.5) * 0.4; }], hugface: [1.4, (m, t) => { m.rotation.z = wave(t, 1.5) * 0.2; m.scale.setScalar(1 + Math.sin(t * Math.PI) * 0.1); }],
+    heart: [1.2, (m, t) => { m.scale.setScalar(1 + Math.max(0, Math.sin(t * TAU * 2)) * 0.2 * (1 - t * 0.6)); }], bolt: [0.9, (m, t) => { m.position.y = Math.abs(Math.sin(t * TAU)) * 0.34 * (1 - t); m.rotation.z = wave(t, 3) * 0.2; }],
   };
   function perform(k) { const s = sites[k]; if (!s || !s.built || s.act != null || reduced) return; s.act = 0; wake(2200); }
 
   /* ------------------------------------------------------------ frames, only while something is moving */
-  let raf = 0, until = 0, last = 0, dead = false;
+  let raf = 0, until = 0, last = 0;
   function wake(ms) { until = Math.max(until, performance.now() + ms); if (!raf && !dead) { last = 0; raf = requestAnimationFrame(frame); } }
   const o = new Object3D();
   function frame(now) {
@@ -605,32 +495,26 @@ export function create(host, { sets, icon, reduced = false, most = 0, onReady } 
       let y = t.dip;
       if (enter != null) { const q = clamp((now - enter - 180 - n * 13) / 420, 0, 1); y += (1 - outBack(q, 1.5)) * 1.5; t.g.visible = q > 0; if (q < 1) busy = true; }
       t.g.position.y = y;
+      if (t.pop) { const q = (now - t.pop) / 420; t.mark.scale.setScalar(q >= 1 ? 1 : Math.max(0.01, outBack(q, 3))); if (q >= 1) t.pop = 0; else busy = true; }
     }
     sites.forEach((s, k) => {
       let g = 1;
       if (enter != null) { const q = clamp((now - enter - 360 - k * 55) / 520, 0, 1); g = Math.max(0.001, outBack(q, 2.2)); if (q < 1) busy = true; }
       if (s.pop != null) { const q = (now - s.pop) / 700; if (q >= 1) s.pop = null; else { busy = true; g *= q < 0.16 ? 1 - (q / 0.16) * 0.4 : 0.6 + 0.4 * outBack((q - 0.16) / 0.84, 4.2); } }
       s.stand.scale.setScalar(s.size * g);
-      if (s.act != null) { const [len, fn] = ACTS[s.icon]; s.act = Math.min(1, s.act + dt / len); fn(s, s.act); busy = true; if (s.act >= 1) { s.model.rotation.copy(s.rest); s.act = null; } }
+      if (s.act != null) { const [len, fn] = ACTS[s.icon]; s.act = Math.min(1, s.act + dt / len); fn(s.model, s.act); busy = true; if (s.act >= 1) { s.model.rotation.set(-0.4, 0, 0); s.model.position.set(0, 0, 0.12); s.model.scale.setScalar(1); s.act = null; } }
     });
-    pals.forEach((p, i) => {
-      if (p.h > 0) { p.v -= 13 * dt; p.h += p.v * dt; if (p.h <= 0) { p.h = 0; p.vk = p.v * 0.9; p.v = 0; } busy = true; }
-      if (p.vk || p.k !== 1) { p.vk += ((1 - p.k) * 330 - p.vk * 13) * dt; p.k += p.vk * dt; if (Math.abs(p.k - 1) < 0.002 && Math.abs(p.vk) < 0.03) { p.k = 1; p.vk = 0; } else busy = true; }
-      const s = (p.id === 'smiley' ? 1.3 : 1.12) * (enter != null ? Math.max(0.001, outBack(clamp((now - enter - 950 - i * 70) / 420, 0, 1), 2.4)) : 1);
-      p.g.position.y = p.y + p.h; p.g.scale.set(s / Math.sqrt(p.k), s * p.k, s / Math.sqrt(p.k));
-      const to = clamp(Math.atan2(man.position.x - p.g.position.x, 7), -0.55, 0.55); // they watch your piece
-      p.g.rotation.y += (to - p.g.rotation.y) * Math.min(1, dt * 6);
-    });
-    if (enter != null) { const q = clamp((now - enter - 900) / 600, 0, 1); cup.scale.setScalar(1.08 * Math.max(0.001, outBack(q, 2))); man.scale.setScalar(Math.max(0.001, outBack(clamp((now - enter - 700) / 420, 0, 1), 2.4))); if (now - enter > 1700) { enter = null; man.scale.setScalar(1); } busy = true; }
+    if (enter != null) { const q = clamp((now - enter - 900) / 600, 0, 1); cup.scale.setScalar(1.08 * Math.max(0.001, outBack(q, 2))); if (now - enter > 1700) enter = null; busy = true; }
     for (let i = 0; i < 2; i++) { drift[i] += (driftTo[i] - drift[i]) * Math.min(1, dt * 5); if (Math.abs(driftTo[i] - drift[i]) > 0.002) busy = true; }
-    push += (pushTo - push) * Math.min(1, dt * 4); if (Math.abs(pushTo - push) > 0.003) busy = true;
+    push += (pushTo - push) * Math.min(1, dt * 2.6); if (Math.abs(pushTo - push) > 0.003) busy = true; else push = pushTo;
     for (let i = bits.length - 1; i >= 0; i--) { const b = bits[i]; b.t += dt; if (b.t > 1) { bits.splice(i, 1); continue; } b.vy -= 7.5 * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt; }
     sparks.count = bits.length;
     bits.forEach((b, i) => { o.position.set(b.x, b.y, b.z); o.scale.setScalar((1 - b.t) * 1.3); o.rotation.set(b.t * 6, b.t * 4, 0); o.updateMatrix(); sparks.setMatrixAt(i, o.matrix); sparks.setColorAt(i, b.c); });
     if (bits.length) { busy = true; sparks.instanceMatrix.needsUpdate = true; if (sparks.instanceColor) sparks.instanceColor.needsUpdate = true; }
-    look();
+    look(); zoom(dt); camera.updateMatrixWorld();
     renderer.shadowMap.needsUpdate = true;
     renderer.render(scene, camera);
+    if (api.onframe) api.onframe();
     if (busy) raf = requestAnimationFrame(frame); else last = 0;
   }
 
@@ -643,11 +527,11 @@ export function create(host, { sets, icon, reduced = false, most = 0, onReady } 
     return h ? h.object.userData.k : null;
   }
   /** where a space is on the canvas, in pixels. up: how far above the tile */
-  const spot = (n, up = 0) => { const f = foot(n), [x, y] = toPx(f.x, f.h + up, f.y); return { x, y }; };
+  const spot = (n) => px(foot(n));
 
   // lettering waits for the deck's own typeface
   const lettered = (document.fonts ? Promise.race([Promise.all([document.fonts.load("400 60px 'Anton'"), document.fonts.load("800 60px 'Archivo'")]), new Promise((r) => setTimeout(r, 900))]).catch(() => {}) : Promise.resolve()).then(() => {
-    startTop.material.map = words('START', 92, '#23246a', 256, 256); startTop.material.needsUpdate = true;
+    startTop.material.map = words('START', 88, '#23246a', 256, 256); startTop.material.needsUpdate = true;
     hallSign.material.map = words('HALL OF FAME', 104, '#23246a', 820, 128); hallSign.material.needsUpdate = true;
     hallSign.rotation.x = -Math.PI / 2 + 0.0; hallSign.position.set(0, 0.325, 0.66); hall.add(hallSign);
     sites.forEach((s) => {
@@ -655,17 +539,18 @@ export function create(host, { sets, icon, reduced = false, most = 0, onReady } 
       s.sign.rotation.x = -PITCH * 0.72; s.sign.position.set(0, 0.2, 1.0); s.sign.renderOrder = 3; s.g.add(s.sign);
     });
   });
-  const ready = Promise.all([printed, lettered]).then(() => { renderer.compile(scene, camera); wake(200); if (onReady) onReady(); });
+  const ready = Promise.all([printed, lettered, ...sites.map((s) => s.pictured)]).then(() => { renderer.compile(scene, camera); wake(200); if (onReady) onReady(); });
 
   resize(host.clientWidth, most);
   stand(at, 0, 1);
-  return {
-    canvas, resize, wide, settle, stand, foot, spot, piece, pick, perform, ready, hit: hitTile, chatter() { cheer(pals[Math.floor(Math.random() * pals.length)], 1.8 + Math.random()); },
+  Object.assign(api, {
+    canvas, resize, wide, settle, stand, foot, spot, px, pals, pick, perform, ready, hit: hitTile,
     get width() { return W; }, get height() { return H; },
     built: () => sites.map((s, k) => (s.built ? k : -1)).filter((k) => k >= 0), lit: () => tiles.filter((t) => t && t.lit).length,
     enter() { if (reduced) return; enter = performance.now(); tiles.forEach((t) => { if (t) t.g.visible = false; }); wake(1900); },
     /** the camera leans a little with the pointer, and closer while the piece is moving */
     drift(x, y) { if (reduced) return; driftTo = [x, y]; wake(100); }, near(on) { if (reduced) return; pushTo = on ? 1 : 0; wake(600); },
-    dispose() { dead = true; cancelAnimationFrame(raf); naps.forEach((m) => m.dispose()); scene.traverse((q) => { if (q.geometry) q.geometry.dispose(); const m = q.material; if (m) (Array.isArray(m) ? m : [m]).forEach((k) => { if (k.map) k.map.dispose(); k.dispose(); }); }); env.dispose(); renderer.dispose(); renderer.forceContextLoss(); canvas.remove(); },
-  };
+    dispose() { dead = true; cancelAnimationFrame(raf); blobTex = null; scene.traverse((q) => { if (q.geometry) q.geometry.dispose(); const m = q.material; if (m) (Array.isArray(m) ? m : [m]).forEach((k) => { if (k.map) k.map.dispose(); k.dispose(); }); }); sites.forEach((q) => { if (q.card.art) { q.card.art.dispose(); q.card.dim.dispose(); } }); env.dispose(); renderer.dispose(); renderer.forceContextLoss(); canvas.remove(); },
+  });
+  return api;
 }

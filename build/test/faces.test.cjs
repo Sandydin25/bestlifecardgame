@@ -22,7 +22,7 @@ async function visit(t, url, options = {}) {
   return page;
 }
 const MOODS = ['idle', 'thinking', 'asking', 'wink', 'happy', 'oops', 'celebrate', 'gg', 'surprised', 'sad', 'worried', 'smug', 'keen', 'love', 'dizzy', 'sleep'];
-const SKINS = ['smiley', 'sam', 'rosie', 'max', 'lou', 'gentle', 'classic', 'sharp', 'chill', 'clever', 'master', 'draw'];
+const SKINS = ['smiley', 'sam', 'rosie', 'max', 'lou', 'gentle', 'classic', 'sharp', 'chill', 'clever', 'master', 'draw', 'dealer', 'smiley-band', 'smiley-shades', 'smiley-party', 'smiley-top', 'smiley-hearts', 'smiley-cap', 'smiley-crown'];
 
 test('every character can hold every mood, keeping its shape', async (t) => {
   const page = await visit(t, '/onguard/');
@@ -33,6 +33,24 @@ test('every character can hold every mood, keeping its shape', async (t) => {
   assert.equal(await page.locator('#all bl-face svg').count(), SKINS.length * MOODS.length);
   assert.deepEqual(bad, []);
   assert.deepEqual(page.errors, []);
+});
+
+test('glasses sit on the eyes, whichever way the head is turned', async (t) => {
+  const page = await visit(t, '/');
+  const off = await page.evaluate(async () => {
+    const out = [];
+    for (const skin of ['sam', 'clever']) for (const [yaw, pitch] of [[0, 0], [26, 8], [-26, -12], [0, 14]]) {
+      const f = document.createElement('bl-face');
+      f.setAttribute('skin', skin); f.style.width = '200px';
+      document.body.append(f);
+      f.v.yaw = yaw; f.v.pitch = pitch; f.paint();
+      const at = (el) => el.getAttribute('transform').match(/translate\(([-\d.]+) ([-\d.]+)\)/).slice(1).map(Number);
+      for (const [eye, lens] of [['el', 'll'], ['er', 'lr']]) { const a = at(f.el[eye]), b = at(f.el[lens]); out.push(Math.hypot(a[0] - b[0], a[1] - b[1])); }
+      f.remove();
+    }
+    return Math.max(...out);
+  });
+  assert.ok(off < 0.5, `a lens is ${off} away from its eye`);
 });
 
 test('changing who it is doesn’t squash a face', async (t) => {

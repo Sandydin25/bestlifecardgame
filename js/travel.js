@@ -316,7 +316,7 @@ html.tv-same #title .menu>:nth-child(2){--k:1}html.tv-same #title .menu>:nth-chi
     setTimeout(() => { if (going === c) tint(GROUND[to]); }, 260);
     const rest = Math.max(...still.map((a) => { const t = a.effect.getComputedTiming(); return t.endTime; }));
     // leave from a still picture, once it has really been drawn
-    Promise.race([Promise.all(still.map((a) => a.finished)), wait(rest + 250)]).then(() => frames(2)).then(() => {
+    Promise.race([Promise.all(still.map((a) => a.finished)), wait(rest + 250)]).then(() => Promise.race([frames(2), wait(200)])).then(() => { // a tab nobody is looking at draws no frames
       if (going !== c) return;
       location.href = url;
       setTimeout(() => { if (going === c) clear(); }, 9000); // never got there
@@ -375,7 +375,7 @@ html.tv-same #title .menu>:nth-child(2){--k:1}html.tv-same #title .menu>:nth-chi
       // the drawn title sits exactly on the real one: fade it so no pixel jumps
       if (!calm.matches) await anim(c, [{ opacity: 1 }, { opacity: 0 }], { duration: 110, easing: 'linear' }).finished.catch(() => {});
       c.remove();
-      going = null;
+      if (going === c) going = null; // unless another game was picked during that fade
     });
   }
 

@@ -127,23 +127,18 @@
     change((s) => { s.days[today()] = 1; });
     return true;
   }
-  /* ------------------------------------------------------------ pieces: the deck's icons as cardboard standees */
-  const PIECES = [
-    { id: 'pawn', name: 'Classic pawn', base: '#e0a800', how: 'Yours from the start', open: () => true },
-    { id: 'shoe', name: 'Sneaker', base: '#3e9d37', how: '3-day streak', open: (t) => t.streak.best >= 3 },
-    { id: 'apple', name: 'Apple', base: '#c0281c', how: '7-day streak', open: (t) => t.streak.best >= 7 },
-    { id: 'globe', name: 'Globe', base: '#2a6fb8', how: '14-day streak', open: (t) => t.streak.best >= 14 },
-    { id: 'bolt', name: 'Lightning bolt', base: '#b4174c', how: '30-day streak', open: (t) => t.streak.best >= 30 },
-    { id: 'heart', name: 'Heart', base: '#c6509a', how: 'Beat another player', open: (t) => t.friends >= 1 },
-    { id: 'grin', name: 'Smiley', base: '#f68a0c', how: 'Beat Smiley 10 times', open: (t) => t.smiley.w >= 10 },
-    { id: 'medal', name: 'Medal', base: '#2f3597', how: 'Reach the Hall of Fame', open: (t) => t.points >= SPACES },
+  /* ------------------------------------------------------------ the piece is Smiley. What you unlock is what Smiley wears. */
+  const LOOKS = [ // the ids are what earlier versions saved
+    { id: 'pawn', name: 'Just Smiley', skin: 'smiley', how: 'Yours from the start', open: () => true },
+    { id: 'shoe', name: 'Headband', skin: 'smiley-band', how: '3-day streak', open: (t) => t.streak.best >= 3 },
+    { id: 'apple', name: 'Shades', skin: 'smiley-shades', how: '7-day streak', open: (t) => t.streak.best >= 7 },
+    { id: 'globe', name: 'Party hat', skin: 'smiley-party', how: '14-day streak', open: (t) => t.streak.best >= 14 },
+    { id: 'bolt', name: 'Top hat', skin: 'smiley-top', how: '30-day streak', open: (t) => t.streak.best >= 30 },
+    { id: 'heart', name: 'Love glasses', skin: 'smiley-hearts', how: 'Beat another player', open: (t) => t.friends >= 1 },
+    { id: 'grin', name: 'Cap', skin: 'smiley-cap', how: 'Beat Smiley 10 times', open: (t) => t.smiley.w >= 10 },
+    { id: 'medal', name: 'Crown', skin: 'smiley-crown', how: 'Reach the Hall of Fame', open: (t) => t.points >= SPACES },
   ];
-  const pieceOf = (t) => { const p = PIECES.find((x) => x.id === t.piece); return p && p.open(t) ? p : PIECES[0]; };
-  const PAWN = `<path d="M0-41c5.800 0 10 4.300 10 9.600 0 3.300-1.600 5.900-4 7.600h1.600a2 2 0 0 1 0 4H5.300C5.600-13 7.800-8.500 12-5v4c0 2.600-24 2.600-24 0v-4c4.200-3.500 6.400-8 6.700-14.800h-2.300a2 2 0 0 1 0-4H-6c-2.400-1.700-4-4.300-4-7.600C-10-36.700-5.800-41 0-41Z" fill="#ffe31a" stroke="#8a6200" stroke-width="1.600"/><path d="M-5.500-34.500c.8-2 2.500-3.300 4.500-3.500" fill="none" stroke="#fff" stroke-width="2.400" stroke-linecap="round"/><path d="M4.800-19.800C5.200-13 7.400-8.500 11.300-5.200v3.700c-1.500 1.200-5 1.500-8 1.600C5-6 4.500-13 2.500-19.800Z" fill="#d99b00" opacity=".55"/>`;
-  /** drawn with its foot at 0,0 */
-  const pieceArt = (p) => (p.id === 'pawn' ? PAWN
-    : `<ellipse cy="1.500" rx="13" ry="5" fill="${p.base}"/><ellipse cy="1.500" rx="13" ry="5" fill="#000" opacity=".32"/><ellipse cy="-1.500" rx="13" ry="5" fill="${p.base}"/><image class="blp-stand" href="${BL.iconURI(p.id)}" x="-19" y="-40" width="38" height="38"/>`);
-  const pieceSVG = (p) => `<svg viewBox="-23 -44 46 52" aria-hidden="true">${pieceArt(p)}</svg>`;
+  const lookOf = (t) => { const p = LOOKS.find((x) => x.id === t.piece); return p && p.open(t) ? p : LOOKS[0]; };
 
   const METAL = { bronze: ['#ffd2a6', '#c9793a', '#7a3f14'], silver: ['#ffffff', '#b9c2d3', '#69738a'], gold: ['#fff6b0', '#ffc91f', '#9a6a00'], fame: ['#fff6b0', '#ffc91f', '#9a6a00'], start: ['#6d70c4', '#4a4ca6', '#23246a'] };
   const STAR = 'M0-1 .29-.4.95-.31.48.15.59.81 0 .5-.59.81-.48.15-.95-.31-.29-.4Z';
@@ -155,35 +150,32 @@
   const CUP = `<path d="M-15-52h-9c0 13 5 19 13 20M15-52h9c0 13-5 19-13 20" fill="none" stroke="#c98a00" stroke-width="5" stroke-linecap="round"/><path d="M-17-58h34c0 22-5 33-12 36v7h8v7h-26v-7h8v-7c-7-3-12-14-12-36Z" fill="#ffc91f" stroke="#8a6200" stroke-width="2" stroke-linejoin="round"/><path d="M-11-54c.5 14 2.500 22 6 27" fill="none" stroke="#fff6b0" stroke-width="4" stroke-linecap="round"/><path d="${STAR}" transform="translate(2 -42) scale(8)" fill="#a87200"/>`;
 
   /* ------------------------------------------------------------ the short track: win screens, menus, the daily visit
-     The whole stretch from the last medal to the next: twelve beads on a string, and your piece on its way. */
-  const BEAD = 27, bend = (i) => 42 + Math.sin(i * 0.78 - 0.5) * 5.5;
-  let strips = 0;
-  function trackSVG(t, at) {
-    const base = Math.floor(at / 12) * 12, id = `bls${++strips}`;
-    const foot = (p) => { const i = p - base; return { x: 22 + i * BEAD, y: bend(i) }; };
-    const medalAt = (p) => TIERS[(((p / 12) - 1) % 4) + 1].id;
-    let cord = `M${foot(base).x} ${foot(base).y}`;
-    for (let i = 0.25; i <= 12; i += 0.25) cord += `L${(22 + i * BEAD).toFixed(1)} ${bend(i).toFixed(1)}`;
-    const beads = [];
+     A flight of twelve steps from the last medal up to the next, in the colors of the cards they collect,
+     with Smiley climbing them. */
+  const STEP_W = 28.5, FROM_X = 34, DEEP = 101;
+  function stepsSVG(at) {
+    const base = Math.floor(at / 12) * 12, top = (i) => (i >= 12 ? 38 : 79 - i * 2.9);
+    const foot = (p) => { const i = p - base; return { x: i <= 0 ? 17 : i >= 12 ? 374 : FROM_X + (i - 0.5) * STEP_W, y: top(i) }; };
+    const medalAt = (p) => TIERS[(((p / 12) - 1) % 4) + 1].id, steps = [];
+    const block = (x, w, y, r) => `M${x} ${DEEP + 8}V${y + r}Q${x} ${y} ${x + r} ${y}H${x + w - r}Q${x + w} ${y} ${x + w} ${y + r}V${DEEP + 8}Z`;
     for (let p = base + 1; p < base + 12; p++) {
-      const { set } = cardOf(spaceOf(p)), f = foot(p);
-      beads.push(`<g class="bead${p <= at ? ' lit' : ''}" data-n="${p}" transform="translate(${f.x} ${f.y.toFixed(1)})"><g class="b"><circle cy="2.600" r="10" fill="${set.shade}"/><circle r="10" fill="${set.bg}"/><circle r="10" fill="url(#${id})"/><image href="${BL.iconURI(set.icon)}" x="-6.500" y="-6.500" width="13" height="13"/></g><circle class="hole" r="7.500"/></g>`);
+      const { set } = cardOf(spaceOf(p)), i = p - base, x = FROM_X + (i - 1) * STEP_W, y = top(i), cx = x + STEP_W / 2;
+      steps.push(`<g class="step-b${p <= at ? ' lit' : ''}" data-n="${p}" style="--c:${set.bg};--d:${set.shade}"><path class="side" d="${block(x, STEP_W + 0.6, y, 4)}"/><path class="top" d="M${x + 2.5} ${y + 2.4}H${x + STEP_W - 2}"/><circle class="disc" cx="${cx}" cy="${y + 15.500}" r="9.400"/><image href="${BL.iconURI(set.icon)}" x="${cx - 7}" y="${(y + 8.5).toFixed(1)}" width="14" height="14"/></g>`);
     }
-    const a = foot(base), z = foot(base + 12);
-    return { base, foot, html: `<svg class="blp-track" viewBox="0 -10 368 74" aria-hidden="true"><defs><radialGradient id="${id}" cx=".35" cy=".25" r=".8"><stop stop-color="#fff" stop-opacity=".55"/><stop offset=".45" stop-color="#fff" stop-opacity="0"/></radialGradient></defs>
-      <path d="${cord}" fill="none" stroke="#0f1040" stroke-width="27" stroke-linecap="round" transform="translate(0 4)"/><path d="${cord}" fill="none" stroke="#494bb0" stroke-width="27" stroke-linecap="round"/><path d="${cord}" fill="none" stroke="#5f62cc" stroke-width="21" stroke-linecap="round"/>
-      <g transform="translate(${a.x} ${a.y.toFixed(1)})">${base ? medalArt(medalAt(base), 13) : '<circle cy="3" r="13" fill="#b9b5d6"/><circle r="13" fill="#fff"/><path d="M-3.500-6 6 0-3.500 6Z" fill="#23246a" stroke="#23246a" stroke-width="2.500" stroke-linejoin="round"/>'}</g>
-      ${beads.join('')}<g class="goal${at >= base + 12 ? ' lit' : ''}" data-n="${base + 12}" transform="translate(${z.x} ${z.y.toFixed(1)})"><g class="b">${medalArt(medalAt(base + 12), 17)}</g></g>
-      <ellipse class="blp-shade" rx="9" ry="3" fill="#000" opacity=".35"/><g class="blp-piece">${pieceArt(pieceOf(t))}</g></svg>` };
+    return { base, foot, html: `<div class="blp-track"><div class="blp-steps"><svg viewBox="0 0 400 ${DEEP}" aria-hidden="true">
+      <path class="ledge" d="M-4 ${DEEP + 8}V79H${FROM_X}V${DEEP + 8}Z"/><path class="ledge-top" d="M-4 80.200H${FROM_X}"/>${base ? `<g transform="translate(14 92)">${medalArt(medalAt(base), 6)}</g>` : ''}
+      ${steps.join('')}<g class="goal${at >= base + 12 ? ' lit' : ''}" data-n="${base + 12}"><path class="side" d="${block(347.5, 56, 38, 6)}"/><path class="top" d="M352 40.600H400"/><g transform="translate(374 69)"><g class="b">${medalArt(medalAt(base + 12), 17)}</g></g></g></svg></div>
+      <div class="blp-climber"><i></i><div></div></div></div>` };
   }
-  /** a few sparks off the bead the piece just hit */
-  function sparkle(svg, p, f) {
+  /** a few sparks off the step Smiley just landed on */
+  function sparkle(box, p, f) {
     if (still()) return;
-    const g = document.createElementNS('http://www.w3.org/2000/svg', 'g'), col = cardOf(spaceOf(p)).set.bg;
-    g.setAttribute('class', 'blp-sparks');
-    g.innerHTML = [-1, -0.6, 0.6, 1].map((d) => `<circle cx="${f.x}" cy="${f.y - 3}" r="3" fill="${Math.abs(d) < 1 ? '#ffe31a' : col}" style="--dx:${d * 26}px;--dy:${Math.abs(d) < 1 ? -26 : -12}px"/>`).join('');
-    svg.append(g);
-    setTimeout(() => g.remove(), 700);
+    const el = document.createElement('div'), col = cardOf(spaceOf(p)).set.bg;
+    el.className = 'blp-sparks';
+    el.style.left = `${f.x / 4}%`; el.style.top = `${(f.y / DEEP) * 100}%`;
+    el.innerHTML = [-1, -0.6, 0.6, 1].map((d) => `<i style="--dx:${d * 28}px;--dy:${Math.abs(d) < 1 ? -26 : -10}px;background:${Math.abs(d) < 1 ? '#ffe31a' : col}"></i>`).join('');
+    box.append(el);
+    setTimeout(() => el.remove(), 700);
   }
   /** draws the track into el and hops the piece to today's total */
   function track(el, opts) {
@@ -191,20 +183,32 @@
     const o = opts || {}, t = tally(), won = t.points - t.track, tier = tierOf(t.points);
     // show the stretch the last point was on, so a new medal is seen being reached
     const from = still() ? t.points : Math.max(t.points - Math.min(3, Math.max(0, won)), Math.floor(Math.max(0, t.points - 1) / 12) * 12), gain = t.points - from;
-    const view = trackSVG(t, from), up = tier.at && t.track < tier.at && t.points >= tier.at;
+    const view = stepsSVG(from), up = tier.at && t.track < tier.at && t.points >= tier.at;
     const title = o.title || (up ? `${tier.name}!` : won > 0 ? `+${plural(won, 'point')}` : plural(t.points, 'point')), sub = o.sub || goalText(t.points);
     el.classList.add('blp-strip');
     el.classList.remove('scored');
     el.innerHTML = `<span class="blp-say"><b>${title}</b><span>${sub}</span></span>${view.html}`;
     el.setAttribute('aria-label', `Your board. ${title}. ${sub}.`);
-    const svg = el.querySelector('svg'), man = svg.querySelector('.blp-piece'), shade = svg.querySelector('.blp-shade');
-    const place = (f, z, s, lean = 0) => { man.setAttribute('transform', `translate(${f.x.toFixed(2)} ${(f.y - 1 - z).toFixed(2)}) rotate(${lean.toFixed(1)}) scale(${(1.08 / Math.sqrt(s)).toFixed(3)} ${(1.08 * s).toFixed(3)})`); shade.setAttribute('cx', f.x); shade.setAttribute('cy', f.y); shade.setAttribute('rx', 9 - z / 6); };
+    const box = el.querySelector('.blp-track'), man = box.querySelector('.blp-climber'), body = man.lastElementChild;
+    body.innerHTML = BL.faceHTML ? BL.faceHTML(lookOf(t).skin) : '';
+    const face = body.firstElementChild;
+    const place = (f, z, s, lean = 0) => {
+      man.style.left = `${f.x / 4}%`; man.style.top = `${(f.y / DEEP) * 100}%`;
+      body.style.transform = `translateY(${(-z).toFixed(1)}px) rotate(${lean.toFixed(1)}deg) scale(${(1 / Math.sqrt(s)).toFixed(3)}, ${s.toFixed(3)})`;
+      man.firstElementChild.style.transform = `scale(${(1 - z / 44).toFixed(3)})`;
+    };
     place(view.foot(from), 0, 1);
     change((s) => { s.track = t.points; });
     if (!gain) return;
+    const wait = o.delay == null ? 550 : o.delay;
+    if (face) setTimeout(() => { if (face.isConnected && face.look) face.look(28, -8, 500 + gain * 460); }, Math.max(0, wait - 350));
     hop({
-      from, to: t.points, ms: 460, delay: o.delay == null ? 550 : o.delay, alive: () => svg.isConnected, at: view.foot, high: 24, move: place,
-      land: (p) => { const c = svg.querySelector(`[data-n="${p}"]`); if (c) { c.classList.add('lit', 'hit'); sparkle(svg, p, view.foot(p)); } if (p >= t.points) el.classList.add('scored'); },
+      from, to: t.points, ms: 460, delay: wait, alive: () => box.isConnected, at: view.foot, high: 22, move: place,
+      land: (p) => {
+        const c = box.querySelector(`[data-n="${p}"]`);
+        if (c) { c.classList.add('lit', 'hit'); sparkle(box, p, view.foot(p)); }
+        if (p >= t.points) { el.classList.add('scored'); if (face && face.react) setTimeout(() => { if (face.isConnected) face.react(up ? 'celebrate' : 'happy', up ? 2600 : 1500); }, 260); }
+      },
     });
   }
 
@@ -269,7 +273,7 @@
     });
     return { W, H, half, tile, foot, sites, fame: { x: W / 2, y: 84 } };
   }
-  function boardSVG(L, t) {
+  function boardSVG(L) {
     const roads = [], tops = [];
     for (let n = 1; n <= SPACES; n++) {
       const set = cardOf(n).set, d = L.tile(n), medal = TIERS.find((q) => q.at === n), p = L.foot(n);
@@ -289,7 +293,7 @@
       ${tops.join('')}
       <g class="blp-fame" transform="translate(${L.fame.x} ${L.fame.y})"><ellipse cy="9" rx="86" ry="17" fill="#0f1040"/><ellipse rx="86" ry="17" fill="#ffe31a"/><ellipse class="dim" rx="86" ry="17"/><g class="cup">${CUP}</g><text class="blp-hof" y="7">HALL OF FAME</text></g>
       ${sites}
-      <ellipse class="blp-shade" rx="12" ry="4.500" fill="#000" opacity=".4"/><g class="blp-piece">${pieceArt(pieceOf(t))}</g></svg>`;
+      <ellipse class="blp-shade" rx="12" ry="4.500" fill="#000" opacity=".4"/></svg>`;
   }
 
   const X = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2.600" stroke-linecap="round"/></svg>';
@@ -304,7 +308,7 @@
     dlg.innerHTML = `<div class="blp-card">
       <header><h2 id="blpTitle">Your Best Life</h2><div class="blp-rank"></div><button class="blp-x" type="button" data-do="close" aria-label="Close">${X}</button></header>
       <div class="blp-body" tabindex="-1">
-        <div class="blp-main"><div class="blp-map"></div><div class="blp-found"><div class="blp-got" aria-live="polite"></div>${BL.faceHTML ? BL.faceHTML('smiley', 'idle', 'blp-fan') : ''}</div></div>
+        <div class="blp-main"><div class="blp-map"></div><div class="blp-found"><div class="blp-got" aria-live="polite"></div></div></div>
         <aside class="blp-info"></aside>
       </div></div>`;
     dlg.addEventListener('click', onClick);
@@ -315,7 +319,8 @@
       back = null; walking = false; here = null;
       clearTimeout(lively);
       drawing++; V = null;
-      if (solid) solid.canvas.remove();
+      if (solid) { solid.onframe = null; solid.canvas.remove(); }
+      cast = null;
       $('.blp-map').innerHTML = '';
       if (to && to.isConnected) to.focus({ preventScroll: true });
       repaint();
@@ -345,22 +350,20 @@
     $('.blp-body').focus({ preventScroll: true });
   }
   /* Two ways to show the board, and the rest of this file can't tell them apart:
-       foot(n), stand(foot, height, stretch, lean), settle(space, all, justLanded), at(n) -> page pixels,
-       hit(n), built(), perform(k)
+       foot(n), px(foot, height) -> where that is and how big things are there, stand(foot, height),
+       settle(space, all, justLanded), at(n) -> page pixels, hit(n), built(), perform(k), pals
      `solid` is the 3D one (js/board3d.js, fetched the first time it's wanted). `flat` is drawn here, for
      browsers without WebGL or when that file can't be reached. */
-  function flatView(map, t) {
-    L = layout(Math.floor(map.clientWidth));
-    map.innerHTML = boardSVG(L, t);
-    const svg = map.firstElementChild, man = svg.querySelector('.blp-piece'), shade = svg.querySelector('.blp-shade');
+  function flatView(stage, width) {
+    L = layout(Math.floor(width));
+    stage.innerHTML = boardSVG(L);
+    const svg = stage.firstElementChild, shade = svg.querySelector('.blp-shade');
     const site = (k) => svg.querySelector(`[data-set="${k}"]`);
     return {
-      el: svg, high: 34, foot: L.foot,
+      el: svg, high: 34, foot: L.foot, pals: [],
       enter() { svg.classList.add('enter'); setTimeout(() => svg.classList.remove('enter'), 1300); },
-      stand(at, z, s, lean = 0) {
-        man.setAttribute('transform', `translate(${at.x.toFixed(2)} ${(at.y - z).toFixed(2)}) rotate(${lean.toFixed(1)}) scale(${(1.15 / Math.sqrt(s)).toFixed(3)} ${(s * 1.15).toFixed(3)})`);
-        shade.setAttribute('transform', `translate(${at.x} ${at.y}) scale(${1 - z / 90})`);
-      },
+      px: (at, z) => ({ x: at.x, y: at.y - z, k: 40 }),
+      stand(at, z) { shade.setAttribute('transform', `translate(${at.x} ${at.y}) scale(${1 - z / 90})`); if (this.onframe) this.onframe(); },
       settle(space, all, landed) {
         svg.querySelectorAll('.blp-tile').forEach((el) => el.classList.toggle('on', all || +el.dataset.n <= space));
         svg.querySelectorAll('.blp-site').forEach((el) => {
@@ -375,38 +378,66 @@
       hit(n) { const c = svg.querySelector(`[data-n="${n}"]`); if (c) c.classList.add('hit'); },
       built: () => [...svg.querySelectorAll('.blp-site.on')].map((el) => +el.dataset.set),
       perform: (k) => perform(site(k)), pick: (e) => { const el = e.target.closest('.blp-site'); return el ? +el.dataset.set : null; },
-      piece(p) { man.innerHTML = pieceArt(p); }, resize: null, busy() {},
+      resize: null, busy() {},
+    };
+  }
+  /* The characters: the same living faces as everywhere else, standing on the board. */
+  const PIECE = 1.3, PAL = 1.02; // in tiles
+  function castOf(view, stage, t) {
+    const el = document.createElement('div'), pose = { at: null, z: 0, s: 1, lean: 0 };
+    el.className = 'blp-cast';
+    el.innerHTML = `${view.pals.map((p, i) => `<div data-pal="${p.id}" style="--w:${i}">${BL.faceHTML(p.id)}</div>`).join('')}<div class="me">${BL.faceHTML(lookOf(t).skin)}</div>`;
+    stage.append(el);
+    const me = el.lastElementChild, pals = view.pals.map((p, i) => ({ ...p, el: el.children[i], face: el.children[i].firstElementChild }));
+    const put = (node, p, z, size, s, lean) => {
+      const q = view.px(p, z), k = (q.k * size) / 100;
+      node.style.transform = `translate(${(q.x - 50).toFixed(1)}px, ${(q.y - 79).toFixed(1)}px) rotate(${lean.toFixed(1)}deg) scale(${(k / Math.sqrt(s)).toFixed(4)}, ${(k * s).toFixed(4)})`;
+      node.style.zIndex = Math.round(view.px(p, 0).y);
+    };
+    const place = () => { pals.forEach((p) => put(p.el, p.at, 0, PAL, 1, 0)); if (pose.at) put(me, pose.at, pose.z, PIECE, pose.s, pose.lean); };
+    const near = (n, d) => pals.filter((p) => Math.abs(p.n - n) <= d);
+    return {
+      el, face: me.firstElementChild, pals, place,
+      move(at, z, s, lean) { Object.assign(pose, { at, z, s, lean }); },
+      wear(skin) { me.firstElementChild.setAttribute('skin', skin); },
+      enter() { el.classList.add('enter'); setTimeout(() => el.classList.remove('enter'), 2100); },
+      watch() { const r = me.firstElementChild.getBoundingClientRect(); pals.forEach((p) => p.face.lookAt && p.face.lookAt(r.left + r.width / 2, r.top + r.height / 2, 1500)); },
+      cheer(n, big) { (big ? pals : near(n, 3)).forEach((p, i) => setTimeout(() => { if (p.face.isConnected) p.face.react(big ? 'celebrate' : 'happy', big ? 2600 : 1300); }, i * 110)); },
     };
   }
   let solid = null, solidFile = null;
   const HOME = document.currentScript ? new URL('.', document.currentScript.src).href : '';
   const load3D = () => (solidFile = solidFile || new Promise((ok) => {
     const tag = document.createElement('script');
-    tag.src = `${HOME}board3d.js?v=3`;
+    tag.src = `${HOME}board3d.js?v=4`;
     tag.onload = () => ok(window.BLBoard3D || null);
     tag.onerror = () => { solidFile = null; tag.remove(); ok(null); };
     document.head.append(tag);
   }));
   /** how tall the board may be before it would need scrolling. On a phone it scrolls with everything else. */
   const roomFor = (map) => (getComputedStyle($('.blp-body')).display === 'grid' ? map.clientHeight : 0);
-  function solidView(map) {
+  function solidView(map, stage) {
     const wide = map.clientWidth >= 540;
     if (solid && solid.wide !== wide) { solid.dispose(); solid = null; }
     if (!solid) solid = window.BLBoard3D.create(map, { sets: BL.SETS, icon: BL.iconURI, reduced: still(), most: roomFor(map) });
-    else { map.append(solid.canvas); solid.resize(map.clientWidth, roomFor(map)); }
-    const b = solid, px = (n, up) => { const r = b.canvas.getBoundingClientRect(), p = b.spot(n, up); return { x: r.left + p.x, y: r.top + p.y }; };
+    else solid.resize(map.clientWidth, roomFor(map));
+    stage.append(solid.canvas);
+    const b = solid;
     return {
-      el: b.canvas, high: 32, foot: b.foot, stand: b.stand, settle: b.settle, at: (n) => px(n, 0), hit: b.hit, built: b.built, perform: b.perform, enter: b.enter,
-      pick: (e) => (e.target === b.canvas ? b.pick(e.clientX, e.clientY) : null), piece: (p) => b.piece(p.id, p.base), ready: b.ready,
+      el: b.canvas, high: 32, foot: b.foot, px: b.px, pals: b.pals, stand: b.stand, settle: b.settle, hit: b.hit, built: b.built, perform: b.perform, enter: b.enter,
+      at: (n) => { const r = b.canvas.getBoundingClientRect(), p = b.spot(n); return { x: r.left + p.x, y: r.top + p.y }; },
+      pick: (e) => (e.target === b.canvas ? b.pick(e.clientX, e.clientY) : null), ready: b.ready, set onframe(fn) { b.onframe = fn; },
       resize: () => b.resize(map.clientWidth, roomFor(map)), busy: b.near,
     };
   }
-  let V = null, drawing = 0;
+  let V = null, cast = null, drawing = 0;
   async function drawBoard(first) {
     const map = $('.blp-map'), turn = ++drawing, mine = () => turn === drawing && dlg.open;
     let view = null;
     map.innerHTML = '';
-    V = null;
+    V = cast = null;
+    const stage = document.createElement('div');
+    stage.className = 'blp-stage';
     try {
       if (!window.BLBoard3D) {
         map.innerHTML = '<p class="blp-wait"><i></i><i></i><i></i><span>Setting up the board</span></p>';
@@ -415,7 +446,8 @@
         map.innerHTML = '';
         if (!lib) throw new Error('flat');
       }
-      view = solidView(map);
+      map.append(stage);
+      view = solidView(map, stage);
       view.el.style.opacity = 0;
       view.settle(spaceOf(shown), shown >= SPACES);
       await view.ready;
@@ -424,13 +456,17 @@
     } catch (e) {
       if (!mine()) return;
       if (solid) { try { solid.dispose(); } catch (x) {} solid = null; }
-      view = flatView(map, tally());
+      map.replaceChildren(stage);
+      stage.innerHTML = '';
+      view = flatView(stage, map.clientWidth);
     }
     V = view;
     const t = tally();
-    V.piece(pieceOf(t));
+    cast = castOf(view, stage, t);
+    view.onframe = cast.place;
     settle(shown, true);
-    if (first && !still()) V.enter();
+    cast.place();
+    if (first && !still()) { V.enter(); cast.enter(); }
     follow(spaceOf(shown), 'auto');
     if (t.points > shown) walk(t.points, first ? 1500 : 500);
   }
@@ -441,8 +477,8 @@
     drawRank(p);
     drawFound(p);
   }
-  const fan = () => { const f = $('.blp-fan'); return f && f.react ? f : null; };
-  function stand(at, z, s, lean = 0) { if (V) V.stand(at, z, s, lean); here = at; }
+  const me = () => (cast && cast.face.react ? cast.face : null);
+  function stand(at, z, s, lean = 0) { if (V) { cast.move(at, z, s, lean); V.stand(at, z); } here = at; }
   // on a phone everything scrolls together; with room for two columns each has its own
   const scroller = () => (getComputedStyle($('.blp-body')).display === 'grid' ? $('.blp-map') : $('.blp-body'));
   function follow(space, behavior) {
@@ -456,7 +492,7 @@
     if (!V) return;
     walking = true;
     const view = V;
-    view.busy(true);
+    setTimeout(() => { if (walking && V === view) view.busy(true); }, Math.max(0, delay - 550));
     hop({
       from, to, ms: Math.max(85, Math.min(430, 3600 / n)), delay, high: view.high,
       alive: () => walking && V === view && dlg.open,
@@ -467,21 +503,17 @@
         const space = spaceOf(p), tier = TIERS.find((q) => q.at === p && p);
         view.hit(space);
         if (tier && p > to - 12) cheer(tier);
-        const f = fan();
-        if (f) { gazeAt(f); if (tier) f.react('celebrate', 3000); else if (space % 4 === 0) f.react(p === to ? 'celebrate' : 'happy', 1800); else if (p === to) f.react(pick(['happy', 'wink', 'gg']), 1500); }
+        const f = me();
+        if (f) { if (p === to) setTimeout(() => { if (f.isConnected) f.react(tier || space % 4 === 0 ? 'celebrate' : pick(['happy', 'wink', 'happy']), tier ? 3000 : 1700); }, 280); else f.look(space % 32 > 16 ? -26 : 26, -4, 500); }
+        cast.watch(); cast.cheer(space, !!tier);
         if (p === to) dealCard(space);
         chime(tier ? 'tier' : space % 4 === 0 ? 'set' : 'step', p - from);
         if (p % 3 === 0 || p === to) follow(space, 'smooth');
       },
-      done() { walking = false; view.busy(false); seen(); drawInfo(tally()); },
+      done() { walking = false; setTimeout(() => { if (V === view && !walking) view.busy(false); }, 1500); seen(); drawInfo(tally()); },
     });
   }
   const pick = (list) => list[Math.floor(Math.random() * list.length)];
-  function gazeAt(f) {
-    if (!V || !here) return;
-    const p = V.at(spaceOf(shown));
-    f.lookAt(p.x, p.y - 20, 900);
-  }
   /** the card on this space turns over above it, then drops into the bar */
   function dealCard(space) {
     if (still()) return;
@@ -534,11 +566,9 @@
     if (!dlg.open || still()) return;
     lively = setTimeout(() => {
       if (!document.hidden) {
-        const done = V ? V.built() : [], f = fan();
-        if (V && solid && Math.random() < 0.6) solid.chatter();
+        const done = V ? V.built() : [];
+        if (cast) { if (Math.random() < 0.5) cast.watch(); else if (cast.pals.length && Math.random() < 0.5) { const f = pick(cast.pals).face; if (f.react) f.react(pick(['wink', 'happy', 'surprised', 'gg']), 1200); } }
         if (done.length) V.perform(pick(done));
-        if (f && !walking && Math.random() < 0.4) gazeAt(f);
-        if (V && !walking && here && Math.random() < 0.3) { const spot = here; hop({ from: 0, to: 1, ms: 330, high: 9, at: () => spot, move: stand, land() {}, alive: () => dlg.open && !walking && here === spot }); }
       }
       enliven();
     }, 700 + Math.random() * 900);
@@ -603,7 +633,7 @@
   function drawInfo(t) {
     const day = t.streak.now ? ((t.streak.now - 1) % 7) + 1 : 0, s = t.smiley;
     const rate = t.played ? Math.round((t.wins / t.played) * 100) : 0;
-    const now = pieceOf(t);
+    const now = lookOf(t);
     const left = 7 - day;
     const vs = s.w + s.l ? (s.w / (s.w + s.l)) * 100 : 50;
     $('.blp-info').innerHTML = `
@@ -612,19 +642,19 @@
         <p>${left ? `Come back tomorrow for another point. ${left === 1 ? 'Tomorrow is day 7, worth' : 'Day 7 is worth'} ${1 + WEEK_BONUS}.` : `A full week! That was worth ${1 + WEEK_BONUS} points. Tomorrow starts the next one.`}</p></section>
       <section class="blp-nums"><h3 class="sr">Totals</h3><dl><div><dd>${t.played}</dd><dt>Played</dt></div><div><dd>${t.wins}</dd><dt>Won</dt></div><div><dd>${rate}%</dd><dt>Win rate</dt></div><div><dd>${t.streak.best}</dd><dt>Best streak</dt></div></dl></section>
       <section class="blp-vs"><h3>You vs Smiley</h3>
-        <div class="row"><span class="who">${pieceSVG(now)}</span><b>${s.w}</b><i><u style="width:${vs.toFixed(1)}%"></u></i><b>${s.l}</b><span class="who">${BL.smileyBotHTML(s.w > s.l ? 'worried' : s.w < s.l ? 'smug' : 'idle')}</span></div>
+        <div class="row"><span class="you">You</span><b>${s.w}</b><i><u style="width:${vs.toFixed(1)}%"></u></i><b>${s.l}</b><span class="who">${BL.smileyBotHTML(s.w > s.l ? 'worried' : s.w < s.l ? 'smug' : 'idle')}</span></div>
         <p>${s.w + s.l + s.d === 0 ? 'You haven’t played Smiley yet.' : `${s.w === s.l ? 'All square.' : s.w > s.l ? `You’re ahead by ${s.w - s.l}.` : `Smiley is ahead by ${s.l - s.w}.`}${s.d ? ` ${plural(s.d, 'tie')}.` : ''}`}</p></section>
       <section class="blp-games"><h3>Wins by game</h3><ul>${t.games.map((g) => `<li><span>${g.name}</span>${g.p ? `<b>${g.w}</b><small>of ${g.p}</small>` : '<small class="none">Not played yet</small>'}</li>`).join('')}</ul></section>
-      <section class="blp-pieces"><h3>Your piece</h3><div role="group" aria-label="Choose your piece">${PIECES.map((p) => {
+      <section class="blp-pieces"><h3>Dress up Smiley</h3><div role="group" aria-label="What Smiley wears on the board">${LOOKS.map((p) => {
         const ok = p.open(t);
-        return `<button type="button" data-piece="${p.id}" aria-pressed="${p === now}" ${ok ? '' : 'aria-disabled="true"'} aria-label="${p.name}${ok ? '' : `, locked. ${p.how}`}">${pieceSVG(p)}<small>${ok ? p.name : p.how}</small></button>`;
+        return `<button type="button" data-piece="${p.id}" aria-pressed="${p === now}" ${ok ? '' : 'aria-disabled="true"'} aria-label="${p.name}${ok ? '' : `, locked. ${p.how}`}">${BL.faceHTML(p.skin)}<small>${ok ? p.name : p.how}</small></button>`;
       }).join('')}</div></section>`;
   }
 
   function onClick(e) {
     if (e.target === dlg) return dlg.close();
     const smiley = e.target.closest('bl-face');
-    if (smiley && smiley.poke) return smiley.poke();
+    if (smiley && smiley.poke && !smiley.closest('[data-piece]')) return smiley.poke();
     const k = V ? V.pick(e) : null;
     if (k != null) { if (V.built().includes(k)) { V.perform(k); chime('set'); } picked = picked === k ? null : k; return drawFound(shown); }
     const b = e.target.closest('button');
@@ -634,7 +664,7 @@
     else if (b.dataset.piece && b.getAttribute('aria-disabled') !== 'true') {
       change((s) => { s.piece = b.dataset.piece; });
       const t = tally();
-      if (V) V.piece(pieceOf(t));
+      if (cast) { cast.wear(lookOf(t).skin); cast.face.react('happy', 1400); }
       drawInfo(t);
       $(`[data-piece="${b.dataset.piece}"]`).focus({ preventScroll: true });
       chime('step', 4);

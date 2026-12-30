@@ -95,3 +95,20 @@ test('with reduced motion the change is a plain fade', async (t) => {
   assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector('#titleScreen .mark')).visibility), 'visible');
   assert.deepEqual(page.errors, []);
 });
+
+test('the game tabs never open another tab', async (t) => {
+  const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  t.after(() => context.close());
+  let extra = -1;
+  context.on('page', () => { extra++; });
+  const page = await context.newPage();
+  await context.route('**/*', (route) => { const { origin, pathname } = new URL(route.request().url()); return origin === 'https://game.test' ? route.fulfill({ path: path.join(root, pathname.endsWith('/') ? pathname + 'index.html' : pathname) }) : route.abort(); });
+  await page.goto('https://game.test/');
+  for (const [tab, at] of [['.gs-og', '/onguard/'], ['.gs-stt', '/stactactoe/'], ['.gs-mm', '/mastermaze/'], ['.gs-bl', '/']]) {
+    await page.locator(tab).first().click();
+    await page.waitForURL('https://game.test' + at, { waitUntil: 'commit', timeout: 15000 });
+    await page.waitForFunction(() => !document.documentElement.classList.contains('tv-hold'));
+    await page.waitForTimeout(700);
+  }
+  assert.equal(extra, 0);
+});
