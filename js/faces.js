@@ -32,8 +32,8 @@
      The bridge and the arms are drawn fresh each frame between wherever the lenses have got to. */
   const LENS = {
     round: { r: 12, w: 2.8, art: () => `<circle r="12" fill="#fff" fill-opacity=".22" stroke="${INK}" stroke-width="2.800"/><path d="M-7-4.500Q-5.500-7.800-2-8.500" fill="none" stroke="#fff" stroke-width="2.200" stroke-linecap="round" opacity=".85"/>` },
-    dark: { r: 12.4, w: 3.4, up: -4, art: () => '<path d="M-12.400-7.500Q0-10 12.400-7.500 13 8.500 1 9.500-12 9.500-12.400-7.500Z" fill="#17181c"/><path d="M-8-4.500-3.500 3.500M-3-5 .500 1" stroke="#fff" stroke-width="2.200" stroke-linecap="round" opacity=".5"/>' },
-    heart: { r: 12, w: 3, up: -3, art: () => '<path d="M0 12C-15 1-15-11-7-11-3.500-11 0-8 0-5 0-8 3.500-11 7-11 15-11 15 1 0 12Z" fill="#ff3d74" stroke="#a80f45" stroke-width="2.200" stroke-linejoin="round"/><path d="M-8.500-4.500Q-8-7.500-5-7.500" fill="none" stroke="#fff" stroke-width="2.400" stroke-linecap="round" opacity=".9"/>' },
+    dark: { solid: true, r: 12.4, w: 3.4, up: -4, art: () => '<path d="M-12.400-7.500Q0-10 12.400-7.500 13 8.500 1 9.500-12 9.500-12.400-7.500Z" fill="#17181c"/><path d="M-8-4.500-3.500 3.500M-3-5 .500 1" stroke="#fff" stroke-width="2.200" stroke-linecap="round" opacity=".5"/>' },
+    heart: { solid: true, r: 12, w: 3, up: -3, art: () => '<path d="M0 12C-15 1-15-11-7-11-3.500-11 0-8 0-5 0-8 3.500-11 7-11 15-11 15 1 0 12Z" fill="#ff3d74" stroke="#a80f45" stroke-width="2.200" stroke-linejoin="round"/><path d="M-8.500-4.500Q-8-7.500-5-7.500" fill="none" stroke="#fff" stroke-width="2.400" stroke-linecap="round" opacity=".9"/>' },
   };
   /* Hair and hats. `back` is behind the head and `front` over it, both drawn where they sit on a head at 50,49. */
   const FRECKLES = [[-25, 11], [-20, 14.5], [-28, 16], [25, 11], [20, 14.5], [28, 16]].map(([x, y]) => dot(x, y, 1.5, '#a8440a', 0.7)).join('');
@@ -169,7 +169,7 @@
           <g class="f-gloss" fill="#fff"><ellipse cx="32" cy="25" rx="8.500" ry="4.200" transform="rotate(-34 32 25)" opacity=".7"/><circle cx="22" cy="34" r="2.200" opacity=".6"/></g>
           <g clip-path="url(#fc${k})">
             <ellipse class="f-cl" rx="6.200" ry="3.800" fill="${s.blush || '#ff7d54'}"/><ellipse class="f-cr" rx="6.200" ry="3.800" fill="${s.blush || '#ff7d54'}"/>${s.marks ? `<g class="f-marks">${s.marks}</g>` : ''}
-            <g class="f-el"></g><g class="f-er"></g>
+            <g${s.lens && s.lens.solid ? ' display="none"' : ''}><g class="f-el"></g><g class="f-er"></g></g>
             <path class="f-bl" d="M-6 0Q0-2.500 6 0" fill="none" stroke="${INK}" stroke-width="3.600" stroke-linecap="round"/><path class="f-br" d="M-6 0Q0-2.500 6 0" fill="none" stroke="${INK}" stroke-width="3.600" stroke-linecap="round"/>
             <g class="f-mouth"><path class="f-lips" fill="${INK}" stroke="${INK}" stroke-width="4.200" stroke-linejoin="round" stroke-linecap="round"/><path class="f-tongue" fill="#ff7d6b"/>${s.teeth ? '<path class="f-teeth" fill="#fff"/>' : ''}</g>
             ${s.band ? `<path class="f-band" fill="${s.band.c}"/><path class="f-trim" fill="none" stroke="${s.band.hi}" stroke-width="2" opacity=".9"/>` : ''}

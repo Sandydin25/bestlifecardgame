@@ -571,3 +571,21 @@ h1,h2,p,figure,dl,dd{margin:0}
 .meet{display:flex;align-items:center;gap:14px;margin-top:10px}
 .meet bl-face{flex:none;width:62px}
 .meet p{flex:1;margin:0}
+
+/* a phone on its side: level and color side by side, so Start is on screen without scrolling */
+@media (orientation:landscape) and (max-height:480px) and (min-width:600px){
+  #soloModal .sheet{width:min(640px,100%);padding:14px 18px;display:grid;grid-template-columns:1.25fr 1fr;grid-template-rows:auto auto auto auto auto;column-gap:22px;align-content:start}
+  #soloModal .m-kicker,#soloModal h2,#soloModal .modal-stack{grid-column:1/-1}
+  #soloModal .m-kicker{margin-bottom:6px}
+  #soloModal h2{padding-bottom:9px;margin-bottom:0;font-size:24px}
+  #soloModal .field-label{margin-top:12px}
+  #soloModal .field-label,#soloModal .seg,#soloModal .meet{grid-column:1}
+  #soloModal .meet ~ .field-label,#soloModal #colorSeg,#soloModal .meet ~ .seg-note{grid-column:2}
+  #soloModal h2 + .field-label,#soloModal .meet ~ .field-label{grid-row:3}
+  #soloModal #diffSeg,#soloModal #colorSeg{grid-row:4}
+  #soloModal .meet,#soloModal .meet ~ .seg-note{grid-row:5;margin-top:12px}
+  #soloModal .meet bl-face{width:52px}
+  #soloModal .seg-4 .seg-btn{font-size:14px;letter-spacing:.04em}
+  #soloModal .modal-stack{flex-direction:row-reverse;margin-top:16px}
+  #soloModal .modal-stack .btn{flex:1}
+}

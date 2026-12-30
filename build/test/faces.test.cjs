@@ -120,3 +120,35 @@ test('the opponent only sits in for games against the computer', async (t) => {
   assert.equal(await page.locator('.bl-rival bl-face').getAttribute('skin'), 'master');
   assert.deepEqual(page.errors, []);
 });
+
+test('tapping a card in a set opens that card, and it fits under the top bar', async (t) => {
+  for (const viewport of [{ width: 390, height: 844 }, { width: 844, height: 390 }]) {
+    const page = await visit(t, '/', { viewport, hasTouch: true, reducedMotion: 'reduce' });
+    await page.evaluate(() => { document.documentElement.style.scrollBehavior = 'auto'; document.querySelector('#setGrid').scrollIntoView(); scrollBy(0, -90); });
+    await page.locator('.fan-set.in').first().waitFor();
+    for (let i = 0; i < 4; i++) {
+      const spot = await page.evaluate((k) => { // somewhere only this card is showing
+        const fan = document.querySelector('.fan-set'), card = fan.querySelectorAll('.flatcard')[k], r = fan.getBoundingClientRect();
+        for (let y = r.top + 6; y < Math.min(r.bottom, innerHeight); y += 6) for (let x = r.left + 2; x < r.right; x += 6) { const hit = document.elementFromPoint(x, y); if (hit && hit.closest('.flatcard') === card) return [x, y]; }
+      }, i);
+      await page.touchscreen.tap(...spot);
+      const got = await page.evaluate(() => { const c = document.querySelector('.flatcard.on'), r = c.getBoundingClientRect(); return { i: [...c.parentNode.children].indexOf(c), top: r.top - document.querySelector('#nav').getBoundingClientRect().bottom, under: innerHeight - r.bottom }; });
+      assert.equal(got.i, i);
+      assert.ok(got.top >= 0 && got.under >= 0, JSON.stringify(got));
+      await page.locator('.flatcard.on').tap();
+    }
+  }
+});
+
+test('On Guard’s opponent is in plain view, clear of the score', async (t) => {
+  for (const options of [{ viewport: { width: 1280, height: 720 } }, { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true }]) {
+    const page = await visit(t, '/onguard/?test', options);
+    await page.locator('[data-act="cpu"]').click();
+    await page.locator('[data-act="cpu-go"]').click();
+    await page.waitForFunction(() => document.querySelector('.bl-rival').classList.contains('on'), null, { timeout: 15000 });
+    await page.waitForTimeout(1500);
+    const at = await page.evaluate(() => { const r = document.querySelector('.bl-rival').getBoundingClientRect(), b = document.querySelector('#bug').getBoundingClientRect(); return { size: r.width, over: Math.min(r.right, b.right) - Math.max(r.left, b.left) > 1 ? Math.min(r.bottom, b.bottom) - Math.max(r.top, b.top) : 0 }; });
+    assert.ok(at.size >= 60, `only ${at.size}px`);
+    assert.ok(at.over < 4, `${at.over}px under the score`);
+  }
+});

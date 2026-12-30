@@ -109,9 +109,9 @@ function sticker(img) {
   const draw = (c) => c.drawImage(img, pad, pad, N - 2 * pad, N - 2 * pad);
   // before it's earned: the same picture as a blueprint
   const plan = document.createElement('canvas'); plan.width = plan.height = N;
-  const b = plan.getContext('2d'); b.drawImage(shape, 0, 0); b.globalCompositeOperation = 'source-atop'; b.filter = 'grayscale(1) contrast(.75) brightness(1.18)'; draw(b); b.filter = 'none'; b.globalCompositeOperation = 'multiply'; b.fillStyle = '#7f84f5'; b.fillRect(0, 0, N, N); b.globalCompositeOperation = 'destination-in'; b.drawImage(shape, 0, 0);
+  const b = plan.getContext('2d'); b.drawImage(shape, 0, 0); b.globalCompositeOperation = 'source-atop'; b.filter = 'grayscale(1) contrast(.62) brightness(1.4)'; draw(b); b.filter = 'none'; b.globalCompositeOperation = 'multiply'; b.fillStyle = '#9da3ff'; b.fillRect(0, 0, N, N); b.globalCompositeOperation = 'destination-in'; b.drawImage(shape, 0, 0);
   const tinted = document.createElement('canvas'); tinted.width = tinted.height = N;
-  const e = tinted.getContext('2d'); outline(e); e.globalCompositeOperation = 'source-in'; e.fillStyle = '#b9bcff'; e.fillRect(0, 0, N, N); e.globalCompositeOperation = 'source-over'; e.drawImage(plan, 0, 0);
+  const e = tinted.getContext('2d'); outline(e); e.globalCompositeOperation = 'source-in'; e.fillStyle = '#e1e4ff'; e.fillRect(0, 0, N, N); e.globalCompositeOperation = 'source-over'; e.drawImage(plan, 0, 0);
   return { art: drawn(N, N, (c) => { outline(c); draw(c); }), dim: drawn(N, N, (c) => c.drawImage(tinted, 0, 0)), cut: drawn(N, N, outline) };
 }
 /** a soft round shadow, for things drawn over the board */
@@ -317,7 +317,7 @@ export function create(host, { sets, icon, reduced = false, most = 0, onReady } 
     const hit = mesh(new CylinderGeometry(0.9, 0.9, 2, 12), new MeshBasicMaterial({ visible: false }), 0, 0.9, 0); hit.castShadow = false; hit.userData.k = k; g.add(hit); hits.push(hit);
     world.add(g);
     const pictured = load(icon(set.icon)).then((img) => { if (!img || dead) return; Object.assign(card, sticker(img)); card.core.map = card.cut; card.front.map = sites[k] && sites[k].built ? card.art : card.dim; card.front.needsUpdate = card.core.needsUpdate = true; card.g.visible = true; });
-    return { g, stand, model, card, pictured, base, baseOn, baseOff, rim, rimOn, rimOff, pips, sign, icon: set.icon, set, size: 1, built: null, some: -1, act: null, pop: null, glow: 0 };
+    return { g, stand, model, card, pictured, base, baseOn, baseOff, rim, rimOn, rimOff, pips, sign, icon: set.icon, set, size: 1, built: null, some: -1, act: null, pop: null, aside: 0 };
   });
 
   /* the Hall of Fame */
@@ -335,7 +335,7 @@ export function create(host, { sets, icon, reduced = false, most = 0, onReady } 
   /* The characters are drawn over the board by js/progress.js. This keeps their places and their shadows. */
   const pals = [];
   {
-    const path = P.road(SPACES), offPath = (x, z) => !(z > P.back && Math.abs(z - (path.z + P.fame.z) / 2) < 1.1 && x * Math.sign(path.x) > 1.8 && Math.abs(x) < Math.abs(path.x) + 0.5);
+    const path = P.road(SPACES), offStart = (x, z) => Math.hypot(x - P.road(-0.62).x, z) > 1.15, offPath = (x, z) => !(z > P.back && Math.abs(z - (path.z + P.fame.z) / 2) < 1.1 && x * Math.sign(path.x) > 1.8 && Math.abs(x) < Math.abs(path.x) + 0.5);
     const r = dice(wide ? 23 : 31), spots = [], roadPts = Array.from({ length: 260 }, (_, i) => P.road(-1.4 + (i / 259) * (SPACES + 1.4)));
     const clear = (x, z, d) => roadPts.every((p) => Math.hypot(p.x - x, p.z - z) > HALF + 0.1 + d) && P.sites.every((s) => Math.hypot(s.x - x, s.z - z) > 0.92 + d + (d === 0.33 ? 0.17 : 0) && !(Math.abs(s.x - x) < 0.72 + d && z > s.z - 1.9 && z < s.z + 1.3)) && !(Math.abs(x - P.fame.x) < 2.3 + d && Math.abs(z - P.fame.z) < 1.5 + d) && spots.every((q) => Math.hypot(q[0] - x, q[1] - z) > (d + q[2]) * 0.95);
     const open = (x, z) => roadPts.every((p) => Math.abs(p.x - x) > 0.95 || p.z > z || p.z < z - 1.75);
@@ -354,7 +354,7 @@ export function create(host, { sets, icon, reduced = false, most = 0, onReady } 
       const kind = i < 3200 ? trees : stars, d = kind === trees ? 0.24 + r() * 0.12 : 0.13, m = 0.3;
       if (kind.length >= (kind === trees ? 20 : 10)) continue;
       const x = lerp(-P.halfW + m, P.halfW - m, r()), z = lerp(P.back + m, P.front - m, r()), y = level(x, z, d + 0.04);
-      if (y == null || !clear(x, z, d) || !offPath(x, z)) continue;
+      if (y == null || !clear(x, z, d) || !offPath(x, z) || !offStart(x, z)) continue;
       spots.push([x, z, d]); kind.push([x, y, z, d, r(), Math.round(y / STEP)]);
     }
     const o = new Object3D(), many = (geo, mat, list, put, tint) => { const im = new InstancedMesh(geo, mat, list.length); list.forEach((t, i) => { put(o, t, i); o.updateMatrix(); im.setMatrixAt(i, o.matrix); if (tint) im.setColorAt(i, new Color(tint(t, i))); }); im.castShadow = true; im.receiveShadow = true; world.add(im); return im; };
@@ -449,6 +449,8 @@ export function create(host, { sets, icon, reduced = false, most = 0, onReady } 
   function stand(p, z) {
     at = p;
     manShade.position.set(p.x, p.h + 0.02, p.y); manShade.scale.setScalar(Math.max(0.45, 1 - z / 90)); manShade.material.opacity = Math.max(0.3, 1 - z / 70);
+    // a name the piece would cover moves out from under it
+    if (z < 1) sites.forEach((s) => { const dx = s.g.position.x - p.x, dz = p.y - (s.g.position.z + 0.86), reach = 0.52 + (s.half || 0.5) * s.sign.scale.x; s.aside = dz > -0.25 && dz < 1.12 && Math.abs(dx) < reach ? (dx < 0 ? -1 : 1) * (reach - Math.abs(dx)) : 0; });
     wake(120);
   }
   /** where something standing at p, z pixels-ish up, is on the canvas, and how many pixels a unit is there */
@@ -502,6 +504,7 @@ export function create(host, { sets, icon, reduced = false, most = 0, onReady } 
       if (enter != null) { const q = clamp((now - enter - 360 - k * 55) / 520, 0, 1); g = Math.max(0.001, outBack(q, 2.2)); if (q < 1) busy = true; }
       if (s.pop != null) { const q = (now - s.pop) / 700; if (q >= 1) s.pop = null; else { busy = true; g *= q < 0.16 ? 1 - (q / 0.16) * 0.4 : 0.6 + 0.4 * outBack((q - 0.16) / 0.84, 4.2); } }
       s.stand.scale.setScalar(s.size * g);
+      if (Math.abs(s.aside - s.sign.position.x) > 0.004) { s.sign.position.x += (s.aside - s.sign.position.x) * Math.min(1, dt * 9); busy = true; }
       if (s.act != null) { const [len, fn] = ACTS[s.icon]; s.act = Math.min(1, s.act + dt / len); fn(s.model, s.act); busy = true; if (s.act >= 1) { s.model.rotation.set(-0.4, 0, 0); s.model.position.set(0, 0, 0.12); s.model.scale.setScalar(1); s.act = null; } }
     });
     if (enter != null) { const q = clamp((now - enter - 900) / 600, 0, 1); cup.scale.setScalar(1.08 * Math.max(0.001, outBack(q, 2))); if (now - enter > 1700) enter = null; busy = true; }
@@ -535,8 +538,8 @@ export function create(host, { sets, icon, reduced = false, most = 0, onReady } 
     hallSign.material.map = words('HALL OF FAME', 104, '#23246a', 820, 128); hallSign.material.needsUpdate = true;
     hallSign.rotation.x = -Math.PI / 2 + 0.0; hallSign.position.set(0, 0.325, 0.66); hall.add(hallSign);
     sites.forEach((s) => {
-      s.sign.material.map = drawn(480, 96, (c, w, h) => { c.font = "800 58px 'Archivo', sans-serif"; const t = s.set.name[0] + s.set.name.slice(1).toLowerCase(), tw = c.measureText(t).width + 56; c.fillStyle = '#fffaf0'; c.beginPath(); c.roundRect((w - tw) / 2, 8, tw, h - 16, 40); c.fill(); c.fillStyle = '#23246a'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(t, w / 2, h / 2 + 4); });
-      s.sign.rotation.x = -PITCH * 0.72; s.sign.position.set(0, 0.2, 1.0); s.sign.renderOrder = 3; s.g.add(s.sign);
+      s.sign.material.map = drawn(480, 96, (c, w, h) => { c.font = "800 58px 'Archivo', sans-serif"; const t = s.set.name[0] + s.set.name.slice(1).toLowerCase(), tw = c.measureText(t).width + 56; s.half = (tw / 480) * 0.75; c.fillStyle = '#fffaf0'; c.beginPath(); c.roundRect((w - tw) / 2, 8, tw, h - 16, 40); c.fill(); c.fillStyle = '#23246a'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(t, w / 2, h / 2 + 4); });
+      s.sign.rotation.x = -PITCH * 0.72; s.sign.position.set(0, 0.3, 0.86); s.sign.renderOrder = 3; s.g.add(s.sign);
     });
   });
   const ready = Promise.all([printed, lettered, ...sites.map((s) => s.pictured)]).then(() => { renderer.compile(scene, camera); wake(200); if (onReady) onReady(); });

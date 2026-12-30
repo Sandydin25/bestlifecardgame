@@ -301,6 +301,7 @@
       return { vTop: pv(yTop, 0), vBot: pv(yBot, zBot) };
     };
     let flankD = false;
+    const seat = G.mode === 'cpu' && screen === 'game' ? 1 : 0; // the computer player needs somewhere to sit
     if (view === 'O') {
       area = { x: sa.l + 10, y: sa.t + 10, w: vw - sa.l - sa.r - 20, h: vh - sa.t - sa.b - 20 };
       lay.pitch = 30;
@@ -339,7 +340,7 @@
       lay.btns = { menu: { x: sa.l + 26, y: sa.t + top }, sound: { x: vw - sa.r - 26, y: sa.t + top } };
       // wide screens: the board takes the full height and the two pads sit on either side of it
       const sp = pitchSpan(lay.pitch, true);
-      const full = { x: sa.l + 6, y: sa.t + top * 2 + 10, w: vw - sa.l - sa.r - 12, h: vh - sa.t - sa.b - top * 2 - 26 };
+      const rise = vw >= 700 && vh >= 560 ? seat * 48 : 0, full = { x: sa.l + 6, y: sa.t + top * 2 + 10 + rise, w: vw - sa.l - sa.r - 12, h: vh - sa.t - sa.b - top * 2 - 26 - rise };
       const S0 = Math.min(full.w / (EXT_Y * 2 * 1.12), full.h / (sp.vBot - sp.vTop));
       const flank = (vw - 2 * (EXT_Y * S0 * 1.12 + 20)) / 2;
       if (vw >= vh * 1.15 && flank >= 200) {
@@ -352,7 +353,7 @@
         const hp = clamp(vh * 0.15, 104, 150);
         gap = 12;
         strip(sa.l, vw - sa.r, vh - sa.b - hp / 2, hp, H[0], H[1], 0, me);
-        area = { x: sa.l + 6, y: sa.t + top * 2 + 6, w: vw - sa.l - sa.r - 12, h: vh - sa.t - sa.b - hp - top * 2 - 14 };
+        area = { x: sa.l + 6, y: sa.t + top * 2 + 6 + rise, w: vw - sa.l - sa.r - 12, h: vh - sa.t - sa.b - hp - top * 2 - 14 - rise };
       }
       lay.cds = [{ x: vw / 2, y: area.y + area.h * 0.45, face: 0 }];
       lay.bans = [{ x: vw / 2, y: area.y + area.h * 0.45, face: 0, w: Math.min(vw * 0.9, 540) }];
@@ -363,7 +364,7 @@
       gap = 12;
       column(sa.l + wp / 2, wp, sa.t + 4, vh - sa.b - 4, H[0], H[1], 0, me);
       lay.bug = { x: vw - sa.r - wp / 2, y: vh / 2, vert: true };
-      area = { x: sa.l + wp + 4, y: sa.t + 4, w: vw - sa.l - sa.r - 2 * wp - 8, h: vh - sa.t - sa.b - 8 };
+      area = { x: sa.l + wp + 4, y: sa.t + 4, w: vw - sa.l - sa.r - 2 * wp - 8 - seat * 78, h: vh - sa.t - sa.b - 8 };
       lay.btns = { menu: { x: vw - sa.r - wp / 2 - 26, y: sa.t + 30 }, sound: { x: vw - sa.r - wp / 2 + 26, y: sa.t + 30 } };
       lay.cds = [{ x: area.x + area.w / 2, y: vh / 2, face: 0 }];
       lay.bans = [{ x: area.x + area.w / 2, y: vh / 2, face: 0, w: Math.min(area.w * 0.96, 500) }];
@@ -1265,9 +1266,10 @@
       const mid = toScreen(0, 0), far = OTHER[G.me] === 'b' ? 1 : -1, edge = toScreen(far * FRAME_X, 0), side = toScreen(far * FRAME_X, FRAME_Y), side2 = toScreen(far * FRAME_X, -FRAME_Y);
       const dx = edge.x - mid.x, dy = edge.y - mid.y, len = Math.hypot(dx, dy) || 1, ux = dx / len, uy = dy / len;
       const up = Math.abs(uy) > Math.abs(ux), bug = $('#bug').getBoundingClientRect();
-      // as big as the gap allows, with at least the eyes clear of the board
-      const room = up ? edge.y - Math.max(bug.bottom, 0) - 4 : (ux > 0 ? L.vw - edge.x : edge.x) - 6, show = up ? 0.76 : 0.82;
-      const fit = Math.min(Math.hypot(side.x - side2.x, side.y - side2.y) * 0.3, room / show, 170), size = fit, out = up ? clamp(room / fit, show, 0.94) : show;
+      // as big as the gap allows, with the whole face clear of the board and of the score
+      const room = up ? edge.y - Math.max(bug.bottom, 0) - 4 : ux > 0 ? Math.min(L.vw, bug.left > edge.x ? bug.left : L.vw) - edge.x - 6 : edge.x - 6;
+      const show = up ? (L.vw < 700 ? 0.76 : 0.88) : 0.94, hat = up && L.vw >= 700 && G.level === 'gentle' ? 0.1 : 0;
+      const size = Math.min(Math.hypot(side.x - side2.x, side.y - side2.y) * 0.3, room / (show + hat), up ? 170 : 100), out = up ? clamp(room / size - hat, show, 0.94) : show;
       if (size < 44) return rival.show(false);
       rival.as(G.level);
       rival.place(edge.x + ux * size * (out - 0.5), edge.y + uy * size * (out - 0.5), size, up ? 'translateY(75%)' : `translateX(${ux > 0 ? -90 : 90}%)`);
@@ -1276,9 +1278,10 @@
   }
   /** a few times a second: eyes on the marble, nerves on the pocket it's near */
   function watchRival(now) {
-    if (!rival || !rival.on || now - rivalT < 110) return;
+    if (!rival || now - rivalT < 110) return;
     rivalT = now;
-    seatRival();
+    seatRival(); // also brings back a player who had no room while the board was still gliding
+    if (!rival.on) return;
     if (G.paused || G.phase === 'over') return;
     const at = toScreen(G.s.x, G.s.y);
     rival.look(at.x, at.y, 420);
@@ -1634,7 +1637,7 @@
   }
 
   /* ---------- first game: point out my pockets, and what the levers do ---------- */
-  let tipKey = '';
+  let tipKey = '', tipUntil = 0;
   const tipColors = () => {
     if (screen !== 'game' || G.mode === 'demo' || !G.firstPoint || store.get('og-tip-pockets')) return null;
     if (G.phase !== 'count' && !(G.phase === 'ready' && G.mode === 'local')) return null; // online, the ready card has the floor first
@@ -1643,10 +1646,11 @@
   function paintTips() {
     const cols = L ? tipColors() : null;
     const key = cols ? [cols.join(''), L.view, L.vw, L.vh, L.theta].join() : '';
-    if (key === tipKey) return;
-    tipKey = key;
-    els.tips.replaceChildren();
+    const now = performance.now();
+    if (key === tipKey && now > tipUntil) return;
+    if (key !== tipKey) { tipKey = key; tipUntil = now + 1400; els.tips.replaceChildren(); } // the board is still gliding into place: keep up with it
     if (!cols) return;
+    let n = 0;
     for (const p of P.POCKETS) {
       if (!cols.includes(p.color)) continue;
       // beside the pocket, on the side away from the other pocket at that end
@@ -1656,10 +1660,11 @@
       const along = Math.abs(ux * Math.cos(face * DEG) + uy * Math.sin(face * DEG)); // 1 = the label lies along that direction
       const off = 8 + along * 52 + (1 - along) * 12;
       const s = { x: b.x + ux * off, y: b.y + uy * off };
-      const d = document.createElement('div');
-      d.className = 'tip-chip';
+      const was = els.tips.children[n++], d = was || document.createElement('div');
+      if (!was) d.className = 'tip-chip';
       d.dataset.p = p.color;
-      d.style.cssText = `left:${s.x.toFixed(1)}px;top:${s.y.toFixed(1)}px;--face:${face}deg`;
+      d.style.left = `${s.x.toFixed(1)}px`; d.style.top = `${s.y.toFixed(1)}px`; d.style.setProperty('--face', `${face}deg`);
+      if (was) continue;
       d.innerHTML = `<span>${SYM[p.color]}Your pocket</span>`;
       els.tips.append(d);
     }

@@ -145,6 +145,7 @@
   /** a medal, `r` in radius, centred on 0,0 */
   const medalArt = (id, r) => {
     const [hi, mid, lo] = METAL[id];
+    if (id === 'fame') return `<circle cy="${r * 0.12}" r="${r}" fill="${lo}"/><circle r="${r}" fill="${mid}"/><circle r="${r * 0.82}" fill="#3a2a9c"/><g transform="scale(${r / 40}) translate(0 33)">${CUP}</g>`;
     return `<circle cy="${r * 0.12}" r="${r}" fill="${lo}"/><circle r="${r}" fill="${mid}"/><circle r="${r * 0.78}" fill="${hi}" opacity=".55"/><path d="${STAR}" transform="scale(${r * 0.6})" fill="${lo}"/>`;
   };
   const CUP = `<path d="M-15-52h-9c0 13 5 19 13 20M15-52h9c0 13-5 19-13 20" fill="none" stroke="#c98a00" stroke-width="5" stroke-linecap="round"/><path d="M-17-58h34c0 22-5 33-12 36v7h8v7h-26v-7h8v-7c-7-3-12-14-12-36Z" fill="#ffc91f" stroke="#8a6200" stroke-width="2" stroke-linejoin="round"/><path d="M-11-54c.5 14 2.500 22 6 27" fill="none" stroke="#fff6b0" stroke-width="4" stroke-linecap="round"/><path d="${STAR}" transform="translate(2 -42) scale(8)" fill="#a87200"/>`;
@@ -152,15 +153,15 @@
   /* ------------------------------------------------------------ the short track: win screens, menus, the daily visit
      A flight of twelve steps from the last medal up to the next, in the colors of the cards they collect,
      with Smiley climbing them. */
-  const STEP_W = 28.5, FROM_X = 34, DEEP = 101;
-  function stepsSVG(at) {
-    const base = Math.floor(at / 12) * 12, top = (i) => (i >= 12 ? 38 : 79 - i * 2.9);
+  const STEP_W = 28.5, FROM_X = 34, DEEP = 106;
+  function stepsSVG(at, base) {
+    const top = (i) => (i >= 12 ? 38 : 79 - i * 2.9);
     const foot = (p) => { const i = p - base; return { x: i <= 0 ? 17 : i >= 12 ? 374 : FROM_X + (i - 0.5) * STEP_W, y: top(i) }; };
     const medalAt = (p) => TIERS[(((p / 12) - 1) % 4) + 1].id, steps = [];
     const block = (x, w, y, r) => `M${x} ${DEEP + 8}V${y + r}Q${x} ${y} ${x + r} ${y}H${x + w - r}Q${x + w} ${y} ${x + w} ${y + r}V${DEEP + 8}Z`;
     for (let p = base + 1; p < base + 12; p++) {
       const { set } = cardOf(spaceOf(p)), i = p - base, x = FROM_X + (i - 1) * STEP_W, y = top(i), cx = x + STEP_W / 2;
-      steps.push(`<g class="step-b${p <= at ? ' lit' : ''}" data-n="${p}" style="--c:${set.bg};--d:${set.shade}"><path class="side" d="${block(x, STEP_W + 0.6, y, 4)}"/><path class="top" d="M${x + 2.5} ${y + 2.4}H${x + STEP_W - 2}"/><circle class="disc" cx="${cx}" cy="${y + 15.500}" r="9.400"/><image href="${BL.iconURI(set.icon)}" x="${cx - 7}" y="${(y + 8.5).toFixed(1)}" width="14" height="14"/></g>`);
+      steps.push(`<g class="step-b${p <= at ? ' lit' : ''}" data-n="${p}" style="--c:${set.bg};--d:${set.shade}"><path class="side" d="${block(x, STEP_W + 0.6, y, 4)}"/><path class="top" d="M${x + 2.5} ${y + 2.4}H${x + STEP_W - 2}"/><circle class="disc" cx="${cx}" cy="${y + 15.500}" r="10.400"/><image href="${BL.iconURI(set.icon)}" x="${cx - 8.5}" y="${(y + 7).toFixed(1)}" width="17" height="17"/><path class="edge" d="M${x + STEP_W - 1} ${y + 5}V${DEEP}"/></g>`);
     }
     return { base, foot, html: `<div class="blp-track"><div class="blp-steps"><svg viewBox="0 0 400 ${DEEP}" aria-hidden="true">
       <path class="ledge" d="M-4 ${DEEP + 8}V79H${FROM_X}V${DEEP + 8}Z"/><path class="ledge-top" d="M-4 80.200H${FROM_X}"/>${base ? `<g transform="translate(14 92)">${medalArt(medalAt(base), 6)}</g>` : ''}
@@ -183,8 +184,8 @@
     const o = opts || {}, t = tally(), won = t.points - t.track, tier = tierOf(t.points);
     // show the stretch the last point was on, so a new medal is seen being reached
     const from = still() ? t.points : Math.max(t.points - Math.min(3, Math.max(0, won)), Math.floor(Math.max(0, t.points - 1) / 12) * 12), gain = t.points - from;
-    const view = stepsSVG(from), up = tier.at && t.track < tier.at && t.points >= tier.at;
-    const title = o.title || (up ? `${tier.name}!` : won > 0 ? `+${plural(won, 'point')}` : plural(t.points, 'point')), sub = o.sub || goalText(t.points);
+    const view = stepsSVG(from, Math.floor(Math.max(0, t.points - 1) / 12) * 12), up = tier.at && t.track < tier.at && t.points >= tier.at;
+    const title = o.title || (up ? `${tier.name}!` : won > 0 ? `+${plural(won, 'point')}` : plural(t.points, 'point')), sub = o.sub || (nextOf(t.points) ? goalText(t.points) : t.points === SPACES ? '48 cards collected' : `Hall of Fame, lap ${lapOf(t.points) + 1}`);
     el.classList.add('blp-strip');
     el.classList.remove('scored');
     el.innerHTML = `<span class="blp-say"><b>${title}</b><span>${sub}</span></span>${view.html}`;
@@ -382,7 +383,7 @@
     };
   }
   /* The characters: the same living faces as everywhere else, standing on the board. */
-  const PIECE = 1.3, PAL = 1.02; // in tiles
+  const PIECE = 1.15, HOPPING = 1.32, PAL = 1.02; // in tiles
   function castOf(view, stage, t) {
     const el = document.createElement('div'), pose = { at: null, z: 0, s: 1, lean: 0 };
     el.className = 'blp-cast';
@@ -394,7 +395,7 @@
       node.style.transform = `translate(${(q.x - 50).toFixed(1)}px, ${(q.y - 79).toFixed(1)}px) rotate(${lean.toFixed(1)}deg) scale(${(k / Math.sqrt(s)).toFixed(4)}, ${(k * s).toFixed(4)})`;
       node.style.zIndex = Math.round(view.px(p, 0).y);
     };
-    const place = () => { pals.forEach((p) => put(p.el, p.at, 0, PAL, 1, 0)); if (pose.at) put(me, pose.at, pose.z, PIECE, pose.s, pose.lean); };
+    const place = () => { pals.forEach((p) => put(p.el, p.at, 0, PAL, 1, 0)); if (pose.at) put(me, pose.at, pose.z, PIECE + (HOPPING - PIECE) * Math.min(1, pose.z / 14), pose.s, pose.lean); };
     const near = (n, d) => pals.filter((p) => Math.abs(p.n - n) <= d);
     return {
       el, face: me.firstElementChild, pals, place,
@@ -409,7 +410,7 @@
   const HOME = document.currentScript ? new URL('.', document.currentScript.src).href : '';
   const load3D = () => (solidFile = solidFile || new Promise((ok) => {
     const tag = document.createElement('script');
-    tag.src = `${HOME}board3d.js?v=4`;
+    tag.src = `${HOME}board3d.js?v=5`;
     tag.onload = () => ok(window.BLBoard3D || null);
     tag.onerror = () => { solidFile = null; tag.remove(); ok(null); };
     document.head.append(tag);
@@ -483,7 +484,9 @@
   const scroller = () => (getComputedStyle($('.blp-body')).display === 'grid' ? $('.blp-map') : $('.blp-body'));
   function follow(space, behavior) {
     if (!V) return;
-    const body = scroller(), y = V.at(space).y - body.getBoundingClientRect().top + body.scrollTop;
+    const body = scroller(), bar = body.contains($('.blp-found')) ? $('.blp-found').offsetHeight : 0;
+    if (V.el.getBoundingClientRect().height <= body.clientHeight - bar + 32) { body.scrollTo({ top: 0, behavior: still() ? 'auto' : behavior }); return; } // it all fits
+    const y = V.at(space).y - body.getBoundingClientRect().top + body.scrollTop;
     body.scrollTo({ top: y - body.clientHeight * 0.52, behavior: still() ? 'auto' : behavior });
   }
   function walk(to, delay = 600) {
@@ -640,15 +643,15 @@
       <section class="blp-streak"><h3>${t.streak.now ? `${t.streak.now}-day streak` : 'Daily streak'}</h3>
         <ol aria-hidden="true">${[1, 2, 3, 4, 5, 6, 7].map((d) => `<li style="--d:${d}" class="${d <= day ? 'on' : ''}${d === day ? ' now' : ''}">+${d === 7 ? 1 + WEEK_BONUS : 1}</li>`).join('')}</ol>
         <p>${left ? `Come back tomorrow for another point. ${left === 1 ? 'Tomorrow is day 7, worth' : 'Day 7 is worth'} ${1 + WEEK_BONUS}.` : `A full week! That was worth ${1 + WEEK_BONUS} points. Tomorrow starts the next one.`}</p></section>
+      <section class="blp-pieces"><h3>Dress up Smiley</h3><div role="group" aria-label="What Smiley wears on the board">${LOOKS.map((p) => {
+        const ok = p.open(t);
+        return `<button type="button" data-piece="${p.id}" aria-pressed="${p === now}" ${ok ? '' : 'aria-disabled="true"'} aria-label="${p.name}${ok ? '' : `, locked. ${p.how}`}">${BL.faceHTML(p.skin)}<small>${ok ? p.name : p.how}</small></button>`;
+      }).join('')}</div></section>
       <section class="blp-nums"><h3 class="sr">Totals</h3><dl><div><dd>${t.played}</dd><dt>Played</dt></div><div><dd>${t.wins}</dd><dt>Won</dt></div><div><dd>${rate}%</dd><dt>Win rate</dt></div><div><dd>${t.streak.best}</dd><dt>Best streak</dt></div></dl></section>
       <section class="blp-vs"><h3>You vs Smiley</h3>
         <div class="row"><span class="you">You</span><b>${s.w}</b><i><u style="width:${vs.toFixed(1)}%"></u></i><b>${s.l}</b><span class="who">${BL.smileyBotHTML(s.w > s.l ? 'worried' : s.w < s.l ? 'smug' : 'idle')}</span></div>
         <p>${s.w + s.l + s.d === 0 ? 'You haven’t played Smiley yet.' : `${s.w === s.l ? 'All square.' : s.w > s.l ? `You’re ahead by ${s.w - s.l}.` : `Smiley is ahead by ${s.l - s.w}.`}${s.d ? ` ${plural(s.d, 'tie')}.` : ''}`}</p></section>
-      <section class="blp-games"><h3>Wins by game</h3><ul>${t.games.map((g) => `<li><span>${g.name}</span>${g.p ? `<b>${g.w}</b><small>of ${g.p}</small>` : '<small class="none">Not played yet</small>'}</li>`).join('')}</ul></section>
-      <section class="blp-pieces"><h3>Dress up Smiley</h3><div role="group" aria-label="What Smiley wears on the board">${LOOKS.map((p) => {
-        const ok = p.open(t);
-        return `<button type="button" data-piece="${p.id}" aria-pressed="${p === now}" ${ok ? '' : 'aria-disabled="true"'} aria-label="${p.name}${ok ? '' : `, locked. ${p.how}`}">${BL.faceHTML(p.skin)}<small>${ok ? p.name : p.how}</small></button>`;
-      }).join('')}</div></section>`;
+      <section class="blp-games"><h3>Wins by game</h3><ul>${t.games.map((g) => `<li><span>${g.name}</span>${g.p ? `<b>${g.w}</b><small>of ${g.p}</small>` : '<small class="none">Not played yet</small>'}</li>`).join('')}</ul></section>`;
   }
 
   function onClick(e) {
@@ -738,6 +741,8 @@
     track(el.firstElementChild, { title: `+${Math.max(1, t.points - t.track)} for today`, sub: visitText(t), delay: 1000 });
     const go = () => { if (el.isConnected) { el.classList.add('out'); setTimeout(() => el.remove(), 300); } };
     el.addEventListener('click', go);
+    const away = (e) => { if (!el.contains(e.target)) { document.removeEventListener('pointerdown', away, true); go(); } };
+    document.addEventListener('pointerdown', away, true);
     // it belongs to the title screen: gone after a moment, or as soon as a game starts
     setTimeout(go, 8000);
     new MutationObserver((_, w) => { if (app.dataset.screen !== 'title') { w.disconnect(); go(); } }).observe(app, { attributes: true, attributeFilter: ['data-screen'] });

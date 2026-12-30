@@ -178,3 +178,12 @@ test('what Smiley wears unlocks by playing and stays chosen', async (t) => {
   assert.equal((await page.tally()).piece, 'shoe');
   assert.equal(await page.locator('#homePath .blp-climber bl-face').getAttribute('skin'), 'smiley-band');
 });
+
+test('reaching a medal leaves Smiley standing on it, and the Hall of Fame says so', async (t) => {
+  for (const [w, sub] of [[12, '12 to Silver'], [48, '48 cards collected']]) {
+    const page = await device(t, { saved: { 'bl-record': record({ bl_smiley: { w: w - 1, d: 0, l: 0 } }) } });
+    assert.equal(await page.locator('#homePath .step-b.lit').count(), 11);
+    assert.equal(await page.locator('#homePath .goal.lit').count(), 1);
+    assert.match(await page.locator('#homePath .blp-say').innerText(), new RegExp(sub));
+  }
+});

@@ -327,7 +327,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
   .home-facts { font-size: 14px; margin-bottom: 1.2svh; }
   .home h1 { font-size: min(142px, 11.6svh); }
   .home-tag { margin-top: 1.3svh; font-size: min(27px, 2.4svh); }
-  .smiley-deal { width: min(66vw, 34svh, 540px); }
+  .smiley-deal { width: min(66vw, 31svh, 540px); }
   .home-actions { gap: 1.4svh 12px; margin-top: 2svh; }
   .home-actions .btn { min-height: min(58px, 5.2svh); font-size: 18px; }
   .home-actions .solo-btn { min-height: min(72px, 6.6svh); font-size: 26px; }
@@ -343,13 +343,14 @@ button { font: inherit; color: inherit; cursor: pointer; }
   .home-actions .solo-btn { min-height: 80px; font-size: 30px; }
   .home-path { max-width: none !important; }
 }
-@media (max-width: 559px) and (max-height: 780px) and (min-height: 721px) { .smiley-deal { width: 25svh; } }
+@media (max-width: 559px) and (max-height: 780px) and (min-height: 721px) { .smiley-deal { width: 23svh; } }
 @media (max-height: 640px) and (max-width: 860px) {
   .home-path { display: flex !important; align-items: center; gap: 10px; max-width: none !important; padding: 5px 12px 3px !important; border-radius: 14px !important; }
   .home-path .blp-say { flex: none; display: block; padding: 0; }
   .home-path .blp-say b, .home-path .blp-say span { display: block; font-size: 14px; }
   .home-path .blp-say span { font-size: 12.5px; }
-  .home-actions .home-path .blp-track { flex: 1; min-width: 0; margin: 0; }
+  .home-actions .home-path .blp-track { flex: 0 1 250px; min-width: 0; margin: 0 0 0 auto; }
+  .home-actions .home-path { padding: 0 8px 0 12px !important; }
 }
 @media (max-width: 400px) {
   .home-credit .dig { display: block; }
@@ -447,7 +448,7 @@ html:has(#boxView[open]) { overflow: hidden; }
 .fan-set.open { z-index: 5; }
 /* 0 is the punched hole, near the bottom left corner. Everything turns around it. */
 .fan-hand, .fan-thread { position: absolute; left: calc(50% - var(--cw) * .125); top: calc(var(--cw) * 1.66); width: var(--cw); height: 0; transition: transform .45s cubic-bezier(.3, 1.25, .4, 1); }
-.fan-set.open .fan-hand, .fan-set.open .fan-thread { transform: translate(calc(var(--cw) * (.125 - var(--big) * .415)), calc(var(--cw) * var(--drop))); }
+.fan-set.open .fan-hand, .fan-set.open .fan-thread { transform: translate(calc(var(--cw) * (.125 - var(--big) * .415)), calc(var(--cw) * var(--drop) + var(--nudge, 0px))); }
 .fan-hand .flatcard {
   position: absolute; left: -8.500%; top: calc(var(--cw) * -1.317); width: 100%; padding: 0; border: 0; text-align: left; cursor: inherit;
   transform-origin: 8.500% 94%; z-index: calc(1 + var(--n));
@@ -572,27 +573,27 @@ html:has(#boxView[open]) { overflow: hidden; }
 .sum { position: absolute; left: 0; right: 0; top: 6%; display: none; }
 
 /* scene 2: object */
-.obj { position: absolute; inset: 0; }
+.obj { position: absolute; inset: 0; container-type: size; }
 .obj .flatcard { width: 21%; left: 39.5%; top: 63%; margin-top: -14.7%; z-index: 2; }
-.obj-fan { position: absolute; left: 50%; top: 17%; width: 27%; translate: -50% 0; }
+.obj-fan { position: absolute; left: 50%; top: 22%; width: min(22%, 34cqh); translate: -50% 0; }
 .obj .stamp {
   position: absolute; z-index: 3; left: 50%; top: 66%; transform: translate(-50%, -50%) rotate(-12deg) scale(2.4); opacity: 0; background: var(--ink);
   font: 400 54px/1 var(--display); color: var(--yellow); padding: 4px 16px; border: 5px solid var(--yellow); border-radius: 12px;
   text-shadow: 3px 3px 0 rgba(0,0,0,.3); box-shadow: 3px 3px 0 rgba(0,0,0,.3); transition: transform .45s cubic-bezier(.3,1.6,.5,1), opacity .3s;
 }
 .obj.done .stamp { opacity: 1; transform: translate(-50%, -50%) rotate(-12deg) scale(1); }
-.obj .tally { position: absolute; left: 0; right: 0; top: 7%; display: flex; justify-content: center; gap: 10px; }
-.obj .tally span { width: 38px; height: 38px; border-radius: 10px; background: rgba(255,255,255,.12); display: grid; place-items: center; transition: background .3s, transform .3s; }
+.obj .tally { position: absolute; left: 0; right: 0; top: 4%; display: flex; justify-content: center; gap: 10px; }
+.obj .tally span { width: min(38px, 9cqw, 11cqh); height: min(38px, 9cqw, 11cqh); border-radius: 10px; background: rgba(255,255,255,.12); display: grid; place-items: center; transition: background .3s, transform .3s; }
 .obj .tally span.got { background: var(--yellow); transform: scale(1.08); }
-.obj .tally img { width: 26px; height: 26px; opacity: .35; transition: opacity .3s; }
+.obj .tally img { width: 68%; height: 68%; opacity: .35; transition: opacity .3s; }
 .obj .tally span.got img { opacity: 1; }
 
 /* scene 3: deal */
 .deal { position: absolute; inset: 0; container-type: size; }
 .deal-top { position: absolute; left: 17%; right: 17%; top: 20%; bottom: 25%; border-radius: 50%; background: radial-gradient(ellipse at 45% 32%, #4fa65b, #2f7b3d 62%, #276934); box-shadow: 0 0 0 9px #a26b35, 0 0 0 12px #7a4b20, 0 22px 0 6px #5e3816, 0 40px 44px rgba(10, 10, 45, .45), inset 0 10px 26px rgba(0, 0, 0, .28); }
-.deal-seat { position: absolute; z-index: 90; width: min(19cqw, 104px); translate: -50% -50%; cursor: pointer; text-align: center; }
+.deal-seat { position: absolute; z-index: 90; width: min(19cqw, 23cqh, 104px); translate: -50% -50%; cursor: pointer; text-align: center; }
 .deal-seat span { display: block; margin-top: 3px; font: 800 13px/1 var(--body); color: #fff; }
-.deal-card { position: absolute; width: min(9.6cqw, 52px); aspect-ratio: 100 / 140; border-radius: 5px; background: #6265c4; border: 2px solid #fff; box-shadow: 0 2px 4px rgba(8, 8, 40, .38); display: grid; place-items: center; }
+.deal-card { position: absolute; width: min(9.6cqw, 12.5cqh, 52px); aspect-ratio: 100 / 140; border-radius: 5px; background: #6265c4; border: 2px solid #fff; box-shadow: 0 2px 4px rgba(8, 8, 40, .38); display: grid; place-items: center; }
 .deal-card i { font: 400 10.5px/1.05 var(--display); color: var(--yellow); text-align: center; }
 .deal-help { position: absolute; left: 50%; top: 44.5%; translate: -50% 0; text-align: center; font: 700 13px/1.2 var(--body); color: #fff; z-index: 80; white-space: nowrap; text-shadow: 0 1px 3px #143d1d, 0 0 6px #1d5429; }
 .deal-help b { display: block; font: 400 24px/1 var(--display); color: var(--yellow); }
@@ -829,6 +830,7 @@ html:has(#boxView[open]) { overflow: hidden; }
   .how-visual, .scene-pick { display: none; }
   .step > .scene { display: block; position: relative; grid-column: 1/-1; width: 100%; min-width: 0; height: clamp(290px, 82vw, 470px); margin-top: 16px; opacity: 1; visibility: visible; border-radius: 14px; overflow: hidden; background: radial-gradient(ellipse at center, #5053ae, #222370); }
   .step > .scene .scene-cap { font-size: 12px; bottom: 10px; }
+  @media (max-height: 480px) { .step > .scene { height: min(300px, calc(100dvh - 88px)); max-width: 420px; margin-inline: auto; } .deal-card i { font-size: 8px; } .deal-help b { font-size: 19px; } .deal-help { font-size: 11.5px; } }
   .step > .scene .bubble { font-size: 15px; padding: 8px 12px; }
   .how-steps { gap: 16px; }
   .step {
@@ -1460,6 +1462,11 @@ html.doc-hidden .smiley-deal * { animation-play-state: paused !important; }
   .end-bot { width: 52px; height: 52px; margin-bottom: 4px; }
   .end-screen .end-panel p { margin-bottom: 8px; }
   .end-screen h3 { font-size: clamp(26px, 6vw, 40px); margin-bottom: 6px; }
+  @media (min-width: 600px) {
+    #endScreen .end-panel { display: grid; grid-template-columns: minmax(0, 1fr) 300px; align-items: center; gap: 24px; max-width: 780px; }
+    #endScreen .end-bot { width: 76px; height: 76px; }
+    #endScreen .end-path { margin: 0 0 12px; }
+  }
   .ap-box { flex-direction: row; align-items: center; justify-content: center; gap: 18px; max-width: min(760px, 100%); }
   .ap-actions { max-width: 440px; gap: 8px; }
   .ap-wait { font-size: 15px; }

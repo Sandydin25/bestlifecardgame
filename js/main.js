@@ -122,9 +122,19 @@
     grid.append(fan);
 
     let on = -1;
+    // however short the screen, a card being read fits between the top bar and the bottom edge
+    const fit = () => {
+      fan.style.removeProperty('--big');
+      const css = getComputedStyle(fan), w = parseFloat(getComputedStyle(hand).width), top = document.getElementById('nav').getBoundingClientRect().bottom + 12, floor = innerHeight - 16;
+      const big = Math.min(parseFloat(css.getPropertyValue('--big')), (floor - top) / (w * 1.4)), y = fan.getBoundingClientRect().top + w * (1.66 + parseFloat(css.getPropertyValue('--drop')));
+      const head = y - w * 1.317 * big, foot = y + w * 0.083 * big;
+      fan.style.setProperty('--big', big.toFixed(3));
+      fan.style.setProperty('--nudge', `${(head < top ? top - head : foot > floor ? floor - foot : 0).toFixed(1)}px`);
+    };
     const pull = (i) => {
       if (i === on) return;
       on = i;
+      if (i >= 0) fit();
       fan.classList.toggle('open', i >= 0);
       cards.forEach((c, k) => {
         c.classList.toggle('on', k === i);
@@ -146,7 +156,7 @@
     fan.addEventListener('pointerdown', (e) => { touched = e.pointerType !== 'mouse'; });
     fan.addEventListener('click', (e) => {
       if (!touched) return;
-      const open = e.target.closest('.on'), i = at(e);
+      const open = e.target.closest('.on'), hit = cards.indexOf(e.target.closest('.flatcard')), i = hit >= 0 ? hit : at(e);
       pull(open ? -1 : i); // tap the card you're reading to put it back
     });
     cards.forEach((c, i) => {
