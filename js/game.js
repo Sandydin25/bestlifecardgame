@@ -49,92 +49,53 @@
   }
   document.addEventListener('visibilitychange', syncPlayLive);
 
+  // The faces animate themselves (js/faces.js). Here we only say how Smiley feels.
   let smileyMood = 'idle', smileyMoodT = 0;
-  function changeMood(bot, mood) {
-    if (!bot || bot.dataset.mood === mood) return;
-    // Blend from the *current* pose into the new CSS animation only when the bot is actually visible.
-    const hiddenByOverlay = bot.closest('#smileyAv') && board.classList.contains('overlay-on');
-    const canBlend = !reduce && bot.animate && !document.hidden && !board.hidden &&
-      (playInView || (BL.fs && BL.fs.on)) && !hiddenByOverlay && bot.getClientRects().length;
-    const parts = !canBlend ? [] :
-      Array.from(bot.querySelectorAll('.sb-bob,.sb-squash,.sb-face,.sb-eye,.sb-shadow'));
-    const from = parts.map((part) => getComputedStyle(part).transform);
-    bot.dataset.mood = mood;
-    parts.forEach((part, i) => part.animate([{ transform: from[i] }, {}],
-      { duration: 155, easing: 'ease-out' }));
-  }
+  const smileys = () => [smileyAv, turnBanner, ...board.querySelectorAll('.action-spot')]
+    .map((el) => el && el.querySelector('.smiley-bot')).filter(Boolean);
   function setSmileyMood(mood = 'idle', revertMs = 0) {
     clearTimeout(smileyMoodT);
     smileyMoodT = 0;
     smileyMood = mood;
-    const bots = [
-      smileyAv && smileyAv.querySelector('.smiley-bot'),
-      turnBanner.querySelector('.tb-bot .smiley-bot'),
-      ...board.querySelectorAll('.action-spot .as-bot .smiley-bot'),
-    ];
-    bots.forEach((b) => changeMood(b, mood));
+    smileys().forEach((b) => { b.dataset.mood = mood; });
     if (revertMs > 0) {
       smileyMoodT = setTimeout(() => {
         smileyMoodT = 0;
         if (G && G.done) return;
-        setSmileyMood('idle');
+        setSmileyMood(restingMood());
       }, D(revertMs));
     }
   }
+  /** between turns the score shows on Smiley's face */
+  function restingMood() {
+    if (!G) return 'idle';
+    const lead = G.won[1].length - G.won[0].length;
+    return lead >= 3 ? 'smug' : lead <= -3 ? 'worried' : 'idle';
+  }
+  const smileyLooks = (el, ms) => {
+    const r = el && el.getBoundingClientRect();
+    if (r && r.width) smileys().forEach((b) => b.lookAt(r.left + r.width / 2, r.top + r.height / 2, D(ms)));
+  };
   BL.setSmileyMood = setSmileyMood;
 
-  // Look towards the pointer, wink at the solo player and react to a tap on the deal.
+  // On the menu Smiley watches the pointer, dozes off if nothing happens, and reacts to taps.
   const menuBot = menuSmileyIco.querySelector('.smiley-bot');
   const deal = $('#smileyDeal'), playSolo = $('#startBtn');
   const homeHand = $('#homeHand');
   ['food', 'goals', 'humor', 'money', 'family'].forEach((id) => homeHand.append(BL.flatCard(id, true)));
-
-  let helloTimer, helloCount = 0;
-  function greet(mood, duration) {
-    clearTimeout(helloTimer);
-    changeMood(menuBot, mood);
-    helloTimer = setTimeout(() => changeMood(menuBot, 'idle'), duration);
-  }
-  deal.addEventListener('click', () => greet(['happy', 'celebrate', 'wink'][helloCount++ % 3], 1450));
-  const wink = () => greet('wink', 950);
+  menuBot.setAttribute('data-gaze', '');
+  menuBot.dataset.rest = 'beam';
+  menuBot.enterAgain();
+  deal.addEventListener('click', () => menuBot.poke());
+  const wink = () => { if (menuBot.dataset.now === 'idle') menuBot.react('wink', 950); };
   playSolo.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') wink(); });
   playSolo.addEventListener('focus', () => { if (playSolo.matches(':focus-visible')) wink(); });
-
-  if (!reduce) {
-    let gazeFrame = 0;
-    const look = (x, y) => {
-      menuBot.style.setProperty('--look-x', x + 'px');
-      menuBot.style.setProperty('--look-y', y + 'px');
-    };
-    startScreen.addEventListener('pointermove', (e) => {
-      if (e.pointerType !== 'mouse' || gazeFrame) return;
-      gazeFrame = requestAnimationFrame(() => {
-        gazeFrame = 0;
-        if (startScreen.hidden) return;
-        const r = menuSmileyIco.getBoundingClientRect();
-        const x = e.clientX - r.left - r.width / 2, y = e.clientY - r.top - r.height / 2;
-        const dist = Math.max(160, Math.hypot(x, y));
-        look(6 * x / dist, 4 * y / dist);
-      });
-    }, { passive: true });
-    startScreen.addEventListener('pointerleave', () => {
-      cancelAnimationFrame(gazeFrame);
-      gazeFrame = 0;
-      look(0, 0);
-    });
-  }
-  let tapTimer;
   if (smileyAv) {
-    smileyAv.addEventListener('click', () => {
-      if (G && G.done) return;
-      // A tap is a local reaction. Never cancel a timed game mood or
-      // replace the expression in the turn banner and action spotlight.
-      const bot = smileyAv.querySelector('.smiley-bot');
-      changeMood(bot, 'happy');
-      clearTimeout(tapTimer);
-      tapTimer = setTimeout(() => changeMood(bot, smileyMood), D(950));
-    });
+    smileyAv.firstElementChild.setAttribute('data-gaze', '');
+    // A tap is only a local reaction: the game's own mood is still there underneath.
+    smileyAv.addEventListener('click', () => { if (!(G && G.done)) smileyAv.firstElementChild.poke(); });
   }
+  if (endBot) endBot.addEventListener('click', () => endBot.firstElementChild && endBot.firstElementChild.poke());
 
   let G = null, gameId = 0, starting = false, kbd = false;
   // ?fast speeds everything up (used for automated play-testing)
@@ -462,7 +423,7 @@
     if (!cur || !cur.el.isConnected) return;
     clearTimeout(cur.timer);
     cur.el.classList.toggle('is-miss', !good);
-    if (botMood) cur.el.querySelectorAll('.as-bot .smiley-bot').forEach((s) => changeMood(s, botMood));
+    if (botMood) cur.el.querySelectorAll('.as-bot .smiley-bot').forEach((s) => { s.dataset.mood = botMood; });
     let resEl = cur.el.querySelector('.as-res');
     if (result) {
       if (!resEl) { resEl = document.createElement('div'); cur.el.querySelector('.as-body').append(resEl); }
@@ -726,7 +687,7 @@
       const target = (p === 0 ? setsYou : setsThem).getBoundingClientRect();
       const cp = BL.set(id).quotes[(G.won[0].length + G.won[1].length) % 4];
       say(`<b>SET!</b> ${p === 0 ? 'You' : 'Smiley'} collected all four ${chip(id)} cards.<span class="cp">“${cp}”</span>`);
-      setSmileyMood(p === 0 ? 'gg' : 'celebrate');
+      setSmileyMood(p === 0 ? 'surprised' : 'celebrate', p === 0 ? 1500 : 2600);
       showAction({
         boardEl: board, set: id,
         byName: p === 0 ? 'You' : 'Smiley', byAv: p === 0 ? '' : 'smiley',
@@ -1004,14 +965,14 @@
       if (over()) return finish();
       return yourTurn(true);
     }
-    setSmileyMood('idle');
+    setSmileyMood('smug', 1500);
     if (!G.deck.length) {
       say(`Smiley: “Sorry, no ${chip(set)}.” The Help Stack is empty.`);
-      updateAction(board, { result: 'No luck · Help Stack is empty', good: false, hold: 1500, botMood: 'idle' });
+      updateAction(board, { result: 'No luck · Help Stack is empty', good: false, hold: 1500, botMood: 'smug' });
       await T(1400);
     } else {
       say(`Smiley: “Sorry, no ${chip(set)}.” Drawing from the Help Stack…`);
-      updateAction(board, { result: 'No luck · Draw from Help Stack', good: false, hold: 950, botMood: 'idle' });
+      updateAction(board, { result: 'No luck · Draw from Help Stack', good: false, hold: 950, botMood: 'smug' });
       await T(950);
     }
     const c = await drawFor(0, {
@@ -1019,7 +980,7 @@
       note: (d) => (d.set === set ? `You drew ${AN(set)} ${chip(set)} — just what you asked for!` : `No ${chip(set)} — you drew ${AN(d.set)} ${chip(d.set)}.`),
     });
     if (c) {
-      if (c.set === set) setSmileyMood('oops', 1400);
+      if (c.set === set) setSmileyMood('surprised', 1400);
       await T(300);
       await checkSets(0);
       if (over()) return finish();
@@ -1047,7 +1008,7 @@
       }
     }
     G.busy = false;
-    if (!smileyMoodT) setSmileyMood('idle');
+    if (!smileyMoodT) setSmileyMood(restingMood());
     setTurn('mine', again
       ? '<span class="tb-tag">Go again!</span><span class="tb-sep" aria-hidden="true">·</span><span class="tb-sub">Tap a card</span>'
       : '<span class="tb-tag">Your turn</span><span class="tb-sep" aria-hidden="true">·</span><span class="tb-sub">Tap a card</span>', true);
@@ -1086,6 +1047,7 @@
         continue;
       }
       setSmileyMood('thinking');
+      smileyLooks(handThem, 500);
       await T(550);
       const set = aiPick();
       say(`Smiley asks: <span class="say">“Help me with ${chip(set)}!”</span>`);
@@ -1093,6 +1055,7 @@
       const myGroup = handYou.querySelector(`.hand-group[data-set="${set}"]`);
       if (got.length && myGroup) myGroup.classList.add('give');
       setSmileyMood('asking');
+      smileyLooks(handYou, 1200);
       showAction({
         boardEl: board, set,
         byName: 'Smiley', byAv: 'smiley', targetName: 'You', targetAv: '', botMood: 'asking',

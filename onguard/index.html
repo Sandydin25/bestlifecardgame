@@ -22,8 +22,8 @@
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="preload" href="fonts/BarlowCondensed-900i.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/Barlow-500.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="onguard.css?v=16">
-<link rel="stylesheet" href="../progress.css?v=1">
+<link rel="stylesheet" href="onguard.css?v=17">
+<link rel="stylesheet" href="../progress.css?v=2">
 <script>try{var _f=sessionStorage.getItem('og-from');if(_f==='bestlife'||_f==='stactactoe'||_f==='mastermaze')document.documentElement.classList.add('from-bl')}catch(e){}</script>
 </head>
 <body>
@@ -160,7 +160,7 @@
       <p class="kicker"><span class="k-num">Practice</span><span class="k-rule"></span><span>You play Red</span></p>
       <h2 id="diffH">Pick a level</h2>
       <div class="seg" data-seg="level" role="radiogroup" aria-label="Computer player"></div>
-      <p class="seg-note" data-level-note></p>
+      <div class="meet"><bl-face id="rivalFace" skin="gentle" data-mood="idle" aria-hidden="true"></bl-face><p class="seg-note" data-level-note></p></div>
       <div class="stack">
         <button class="btn btn-red" type="button" data-act="cpu-go">Play</button>
         <button class="btn btn-soft" type="button" data-act="close">Back</button>
@@ -255,11 +255,12 @@
 <script src="../js/config.js"></script>
 <script src="../js/stats.js?v=7"></script>
 <script src="../js/feedback.js?v=4"></script>
-<script src="../js/art.js?v=10"></script>
+<script src="../js/art.js?v=11"></script>
+<script src="../js/faces.js?v=1"></script>
 <script src="../js/leaderboard.js?v=2"></script>
-<script src="../js/progress.js?v=1"></script>
+<script src="../js/progress.js?v=2"></script>
 <script src="physics.js?v=8"></script>
 <script src="board3d.js?v=9"></script>
-<script src="game.js?v=17"></script>
+<script src="game.js?v=18"></script>
 </body>
 </html>

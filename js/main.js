@@ -38,6 +38,7 @@
   settlePill();
   document.fonts && document.fonts.ready.then(settlePill);
   addEventListener('resize', settlePill);
+  if (window.ResizeObserver) new ResizeObserver(settlePill).observe(swBL); // the tab changes width when its font arrives
   let ogGoing = false, ogTimers = [];
   const goOtherGame = (e) => {
     const aOG = e.target.closest('a[href="onguard/"]');
@@ -442,105 +443,20 @@
     const panel = scenes[3];
     const placePanel = () => (howSimple.matches ? steps[3] : $('#sceneWrap')).append(panel);
     placePanel();
-    const INK = '#1f1d4f';
-    const orbSVG = (idx) => {
-      const gid = `askg${idx}`, cid = `askc${idx}`;
-      const eye = (side, cx) => `<g class="ao-eye ao-eye-${side}"><g class="ao-blink">
-        <rect class="ao-e-norm" x="${cx - 4.8}" y="33.8" width="9.6" height="18.4" rx="4.8" fill="${INK}"/>
-        <path class="ao-e-happy" d="M${cx - 6.4} 46.8 Q${cx} 35.8 ${cx + 6.4} 46.8" fill="none" stroke="${INK}" stroke-width="4.6" stroke-linecap="round"/>
-      </g></g>`;
-      // Minimalist accessories matching the clean Smiley-orb design
-      const glasses = idx === 0
-        ? `<g class="ao-glasses">
-             <circle cx="38" cy="43" r="11.2" fill="#fff" fill-opacity=".16" stroke="${INK}" stroke-width="2.7"/>
-             <circle cx="62" cy="43" r="11.2" fill="#fff" fill-opacity=".16" stroke="${INK}" stroke-width="2.7"/>
-             <path d="M49.2 42.5 Q50 40.5 50.8 42.5 M26.8 42 L1 36 M73.2 42 L99 36" fill="none" stroke="${INK}" stroke-width="2.7" stroke-linecap="round"/>
-           </g>`
-        : '';
-      const bandIn = idx === 2
-        ? `<path d="M8 29 Q50 18 92 29 L92 37.5 Q50 26.5 8 37.5 Z" fill="#3562e6"/>
-           <path d="M10 31.2 Q50 20.6 90 31.2" fill="none" stroke="#78a0ff" stroke-width="1.8" opacity=".65"/>`
-        : '';
-      const bandTail = idx === 2
-        ? `<g fill="#3562e6">
-             <path d="M79 30 Q90 26 98 23 L95 32 L80 34 Z"/>
-             <path d="M79 31 L99 36 L93 41 L80 35 Z" fill="#284ec2"/>
-           </g>`
-        : '';
-      const bow = idx === 1
-        ? `<g class="ao-bow" transform="translate(50 12.5)">
-             <path d="M-2 0 C-9 -8.5 -17.5 -7.5 -16.5 0 C-17.5 7.5 -9 8.5 -2 0 Z" fill="#ff4c8b"/>
-             <path d="M2 0 C9 -8.5 17.5 -7.5 16.5 0 C17.5 7.5 9 8.5 2 0 Z" fill="#ff4c8b"/>
-             <path d="M-5 -2.5 C-9.5 -5.5 -13.5 -4.5 -13 -1.5 M5 -2.5 C9.5 -5.5 13.5 -4.5 13 -1.5" fill="none" stroke="#ff9ac0" stroke-width="1.6" stroke-linecap="round" opacity=".7"/>
-             <rect x="-4.2" y="-4.4" width="8.4" height="8.8" rx="3.8" fill="#df2669"/>
-           </g>`
-        : '';
-      return `<svg class="ask-orb" style="--stagger:${(idx * -0.9).toFixed(1)}s;--bdelay:${(idx * -1.1).toFixed(1)}s" viewBox="0 0 100 100" aria-hidden="true" focusable="false">
-        <defs>
-          <radialGradient id="${gid}" cx=".36" cy=".3" r=".8">
-            <stop offset="0%" stop-color="#fff59a"/>
-            <stop offset="34%" stop-color="#ffe31a"/>
-            <stop offset="76%" stop-color="#ffd41a"/>
-            <stop offset="100%" stop-color="#f4ae00"/>
-          </radialGradient>
-          <clipPath id="${cid}"><circle cx="50" cy="49" r="39.2"/></clipPath>
-        </defs>
-        <ellipse class="ao-shadow" cx="50" cy="94.5" rx="22" ry="3.4" fill="#0a0c2a"/>
-        <g class="ao-bob">
-          ${bandTail}
-          <circle class="ao-sphere" cx="50" cy="49" r="39.8" fill="url(#${gid})"/>
-          <ellipse cx="34" cy="26.5" rx="9.5" ry="5" transform="rotate(-34 34 26.5)" fill="#fff" opacity=".48"/>
-          <g clip-path="url(#${cid})">
-            <g class="ao-face">
-              <g class="ao-cheeks" fill="#ff7d54">
-                <ellipse cx="25.5" cy="56.5" rx="6" ry="3.6"/>
-                <ellipse cx="74.5" cy="56.5" rx="6" ry="3.6"/>
-              </g>
-              ${eye('l', 38)}
-              ${eye('r', 62)}
-              ${glasses}
-              <g class="ao-mouth">
-                <path class="ao-m-smile" d="M39.5 60 Q50 69.5 60.5 60" fill="none" stroke="${INK}" stroke-width="4.2" stroke-linecap="round"/>
-                <path class="ao-m-ask" d="M41.5 59.5 Q50 62 58.5 59.5 Q58 70.5 50 70.5 Q42 70.5 41.5 59.5 Z" fill="${INK}" stroke="${INK}" stroke-width="2.4" stroke-linejoin="round"/>
-                <g class="ao-m-beam">
-                  <path d="M37 57.5 Q50 61 63 57.5 Q61.5 74.5 50 74.5 Q38.5 74.5 37 57.5 Z" fill="${INK}" stroke="${INK}" stroke-width="2.6" stroke-linejoin="round"/>
-                  <path d="M43.2 70.2 Q50 64.4 56.8 70.2 Q54 74.2 50 74.2 Q46 74.2 43.2 70.2 Z" fill="#ff7d6b"/>
-                </g>
-              </g>
-            </g>
-            ${bandIn}
-          </g>
-          ${bow}
-        </g>
-      </svg>`;
-    };
     const ppl = [
       { name: 'Sam', x: 17, y: 53 }, { name: 'Rosie', x: 50, y: 31 }, { name: 'Max', x: 83, y: 53 }, { name: 'Lou', x: 50, y: 75 },
     ];
-    const setLook = (pp, ang) => {
-      if (ang == null) {
-        pp.orb.style.setProperty('--lx', '0px');
-        pp.orb.style.setProperty('--ly', '0px');
-        pp.orb.style.setProperty('--lt', '0deg');
-        pp.orb.style.setProperty('--el', '1');
-        pp.orb.style.setProperty('--er', '1');
-        return;
-      }
-      const cx = Math.cos(ang), sy = Math.sin(ang);
-      pp.orb.style.setProperty('--lx', (cx * 9.5).toFixed(2) + 'px');
-      pp.orb.style.setProperty('--ly', (sy * 6.5).toFixed(2) + 'px');
-      pp.orb.style.setProperty('--lt', (cx * 5).toFixed(2) + 'deg');
-      pp.orb.style.setProperty('--el', cx < -0.25 ? '.82' : '1');
-      pp.orb.style.setProperty('--er', cx > 0.25 ? '.82' : '1');
-    };
+    const middle = (q) => { const r = q.orb.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
+    const looks = (q, at, ms) => q.orb.lookAt(...middle(at), ms);
     const gaze = BL.el('div', 'gaze');
     ask.append(gaze);
     ppl.forEach((pp, i) => {
-      const w = BL.el('div', 'who', `<div class="face-av">${orbSVG(i)}</div><div class="name">${pp.name}</div>`);
+      const w = BL.el('div', 'who', `<div class="face-av">${BL.faceHTML(pp.name.toLowerCase())}</div><div class="name">${pp.name}</div>`);
       w.style.left = pp.x + '%'; w.style.top = pp.y + '%';
       ask.append(w);
       pp.el = w;
-      pp.orb = $('.ask-orb', w);
+      pp.orb = $('bl-face', w);
+      w.addEventListener('click', () => pp.orb.poke());
     });
     const bubble = BL.el('div', 'bubble');
     ask.append(bubble);
@@ -554,7 +470,7 @@
         const B = others[reduce ? 1 : Math.floor(Math.random() * 3)];
         const sname = sets[reduce ? 0 : Math.floor(Math.random() * sets.length)];
         const set = BL.SETS.find((s) => s.name === sname);
-        ppl.forEach((q) => { q.el.classList.remove('asker', 'target', 'happy'); setLook(q, null); });
+        ppl.forEach((q) => { q.el.classList.remove('asker', 'target'); q.orb.dataset.mood = 'idle'; });
         bubble.classList.remove('on');
         gaze.classList.remove('on');
         if (!reduce) await sleep(350);
@@ -564,8 +480,9 @@
         const W = ask.offsetWidth, Hh = ask.offsetHeight;
         const ax = (A.x / 100) * W, ay = (A.y / 100) * Hh, bx = (B.x / 100) * W, by = (B.y / 100) * Hh;
         const ang = Math.atan2(by - ay, bx - ax);
-        setLook(A, ang);
-        setLook(B, ang + Math.PI);
+        looks(A, B, 2600);
+        const crowd = others.filter((q) => q !== B); // the other two follow along
+        crowd.forEach((q, i) => setTimeout(() => { if (run === id) looks(q, A, 1500); }, reduce ? 0 : 220 + i * 160));
         const dist = Math.hypot(bx - ax, by - ay);
         const radius = A.el.offsetWidth / 2;
         const start = radius * 1.1 + (Math.sin(ang) > .9 ? 22 : 6);
@@ -577,16 +494,24 @@
         gaze.classList.add('on');
         B.el.classList.add('target');
         capEl.innerHTML = `${A.name} looks directly at ${B.name}…`;
-        if (!reduce) await sleep(620);
+        if (!reduce) { await sleep(180); if (run !== id) return; B.orb.react('surprised', 620); looks(B, A, 2600); await sleep(560); }
         if (run !== id) return;
+        A.orb.dataset.mood = 'asking';
+        looks(A, B, 1600);
         bubble.innerHTML = `<small>${A.name}</small>Help me with <u>${sname}</u>!`;
         bubble.classList.add('on');
         capEl.innerHTML = `${A.name} asks <b>${B.name}</b> for help.`;
         if (reduce) return;
-        await sleep(1300);
+        await sleep(520);
+        if (run !== id) return;
+        B.orb.dataset.mood = 'thinking';
+        crowd.forEach((q) => looks(q, B, 1600));
+        await sleep(780);
         if (run !== id) return;
         gaze.classList.remove('on');
-        B.el.classList.add('happy');
+        A.orb.dataset.mood = 'idle';
+        looks(A, B, 700);
+        B.orb.dataset.mood = 'gg';
         // Pass between the rims rather than covering either player's face.
         const g = BL.el('div', 'give');
         g.append(BL.flatCard(set.id, true));
@@ -607,8 +532,10 @@
         capEl.innerHTML = `${B.name} helps with <b>${sname}</b>!`;
         await sleep(720);
         if (run !== id) return;
-        A.el.classList.add('happy');
-        await sleep(880);
+        A.orb.dataset.mood = Math.random() < 0.4 ? 'celebrate' : 'happy';
+        B.orb.dataset.mood = 'happy';
+        crowd.forEach((q) => { looks(q, A, 1200); if (Math.random() < 0.5) q.orb.react(Math.random() < 0.5 ? 'gg' : 'wink', 1000); });
+        await sleep(1250);
         turn++;
       }
     }

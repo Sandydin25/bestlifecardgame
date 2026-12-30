@@ -1410,6 +1410,11 @@ function create(canvas, opts = {}) {
     isAnimating() {
       return !!activeMoveAnim;
     },
+    /** where a point in the scene is on the page, in pixels */
+    project(x, y, z) {
+      const p = new Vector3(x, y, z).project(camera), r = canvas.getBoundingClientRect();
+      return { x: r.left + ((p.x + 1) / 2) * r.width, y: r.top + ((1 - p.y) / 2) * r.height };
+    },
     resize,
     destroy() {
       disposed = true;

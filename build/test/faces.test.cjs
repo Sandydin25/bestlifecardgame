@@ -1,0 +1,104 @@
+const { test, before, after } = require('node:test');
+const assert = require('node:assert/strict');
+const path = require('node:path');
+const { chromium } = require('playwright');
+
+const site = 'https://game.test', root = path.resolve(__dirname, '../..');
+let browser;
+before(async () => { browser = await chromium.launch(); });
+after(async () => { await browser?.close(); });
+
+async function visit(t, url, options = {}) {
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, ...options });
+  t.after(() => context.close());
+  const page = await context.newPage();
+  page.errors = [];
+  page.on('pageerror', (e) => page.errors.push(e.message));
+  await context.route('**/*', (route) => {
+    const { origin, pathname } = new URL(route.request().url());
+    return origin === site ? route.fulfill({ path: path.join(root, pathname.endsWith('/') ? pathname + 'index.html' : pathname) }) : route.abort();
+  });
+  await page.goto(site + url);
+  return page;
+}
+const MOODS = ['idle', 'thinking', 'asking', 'wink', 'happy', 'oops', 'celebrate', 'gg', 'surprised', 'sad', 'worried', 'smug', 'keen', 'love', 'dizzy', 'sleep'];
+const SKINS = ['smiley', 'sam', 'rosie', 'max', 'lou', 'gentle', 'classic', 'sharp', 'chill', 'clever', 'master', 'draw'];
+
+test('every character can hold every mood, keeping its shape', async (t) => {
+  const page = await visit(t, '/onguard/');
+  await page.evaluate(() => { const g = document.createElement('div'); g.id = 'all'; g.style.cssText = 'position:fixed;inset:0;z-index:99;display:grid;grid-template-columns:repeat(16,24px)'; document.body.replaceChildren(g); });
+  await page.evaluate(([skins, moods]) => { document.querySelector('#all').innerHTML = skins.flatMap((s) => moods.map((m) => BL.faceHTML(s, m))).join(''); }, [SKINS, MOODS]);
+  await page.waitForTimeout(900);
+  const bad = await page.evaluate(() => [...document.querySelectorAll('#all bl-face')].filter((f) => !f.v || f.dataset.now !== f.dataset.mood || /NaN|undefined|Infinity/.test(f.innerHTML) || f.v.squash < 0.55 || f.v.squash > 1.5).map((f) => f.getAttribute('skin') + ' ' + f.dataset.mood));
+  assert.equal(await page.locator('#all bl-face svg').count(), SKINS.length * MOODS.length);
+  assert.deepEqual(bad, []);
+  assert.deepEqual(page.errors, []);
+});
+
+test('changing who it is doesn’t squash a face', async (t) => {
+  const page = await visit(t, '/');
+  const low = await page.evaluate(async () => {
+    const f = document.querySelector('#menuSmileyIco bl-face');
+    f.setAttribute('skin', 'sharp');
+    let low = 9;
+    for (let i = 0; i < 20; i++) { low = Math.min(low, f.v.squash); await new Promise(requestAnimationFrame); }
+    return low;
+  });
+  assert.ok(low > 0.9, `squash fell to ${low}`);
+});
+
+test('a reaction plays over the lasting mood and gives it back; five quick taps make it dizzy', async (t) => {
+  const page = await visit(t, '/');
+  const face = page.locator('#menuSmileyIco bl-face'), now = () => face.getAttribute('data-now');
+  await face.evaluate((f) => { f.dataset.mood = 'smug'; f.react('oops', 300); });
+  assert.equal(await now(), 'oops');
+  await page.waitForTimeout(450);
+  assert.equal(await now(), 'smug');
+  await face.evaluate((f) => { for (let i = 0; i < 5; i++) f.poke(); });
+  assert.equal(await now(), 'dizzy');
+});
+
+test('with reduced motion faces change expression but hold still', async (t) => {
+  const page = await visit(t, '/', { reducedMotion: 'reduce' });
+  const shape = () => page.evaluate(() => document.querySelector('#menuSmileyIco bl-face').innerHTML);
+  await page.waitForTimeout(200);
+  const a = await shape();
+  await page.waitForTimeout(500);
+  assert.equal(await shape(), a);
+  await page.evaluate(() => { document.querySelector('#menuSmileyIco bl-face').dataset.mood = 'happy'; });
+  assert.notEqual(await shape(), a);
+});
+
+test('following the pointer never speeds up the clock', async (t) => {
+  const page = await visit(t, '/');
+  const clock = () => page.evaluate(() => { const f = document.querySelector('#menuSmileyIco bl-face'); return [f.clock, performance.now() / 1000]; });
+  await page.mouse.move(50, 500);
+  const a = await clock();
+  for (let i = 0; i < 12; i++) { await page.mouse.move(60 + i * 20, 500 - i * 10); await page.waitForTimeout(60); }
+  const b = await clock(), rate = (b[0] - a[0]) / (b[1] - a[1]);
+  assert.ok(rate < 1.15, `ran at ${rate.toFixed(1)}x speed`); // two loops would run it at 2x, then 4x, then 8x
+});
+
+test('faces out of sight stop working', async (t) => {
+  const page = await visit(t, '/');
+  await page.evaluate(() => { document.documentElement.style.scrollBehavior = 'auto'; scrollTo(0, document.body.scrollHeight); });
+  await page.waitForTimeout(500);
+  const clock = () => page.evaluate(() => document.querySelector('#menuSmileyIco bl-face').clock);
+  const a = await clock();
+  await page.waitForTimeout(400);
+  assert.equal(await clock(), a);
+});
+
+test('the opponent only sits in for games against the computer', async (t) => {
+  const page = await visit(t, '/stactactoe/');
+  const seated = () => page.evaluate(() => document.querySelector('.bl-rival').classList.contains('on'));
+  await page.locator('[data-act="local"]').click();
+  assert.equal(await seated(), false);
+  await page.goto(site + '/stactactoe/');
+  await page.locator('[data-act="solo"]').click();
+  await page.locator('[data-diff="master"]').click();
+  await page.locator('[data-act="solo-go"]').click();
+  assert.equal(await seated(), true);
+  assert.equal(await page.locator('.bl-rival bl-face').getAttribute('skin'), 'master');
+  assert.deepEqual(page.errors, []);
+});

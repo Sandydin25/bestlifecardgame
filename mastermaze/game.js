@@ -220,6 +220,35 @@
   function live() { return st.screen === 'game' && !st.paused && !st.sheet; }
   function syncInput() { input.setEnabled(live()); app.setAttribute('data-live', live() ? '1' : '0'); }   // gestures are only suppressed on the live board
 
+  /* ------------------------------------------------------------ Smiley leans out from behind the tray to watch */
+  var fan = window.BL && BL.rival ? BL.rival(stage) : null, fanT = 0, fanRect = null, fanRectT = 0;
+  function seatFan() {
+    fanRect = view.tray.getBoundingClientRect(); fanRectT = performance.now();
+    var r = fanRect, over = r.top - (($('.g-score') || app).getBoundingClientRect().bottom), side = innerWidth - r.right;
+    if (over >= 62 && innerWidth < innerHeight) { var a = Math.min(r.width * 0.27, over / 0.86); fan.place(r.left + r.width / 2, r.top - a * 0.33, a, 'translateY(85%)'); }
+    else if (side >= 74) { var b = Math.min(r.height * 0.2, side / 0.94, 132); fan.place(r.right + b * 0.44, r.top + r.height * 0.58, b, 'translateX(-90%)'); }
+    else return fan.show(false);
+    fan.show(true);
+  }
+  function watchFan(now) {
+    if (!fan) return;
+    if (st.screen !== 'game') { if (fan.on) fan.show(false); return; }
+    if (st.paused || st.sheet || now - fanT < 110) return;
+    fanT = now;
+    if (!fanRect || !fan.on || now - fanRectT > 700) seatFan();
+    var m = st.game.marble, w = view.well.getBoundingClientRect(), P = st.board.layout.board;
+    fan.look(w.left + m.x / P.w * w.width, w.top + m.y / P.h * w.height, 420);
+    if (m.state !== 'rolling') { fan.mood('idle'); return; }
+    var near = Math.min.apply(null, st.board.layout.cups.filter(function (c) { return !st.game.occupied[c.n]; }).map(function (c) { return Math.hypot(c.x - m.x, c.y - m.y); }));
+    fan.mood(near < 105 && Math.hypot(m.vx, m.vy) > 20 ? 'worried' : 'idle');
+  }
+  function fanSees(e) {
+    if (!fan || !fan.on) return;
+    if (!e.onPath) fan.react('oops', 1500);
+    else if (e.points >= 20) fan.react('celebrate', 2200);
+    else fan.react(e.points >= 10 ? 'happy' : 'wink', 1300);
+  }
+
   /* ------------------------------------------------------------ HUD */
   var odo = $('#odo'), odoH = $('#odoH'), rack = $('#rack'), lamp = $('#lamp'), lampText = $('#lampText'), statusEl = $('#status'), meterFill = $('#meterFill');
   $$('.odo-d b', odo).forEach(function (b) { var h = ''; for (var i = 0; i < 10; i++) h += '<span>' + i + '</span>'; b.innerHTML = h; });
@@ -620,6 +649,7 @@
         st.farthest = Math.max(st.farthest || 0, g.progress);       // the furthest any marble carried the light
         S.drop(); S.haptic(e.onPath ? [18, 40, 12] : 30);
         view.pulse(e.cup, e.points, e.onPath);
+        fanSees(e);
         drawRack(e.index); drawLadder(); updateLamp(true);
         if (e.onPath) { setStatus('<b>+' + e.points + '</b> in cup ' + e.cup + '.'); S.score(e.points, (g.board || st.board).layout.finish.n); setOdo(g.total); }
         else { setStatus('<b>Off the path.</b> Cup ' + e.cup + ' pays 0.'); S.offPath(); }
@@ -755,7 +785,11 @@
     }
     copyFallback();
   }
+  var faceT = 0;
+  function rFace(mood) { var f = $('#rFace'); if (f) f.setAttribute('data-mood', mood); }
+  if ($('#rFace')) $('#rFace').addEventListener('click', function () { if (this.poke) this.poke(); });
   function showResults() {
+    clearTimeout(faceT);
     var scr = $('#resultsScreen'), party = st.mode === 'party', daily = st.boardKind === 'daily', arch = isArchiveDaily(), dLbl = E.formatDateKey(st.dailyDate), p, aw, total;
     clearShareTimer();
     if ($('#rMax')) $('#rMax').textContent = String(st.board.bestPossible);
@@ -807,6 +841,7 @@
     if (window.BLPath) BLPath.finish($('#rPath'));      // before the screen is measured, so the board leaves room for it
     setScreen('results');
     void scr.offsetWidth; scr.classList.add('show');
+    rFace('thinking');                                       // Smiley follows the count, then has an opinion
     // the total counts up on this screen's clock; the award stamps in with the fanfare when it lands
     $('#rTotal').textContent = reduced ? total : '0';
     st.count = { n: reduced ? total : 0, total: total, acc: 0, step: Math.max(0.014, Math.min(0.06, 0.9 / Math.max(1, total))), tier: aw.tier, hold: reduced || total === 0 ? 0.25 : 0.12 };
@@ -825,6 +860,10 @@
     if (c.hold > 0) return;
     st.count = null;
     $('#resultsScreen').classList.add('reveal');
+    var tier = c.tier, mood = ['oops', 'worried', 'smug', 'happy', 'celebrate', 'dizzy'][tier];
+    rFace(tier === 5 ? 'surprised' : mood);
+    clearTimeout(faceT);
+    faceT = setTimeout(function () { rFace(['worried', 'idle', 'idle', 'gg', 'happy', 'dizzy'][tier]); }, tier === 5 ? 900 : 2600);
     S.fanfare(c.tier);
   }
 
@@ -1069,6 +1108,7 @@
       if (st.mode === 'demo' && st.screen === 'title' && !st.sheet) demoStep(dt);
     }
     // behind the pause sheet (or any sheet over a game) the picture is frozen: one frame, then nothing
+    watchFan(performance.now());
     if (!stage.classList.contains('off')) view.draw(st.screen === 'results' && st.viewGame ? st.viewGame : st.game, st.screen === 'game' && (st.paused || st.sheet) ? 0 : dt);
   }
   function startLoop() { if (!rafId && !hidden) { lastT = 0; rafId = requestAnimationFrame(frame); } }

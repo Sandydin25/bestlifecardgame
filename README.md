@@ -13,6 +13,7 @@ A plain static site (HTML, CSS and JavaScript). GitHub Pages serves this folder 
 - `js/engine.js`: the rules used for online games (pure functions, no page code).
 - `js/stats.js`, `stats.html`: anonymous counts (visits, games played).
 - `js/leaderboard.js`: the leaderboards and optional username sign-in, shared by all four games.
+- `js/faces.js`: Smiley, Sam, Rosie, Max, Lou and the computer opponents, all on one spring-driven rig (`<bl-face>`).
 - `js/progress.js`, `progress.css`: the Best Life board (points, medals, streaks), shared by all four games.
 - `js/config.js`: the Firebase web config. These values are public by design; the browser key is
   restricted to this site's addresses in Google Cloud, and `database.rules.json` protects the data.
@@ -46,6 +47,12 @@ Same-phone two-player, online play, and practice against the computer.
   totals or adding games faster than they could be played, but can't prove a game really happened.
 - `?fast` and `?test` games never count.
 - `node --test test/leaderboard.test.cjs` in `build/` checks the parts that work without Firebase.
+
+## The faces
+- `<bl-face skin="max" data-mood="happy">` anywhere on any page. Set `data-mood` for how they feel, call `react(mood, ms)`
+  for a passing reaction, `lookAt(x, y, ms)` to turn their head and `poke()` for a tap. Skins and moods are lists at the top
+  of the file; everything between two moods is worked out by the springs.
+- `BL.rival(stage)` seats one behind a game board: On Guard and Stac-Tac-Toe's computer players, and Smiley in Master Maze.
 
 ## The Best Life board
 - 48 spaces, one per card in the deck. A win in any game is 1 point and 1 space; each day visited adds 1, and

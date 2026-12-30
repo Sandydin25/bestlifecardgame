@@ -595,3 +595,8 @@ html.from-other .stt-cover{display:grid;animation:stt-out .52s 1.3s var(--inout)
 @media (max-width:480px){.gs-mm{min-width:60px;font-size:14px;gap:4px}.gs-mm .m-ball{width:8px;height:8px}}
 @media (max-width:359px){.gs-mm{min-width:50px;font-size:12.5px}}
 @media (prefers-reduced-motion:reduce){.mm-wipe{animation:none}}
+
+/* the computer player, met in the level picker */
+.meet{display:flex;align-items:center;gap:14px;margin-top:10px}
+.meet bl-face{flex:none;width:62px}
+.meet p{flex:1;margin:0}

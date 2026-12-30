@@ -237,6 +237,63 @@
     };
   }
 
+  /* ==================== THE OPPONENT ====================
+     The computer player sits behind the board. Spheres are drawn on top, so it peeks around tall stacks. */
+  const rival = boardOk && window.BL && BL.rival ? BL.rival($('#stage')) : null;
+  let rivalX = 0, rivalFrame = 0;
+  function seatRival() {
+    rivalFrame = 0;
+    if (!rival || screen !== 'game' || mode !== 'solo') return;
+    const cols = match.state ? match.state.cols.map((c) => c.length) : [0, 0, 0];
+    const want = cols[1] < 3 ? 0 : cols[0] <= cols[2] ? -2.35 : 2.35;
+    rivalX += (want - rivalX) * 0.07;
+    const a = board.project(rivalX - 1.35, 0, -3.3), b = board.project(rivalX + 1.35, 0, -3.3), size = b.x - a.x;
+    rival.place((a.x + b.x) / 2, a.y - size * 0.33, size);
+    rivalFrame = requestAnimationFrame(seatRival);
+  }
+  function syncRival() {
+    if (!rival) return;
+    const on = screen === 'game' && mode === 'solo';
+    if (on) {
+      rival.as(soloDiff, soloHuman === 'y' ? 'orange' : '');
+      if (!rivalFrame) seatRival();
+    }
+    rival.show(on);
+  }
+  /** the level picker introduces them */
+  function meetRival() {
+    const f = $('#rivalFace');
+    if (!f || !f.react) return;
+    if (soloHuman === 'y') f.setAttribute('color', 'orange'); else f.removeAttribute('color');
+    f.setAttribute('skin', soloDiff);
+    f.react({ chill: 'gg', clever: 'thinking', master: 'keen', draw: 'smug' }[soloDiff], 1500);
+  }
+  const other = (c) => (c === 'o' ? 'y' : 'o');
+  /** could this player win the round right now? */
+  function canWin(who) {
+    const st = match.state;
+    if (st.phase === 'over' || st.turn !== who) return false;
+    return E.getLegalMoves(st).some((mv) => { const o = E.applyMove(st, mv).outcome; return !!o && o.result === 'win' && o.winner === who; });
+  }
+  function rivalLooksAt(col) {
+    if (!rival || mode !== 'solo') return;
+    const p = board.project([-1.54, 0, 1.54][col], Math.max(0, match.state.cols[col].length - 1) * 1.15, 0);
+    rival.look(p.x, p.y, 1100);
+  }
+  /** how it feels once a sphere has landed */
+  function rivalFeels(mover) {
+    if (!rival || mode !== 'solo') return;
+    const st = match.state, bot = other(soloHuman);
+    if (st.outcome) {
+      const won = st.outcome.result === 'win' && st.outcome.winner === bot, drawn = st.outcome.result === 'draw';
+      if (!drawn && !won) rival.react('oops', 1500); else if (drawn) rival.react('surprised', 1500);
+      rival.mood(won ? 'celebrate' : drawn ? 'idle' : match.matchWinner ? 'gg' : 'sad');
+      return;
+    }
+    if (mover === bot) { rival.mood('idle'); if (canWin(soloHuman)) rival.mood('worried'); else if (Math.random() < 0.3) rival.react('smug', 1300); }
+    else rival.mood(canWin(bot) ? 'keen' : 'thinking');
+  }
+
   /* ==================== LAYOUT INSETS ==================== */
   const titlePlateEl = $('#titlePlate');
   const hudTopEl = $('#hudTop');
@@ -287,6 +344,7 @@
     board.setAttract(next === 'title');
     board.setPaused(next === 'online' || isPaused);
     refreshBoardInsets();
+    syncRival();
     if (next === 'title') {
       startAttractLoop();
     } else {
@@ -462,6 +520,7 @@
     setRoundBanner(false);
     board.clearOutcome();
 
+    if (rival) rival.mood('idle');
     match.roundNum += 1;
     const starter = match.roundNum % 2 === 1 ? 'o' : 'y';
     match.state = E.createRound(starter);
@@ -474,6 +533,7 @@
   }
 
   function startRematch() {
+    if (rival) rival.mood('idle');
     if (mode === 'solo') { startSoloMatch(); return; }
     if (mode === 'local') { startLocalMatch(); return; }
     if (mode === 'online') {
@@ -589,7 +649,7 @@
   }
 
   function applyAndAnimateMove(move) {
-    const prevPhase = match.state.phase;
+    const prevPhase = match.state.phase, prevTurn = match.state.turn;
     const nextState = E.applyMove(match.state, move);
     match.state = nextState;
     match.seq += 1;
@@ -629,9 +689,11 @@
       }
     }
 
-    const seq = match.seq;
+    const seq = match.seq, mover = prevTurn;
+    if (nextState.lastMove) rivalLooksAt(nextState.lastMove.to != null ? nextState.lastMove.to : nextState.lastMove.col);
     const afterLand = () => {
       if (screen !== 'game' || match.seq !== seq) return;
+      rivalFeels(mover);
       if (prevPhase === 'place' && nextState.phase === 'stack') {
         sfx.stackPhase();
         showStackPhaseFlash();
@@ -674,7 +736,8 @@
     if (screen !== 'game' || isPaused || mode !== 'solo' || match.state.phase === 'over') return;
     if (match.state.turn === soloHuman) return;
 
-    const delay = match.state.phase === 'stack' ? 320 : 240;
+    const delay = match.state.phase === 'stack' ? 620 : 480; // long enough to be seen thinking
+    if (rival && !canWin(match.state.turn)) rival.mood('thinking');
     aiTimer = setTimeout(() => {
       if (screen !== 'game' || isPaused || mode !== 'solo' || match.state.phase === 'over') return;
       if (match.state.turn === soloHuman) return;
@@ -1335,7 +1398,7 @@
       const act = actBtn.dataset.act;
       if (act === 'sound') { toggleSound(); return; }
       sfx.click();
-      if (act === 'solo') openModal('soloModal');
+      if (act === 'solo') { openModal('soloModal'); meetRival(); }
       else if (act === 'solo-go') startSoloMatch();
       else if (act === 'local') startLocalMatch();
       else if (act === 'online') openOnlineLobby('');
@@ -1368,6 +1431,7 @@
         b.setAttribute('aria-checked', on ? 'true' : 'false');
       });
       $('#diffNote').textContent = DIFF_NOTES[soloDiff];
+      meetRival();
       return;
     }
 
@@ -1380,6 +1444,7 @@
         b.classList.toggle('is-on', on);
         b.setAttribute('aria-checked', on ? 'true' : 'false');
       });
+      meetRival();
       return;
     }
 

@@ -396,6 +396,7 @@
     // a different arrangement (the phone was turned): fingers that were down now sit over other levers, so let go
     if (old && old.view !== L.view && (touches.size || keys.size)) releaseAll();
     lastTrayT = ''; lastStemT.fill(''); liveDirty = 30;
+    later(seatRival, 0);
     const S = L.S;
     const persp = Math.round(Math.max(EXT_X * 2 * S, 300) * 2.1);
     if (B3) {
@@ -1254,6 +1255,49 @@
     if (G.mode === 'local') awaitReady();
   }
 
+  /* ---------- the computer player sits behind the far edge, watching the marble ---------- */
+  const rival = window.BL && BL.rival ? BL.rival($('#stage')) : null;
+  let rivalT = 0;
+  function seatRival() {
+    if (!rival) return;
+    const on = screen === 'game' && G.mode === 'cpu' && !!L;
+    if (on) {
+      const mid = toScreen(0, 0), far = OTHER[G.me] === 'b' ? 1 : -1, edge = toScreen(far * FRAME_X, 0), side = toScreen(far * FRAME_X, FRAME_Y), side2 = toScreen(far * FRAME_X, -FRAME_Y);
+      const dx = edge.x - mid.x, dy = edge.y - mid.y, len = Math.hypot(dx, dy) || 1, ux = dx / len, uy = dy / len;
+      const up = Math.abs(uy) > Math.abs(ux), bug = $('#bug').getBoundingClientRect();
+      // as big as the gap allows, with at least the eyes clear of the board
+      const room = up ? edge.y - Math.max(bug.bottom, 0) - 4 : (ux > 0 ? L.vw - edge.x : edge.x) - 6, show = up ? 0.76 : 0.82;
+      const fit = Math.min(Math.hypot(side.x - side2.x, side.y - side2.y) * 0.3, room / show, 170), size = fit, out = up ? clamp(room / fit, show, 0.94) : show;
+      if (size < 44) return rival.show(false);
+      rival.as(G.level);
+      rival.place(edge.x + ux * size * (out - 0.5), edge.y + uy * size * (out - 0.5), size, up ? 'translateY(75%)' : `translateX(${ux > 0 ? -90 : 90}%)`);
+    }
+    rival.show(on);
+  }
+  /** a few times a second: eyes on the marble, nerves on the pocket it's near */
+  function watchRival(now) {
+    if (!rival || !rival.on || now - rivalT < 110) return;
+    rivalT = now;
+    seatRival();
+    if (G.paused || G.phase === 'over') return;
+    const at = toScreen(G.s.x, G.s.y);
+    rival.look(at.x, at.y, 420);
+    if (G.phase === 'goal') return;
+    const them = OTHER[G.me], lead = G.score[them] - G.score[G.me];
+    let mood = lead >= 2 ? 'smug' : lead <= -3 ? 'worried' : 'idle';
+    if (G.phase === 'play') {
+      const near = P.POCKETS.map((p) => ({ c: p.color, d: Math.hypot(p.hx - G.s.x, p.hy - G.s.y) })).sort((a, b) => a.d - b.d)[0];
+      if (near.d < 150) mood = near.c === them ? 'keen' : 'worried';
+    }
+    rival.mood(mood);
+  }
+  function rivalScored(color, over) {
+    if (!rival || !rival.on) return;
+    const won = color === OTHER[G.me];
+    rival.react(won ? 'celebrate' : 'oops', over ? 1500 : 1700);
+    if (over) rival.mood(won ? 'celebrate' : 'gg');
+  }
+
   const events = [];
   const hits = [];
   /** one fixed step of the authoritative game */
@@ -1659,6 +1703,7 @@
         later(() => { FX.burst(s.x, s.y, ev.color, 80); shake(1); flash(ev.color); }, 170);
         els.count.innerHTML = '';
         showBanner(ev.color);
+        rivalScored(ev.color, false);
         later(() => paintHUD(false), 380);
         if (navigator.vibrate) try { navigator.vibrate([30, 40, 70]); } catch (e) {}
       } else if (ev.k === 'over') {
@@ -1669,6 +1714,7 @@
           paintSeries();
         } // the guest reads the series from the room
         if (isOnline() && window.BLPath) window.BLPath.result('og_online', ev.winner === G.me, `${OGNet.code}-${G.game}`);
+        rivalScored(ev.winner, true);
         later(() => showWin(ev.winner), 300);
       } else if (ev.k === 'tired') {
         if (G.mode !== 'demo' && (!G.me || ev.p === G.me)) Snd.play('tired');
@@ -1730,6 +1776,7 @@
     if (G.phase !== lastPhase) { lastPhase = G.phase; paintReady(); }
     paintTips();
     handleEvents();
+    watchRival(now);
     if (G.mode === 'host') Net.hostSend(now);
     render(now / 1000, dt);
     if (TEST) { work.push(performance.now() - now); if (work.length > 600) work.shift(); }
@@ -1852,6 +1899,8 @@
     });
     const lv = LEVELS.find((l) => l[0] === G.level);
     $$('[data-level-note]').forEach((n) => { n.textContent = lv[2]; });
+    const face = $('#rivalFace');
+    if (face && face.react && face.getAttribute('skin') !== G.level) { face.setAttribute('skin', G.level); face.react({ gentle: 'gg', classic: 'wink', sharp: 'keen' }[G.level], 1400); }
     const sub = $('#cpuSub');
     if (sub) sub.textContent = `against the computer · ${lv[1].toLowerCase()}`;
   }

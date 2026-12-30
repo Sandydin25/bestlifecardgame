@@ -684,3 +684,10 @@ html.from-other .mm-cover{display:grid;animation:mm-out .52s 1.3s var(--inout) f
   .t-foot .best-line{flex-wrap:nowrap;white-space:nowrap;letter-spacing:.04em;gap:5px;padding:0}
   .t-foot .best-line b{font-size:13px}
 }
+
+/* Smiley judges the result */
+
+.r-total span{white-space:nowrap}
+.r-face{position:absolute;right:20px;top:34px;width:clamp(72px,11vh,104px);cursor:pointer}
+.results[data-tier="5"] .r-face{top:78px}
+@media (orientation:landscape) and (max-height:519px){.r-face,.results[data-tier="5"] .r-face{width:58px;top:auto;bottom:14px;right:16px}}
