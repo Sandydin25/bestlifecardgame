@@ -95,107 +95,66 @@
     document.body.append(boxScript);
   });
 
+  // Each set is its own four cards, fanned and tied with thread. Run the pointer across a fan and the card
+  // under it slides out to be read, like thumbing through a hand. On a touch screen, tap one.
   const grid = $('#setGrid');
-  let timers = [], shuffling = false;
-  const order = ['money', 'food', 'family', 'friends', 'goals', 'health', 'humor', 'education', 'knowledge', 'belief', 'freedom', 'grit'];
-  const slots = order.map((id) => {
-    const s = BL.set(id);
-    const slot = BL.el('div', 'slot');
-    const c = BL.card(id);
-    c.tabIndex = 0;
-    c.setAttribute('role', 'button');
-    c.append(BL.el('div', 'glare'));
-    const lab = BL.el('div', 'slot-label', `<i style="--c:${s.bg}"></i>${s.name}<span class="qn">1 of 4</span>`);
-    slot.append(c, lab);
-    grid.append(slot);
-    // tap: the card flips over and comes back showing the set's next Connecting Point
-    let qi = 0, busy = false;
-    const flip = async () => {
-      if (busy || shuffling) return;
-      if (c.classList.contains('flipped')) { c.classList.remove('flipped'); return; }
-      busy = true;
-      c.classList.add('flipped');
-      await sleep(430);
-      qi = (qi + 1) % s.quotes.length;
-      c.querySelector('.f-cp p').textContent = s.quotes[qi];
-      lab.querySelector('.qn').textContent = `${qi + 1} of 4`;
-      c.setAttribute('aria-label', `${s.name} card ${qi + 1} of 4: ${s.quotes[qi]}`);
-      c.classList.remove('flipped');
-      await sleep(500);
-      busy = false;
-    };
-    c.addEventListener('click', flip);
-    c.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); flip(); } });
-    if (!reduce) {
-      let cachedR = null;
-      c.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') cachedR = c.getBoundingClientRect(); });
-      c.addEventListener('pointermove', (e) => {
-        if (e.pointerType !== 'mouse') return;
-        const r = cachedR || (cachedR = c.getBoundingClientRect());
-        const px = (e.clientX - r.left) / r.width, py = (e.clientY - r.top) / r.height;
-        c.style.transform = `rotateY(${(px - 0.5) * 18}deg) rotateX(${(0.5 - py) * 16}deg) translateZ(20px)`;
-        c.style.transition = 'transform .1s';
-        c.style.setProperty('--gx', px * 100 + '%');
-        c.style.setProperty('--gy', py * 100 + '%');
-      });
-      c.addEventListener('pointerleave', () => { cachedR = null; c.style.transition = ''; c.style.transform = ''; });
-    }
-    return slot;
-  });
-
-  // deal-in animation when the grid first appears
-  let dealt = false;
-  new IntersectionObserver((es, ob) => {
-    if (!es[0].isIntersecting || dealt) return;
-    dealt = true; ob.disconnect();
-    const gr = grid.getBoundingClientRect();
-    const cx = gr.left + gr.width / 2, cy = gr.top + Math.min(gr.height / 2, 300);
-    slots.forEach((sl, i) => {
-      const r = sl.getBoundingClientRect();
-      const dx = cx - (r.left + r.width / 2), dy = cy - (r.top + r.height / 2);
-      sl.animate([
-        { transform: `translate(${dx}px, ${dy}px) rotate(${(i % 2 ? 1 : -1) * (8 + i)}deg) scale(.7)`, opacity: 0 },
-        { opacity: 1, offset: 0.2 },
-        { transform: 'none', opacity: 1 },
-      ], { duration: 900, delay: i * 70, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'backwards' });
+  const fans = BL.SETS.map((s) => {
+    const fan = BL.el('div', 'fan-set'), hand = BL.el('div', 'fan-hand');
+    fan.style.setProperty('--c', s.bg);
+    fan.setAttribute('role', 'group');
+    fan.setAttribute('aria-label', `${s.name[0] + s.name.slice(1).toLowerCase()}, four cards`);
+    const cards = s.quotes.map((q, i) => {
+      const c = BL.el('button', `flatcard front set-${s.id}`, BL.frontHTML(s, false, q));
+      c.type = 'button';
+      c.style.setProperty('--i', i - 1.5);
+      c.style.setProperty('--n', i);
+      c.tabIndex = i ? -1 : 0; // one stop per set; the arrow keys go through its cards
+      c.setAttribute('aria-label', `${s.name} card ${i + 1} of 4: ${q}`);
+      hand.append(c);
+      return c;
     });
-  }, { threshold: 0.12 }).observe(grid);
+    const tie = BL.el('div', 'fan-tie', `<svg viewBox="0 0 240 90" aria-hidden="true"><path class="cord" d="M30 20Q120 58 210 20"/><g class="bow"><path d="M120 39C96 14 70 26 82 40 92 50 108 45 120 39ZM120 39C144 14 170 26 158 40 148 50 132 45 120 39Z"/><path d="M118 41C112 56 104 62 94 66M122 41C127 54 134 62 146 67"/><circle cx="120" cy="39" r="5"/></g></svg>`);
+    fan.append(hand, tie);
+    grid.append(fan);
 
-  const clearTimers = () => { timers.forEach(clearTimeout); timers = []; };
-  const stagger = (fn, i, ms) => timers.push(setTimeout(fn, i * ms));
-  $('#flipAllBtn').addEventListener('click', () => {
-    if (shuffling) return;
-    clearTimers();
-    const cards = slots.map((s) => s.querySelector('.card'));
-    const anyFront = cards.some((c) => !c.classList.contains('flipped'));
-    cards.forEach((c, i) => stagger(() => c.classList.toggle('flipped', anyFront), i, 60));
+    let on = -1;
+    const pull = (i) => {
+      if (i === on) return;
+      on = i;
+      fan.classList.toggle('open', i >= 0);
+      cards.forEach((c, k) => {
+        c.classList.toggle('on', k === i);
+        // its neighbours lean out of the way
+        c.style.setProperty('--part', i < 0 || k === i ? 0 : k < i ? -1 : 1);
+      });
+      if (i >= 0) { tie.classList.remove('tug'); void tie.offsetWidth; tie.classList.add('tug'); fans.forEach((f) => { if (f.fan !== fan) f.pull(-1); }); }
+    };
+    // which card is under the pointer goes by where it is along the fan, so a card sliding up never slips out from under it
+    const at = (e) => { const r = fan.getBoundingClientRect(); return Math.max(0, Math.min(3, Math.floor(((e.clientX - r.left) / r.width) * 4.6 - 0.3))); };
+    let touched = false;
+    fan.addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse') pull(at(e)); });
+    fan.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') pull(-1); });
+    fan.addEventListener('pointerdown', (e) => { touched = e.pointerType !== 'mouse'; });
+    fan.addEventListener('click', (e) => {
+      if (!touched) return;
+      const open = e.target.closest('.on'), i = at(e);
+      pull(open ? -1 : i); // tap the card you're reading to put it back
+    });
+    cards.forEach((c, i) => {
+      c.addEventListener('focus', () => { if (c.matches(':focus-visible')) pull(i); });
+      c.addEventListener('blur', () => { if (!touched && !fan.matches(':hover')) pull(-1); });
+      c.addEventListener('keydown', (e) => {
+        const to = { ArrowRight: i + 1, ArrowDown: i + 1, ArrowLeft: i - 1, ArrowUp: i - 1 }[e.key];
+        if (to != null && cards[to]) { e.preventDefault(); cards[to].focus(); }
+        if (e.key === 'Escape') pull(-1);
+      });
+    });
+    return { fan, pull };
   });
-  $('#shuffleBtn').addEventListener('click', async () => {
-    if (shuffling) return;
-    shuffling = true;
-    clearTimers();
-    const cards = slots.map((s) => s.querySelector('.card'));
-    cards.forEach((c) => c.classList.add('flipped')); await sleep(650);
-    const first = new Map(slots.map((s) => [s, s.getBoundingClientRect()]));
-    const r = Math.random;
-    const arr = slots.slice();
-    for (let i = arr.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [arr[i], arr[j]] = [arr[j], arr[i]]; }
-    arr.forEach((s) => grid.append(s));
-    slots.splice(0, slots.length, ...arr);
-    {
-      await Promise.all(arr.map((s, i) => {
-        const a = first.get(s), b = s.getBoundingClientRect();
-        return s.animate([
-          { transform: `translate(${a.left - b.left}px, ${a.top - b.top}px)` },
-          { transform: `translate(${(a.left - b.left) / 2}px, ${(a.top - b.top) / 2 - 40}px) rotate(${(r() - 0.5) * 20}deg)` },
-          { transform: 'none' },
-        ], { duration: 700, delay: i * 25, easing: 'cubic-bezier(.4,0,.2,1)' }).finished;
-      }));
-      arr.forEach((s, i) => stagger(() => s.querySelector('.card').classList.remove('flipped'), i, 60));
-      await sleep(arr.length * 60 + 300);
-    }
-    shuffling = false;
-  });
+  document.addEventListener('pointerdown', (e) => { if (!e.target.closest('.fan-set')) fans.forEach((f) => f.pull(-1)); });
+  // each fan opens from a neat stack as it comes into view
+  const spread = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add('in'); spread.unobserve(e.target); } }), { threshold: 0.35 });
+  fans.forEach((f) => spread.observe(f.fan));
 
   /* ================================================================== */
   /*  WISDOM DECK                                                       */
@@ -276,122 +235,177 @@
     if (sceneHooks[prev] && sceneHooks[prev].stop) sceneHooks[prev].stop();
     if (howVisible && !howSimple.matches && sceneHooks[i] && sceneHooks[i].start) sceneHooks[i].start();
   }
-  // Only the ask demonstration travels into the list on phones and tablets.
+  // On phones and tablets each scene sits inside its own step and plays while you can see it.
   const howSimple = matchMedia('(max-width: 900px)');
   let howVisible = false;
 
   function ensureHowScenes() {
-    if (howBuilt || howSimple.matches) return;
+    if (howBuilt) return;
     howBuilt = true;
 
-    // scene 0 — anatomy of the deck
+    const ease = 'cubic-bezier(.3,.9,.3,1)';
+    const move = (e, to, ms, o) => e.animate(to, Object.assign({ duration: ms, easing: ease, fill: 'both' }, o));
+
+    // scene 0 — the deck: twelve little stacks, which take turns fanning out to show their four cards
     {
-      const anat = $('#anat');
-      const ids = BL.SETS.map((s) => s.id);
-      ids.forEach((id, i) => {
+      const anat = $('#anat'), cap = $('.scene-cap', scenes[0]), total = cap.innerHTML;
+      const stacks = BL.SETS.map((set, i) => {
         const stk = BL.el('div', 'stk');
-        for (let k = 0; k < 4; k++) stk.append(BL.flatCard(id, true));
-        stk.style.transitionDelay = i * 55 + 'ms';
+        for (let k = 0; k < 4; k++) { const c = BL.flatCard(set.id, true); c.style.setProperty('--i', k - 1.5); stk.append(c); }
+        stk.style.setProperty('--n', i);
         anat.append(stk);
+        return stk;
       });
-      sceneHooks[0] = {};
+      let run = 0;
+      async function play(id) {
+        await sleep(1500);
+        for (let i = 0; run === id; i = (i + 5) % 12) { // hop around the grid rather than along it
+          stacks.forEach((q, k) => q.classList.toggle('show', k === i));
+          cap.innerHTML = `Four <b>${BL.SETS[i].name}</b> cards make a set`;
+          await sleep(1500);
+          if (run !== id) return;
+          stacks[i].classList.remove('show');
+          if (i === 7) { cap.innerHTML = total; await sleep(1300); } else await sleep(140);
+        }
+      }
+      sceneHooks[0] = { start() { if (!reduce) play(++run); }, stop() { run++; stacks.forEach((q) => q.classList.remove('show')); cap.innerHTML = total; } };
     }
 
-    // scene 1 — object: collect 4 MONEY
+    // scene 1 — how to win: Rosie collects four MONEY cards
     {
-      const obj = $('#obj');
-      const tally = $('#tally');
-      const cards = [], marks = [];
+      const obj = $('#obj'), tally = $('#tally');
+      const fan = BL.el('div', 'obj-fan', BL.faceHTML('rosie', 'idle'));
+      obj.append(fan);
+      const face = fan.firstElementChild, cards = [], marks = [];
       for (let k = 0; k < 4; k++) {
-        const c = BL.flatCard('money', true);
-        obj.append(c);
-        cards.push(c);
-        const m = BL.el('span', '', `<img src="${BL.iconURI('money')}" alt="" decoding="async">`);
-        tally.append(m);
-        marks.push(m);
+        const c = BL.flatCard('money', true); obj.append(c); cards.push(c);
+        const m = BL.el('span', '', `<img src="${BL.iconURI('money')}" alt="" decoding="async">`); tally.append(m); marks.push(m);
       }
-      const scat = [[-150, -60, -40], [170, -40, 35], [-160, 120, 25], [160, 140, -30]];
-      const fan = [[-60, 18, -16], [-20, 6, -5], [20, 6, 5], [60, 18, 16]];
+      const from = [[-330, -40, -50], [330, -70, 45], [-300, 190, 30], [310, 200, -35]], home = [[-69, 9, -17], [-23, -1, -6], [23, -1, 6], [69, 9, 17]];
+      const at = ([x, y, a], s = 1) => `translate(${x}%, ${y}%) rotate(${a}deg) scale(${s})`;
+      const settled = () => { cards.forEach((c, k) => { c.getAnimations().forEach((a) => a.cancel()); c.style.transform = at(home[k]); c.style.opacity = 1; }); };
       let run = 0;
-      const reset = () => {
-        obj.classList.remove('done');
-        cards.forEach((c, k) => { c.style.transition = 'none'; c.style.transform = `translate(${scat[k][0]}%, ${scat[k][1]}%) rotate(${scat[k][2]}deg) scale(.9)`; c.style.opacity = 0.0; });
-        marks.forEach((m) => m.classList.remove('got'));
-      };
       async function play(id) {
         while (run === id) {
-          reset();
-          await sleep(400);
+          obj.classList.remove('done');
+          marks.forEach((m) => m.classList.remove('got'));
+          cards.forEach((c) => { c.getAnimations().forEach((a) => a.cancel()); c.style.opacity = 0; });
+          face.dataset.mood = 'idle';
+          await sleep(450);
           for (let k = 0; k < 4; k++) {
             if (run !== id) return;
             const c = cards[k];
-            c.style.transition = 'transform .8s cubic-bezier(.2,.8,.2,1), opacity .3s';
+            face.look(from[k][0] / 14, 6, 520);
             c.style.opacity = 1;
-            c.style.transform = `translate(${fan[k][0]}%, ${fan[k][1]}%) rotate(${fan[k][2]}deg)`;
-            await sleep(500);
+            move(c, [{ transform: at(from[k], 0.8), opacity: 0 }, { opacity: 1, offset: 0.25 }, { transform: at([home[k][0] * 0.9, home[k][1] - 14, home[k][2] * 0.5], 1.08), offset: 0.78 }, { transform: at(home[k]), opacity: 1 }], 760);
+            await sleep(600);
+            if (run !== id) return;
             marks[k].classList.add('got');
+            if (k < 3) face.react(k === 1 ? 'love' : 'happy', 480);
+            await sleep(170);
           }
-          await sleep(400);
-          if (run !== id) return;
           obj.classList.add('done');
-          await sleep(2400);
+          face.dataset.mood = 'celebrate';
+          cards.forEach((c, k) => move(c, [{ transform: at(home[k]) }, { transform: at([home[k][0] * 1.12, home[k][1] - 16, home[k][2] * 1.15], 1.05), offset: 0.35 }, { transform: at(home[k]) }], 620, { delay: k * 55, easing: 'ease-in-out' }));
+          await sleep(2900);
+          if (run !== id) return;
+          // hand them back, ready to go again
+          obj.classList.remove('done');
+          face.dataset.mood = 'gg';
+          cards.forEach((c, k) => move(c, [{ transform: at(home[k]), opacity: 1 }, { transform: at([home[k][0] * 0.4, 130, 0], 0.7), opacity: 0 }], 420, { delay: k * 40, easing: 'cubic-bezier(.5,0,.8,.4)' }));
+          await sleep(620);
         }
       }
-      reset();
-      sceneHooks[1] = { start() { if (reduce) { cards.forEach((c, k) => { c.style.opacity = 1; c.style.transform = `translate(${fan[k][0]}%, ${fan[k][1]}%) rotate(${fan[k][2]}deg)`; }); marks.forEach((m) => m.classList.add('got')); obj.classList.add('done'); return; } play(++run); }, stop() { run++; } };
+      sceneHooks[1] = { start() { if (reduce) { settled(); marks.forEach((m) => m.classList.add('got')); obj.classList.add('done'); face.dataset.mood = 'happy'; return; } play(++run); }, stop() { run++; } };
     }
 
-    // scene 2 — the deal
+    // scene 2 — the deal: Smiley deals five friends five cards each, and nobody takes it the same way
     {
-      const deal = $('#deal');
-      deal.innerHTML = `<div class="deal-ctrl"><span class="lbl">How many players?</span><div class="seg" role="group" aria-label="Number of players">${[2, 3, 4, 5, 6].map((n) => `<button type="button" aria-pressed="${n === 4}" data-n="${n}">${n}</button>`).join('')}</div></div>
-        <div class="deal-table"><div class="deal-stack"></div><div class="deal-help"><b>48</b>Help Stack</div></div><div class="scene-cap" id="dealCap"></div>`;
-      const table = $('.deal-table', deal);
-      const stack = $('.deal-stack', deal);
-      for (let i = 0; i < 3; i++) stack.append(BL.flatBack());
+      const deal = $('#deal'), cap = BL.el('div', 'scene-cap');
+      // around the table from the dealer's left. hand: where their cards land, and which way they face
+      const PEOPLE = [
+        { skin: 'lou', name: 'Lou', x: 13, y: 61, hand: [29, 60, 78], each: () => {}, last: 'gg', nap: true },
+        { skin: 'sam', name: 'Sam', x: 24, y: 17.5, hand: [35, 36, 140], each: (f) => f.react('thinking', 420), last: 'thinking' },
+        { skin: 'rosie', name: 'Rosie', x: 76, y: 17.5, hand: [65, 36, 220], each: (f, k) => { if (k % 2) f.react('love', 520); }, last: 'love' },
+        { skin: 'max', name: 'Max', x: 87, y: 61, hand: [71, 60, 282], each: (f) => f.react('happy', 480), last: 'celebrate' },
+        { skin: 'dealer', name: 'Smiley', x: 50, y: 81, hand: [50, 70.5, 0], each: () => {}, last: 'smug' },
+      ];
+      deal.innerHTML = '<div class="deal-top"></div><div class="deal-help"><b>48</b>Help Stack</div>';
+      deal.append(cap);
       const helpN = $('.deal-help b', deal);
-      const cap = $('#dealCap');
-      const avatars = ['grin', 'hugface', 'medal', 'apple', 'money', 'globe'];
-      let n = 4, run = 0;
-      async function doDeal(id) {
-        $$('.deal-seat, .fly', table).forEach((e) => e.remove());
-        const per = n <= 4 ? 7 : 5;
-        cap.innerHTML = `<b>${n}</b> players → <b>${per}</b> cards each · <b>${48 - n * per}</b> left in the Help Stack`;
-        const seats = [];
-        for (let i = 0; i < n; i++) {
-          const a = Math.PI / 2 + (i / n) * Math.PI * 2;
-          const x = 50 + Math.cos(a) * 46, y = 50 + Math.sin(a) * 46;
-          const s = BL.el('div', 'deal-seat' + (i === 0 ? ' dealer' : ''), `<img src="${BL.iconURI(avatars[i])}" alt="" decoding="async"><span class="n">0</span>`);
-          s.style.left = x + '%'; s.style.top = y + '%';
-          table.append(s);
-          seats.push({ el: s, x, y, n: 0 });
-        }
-        let left = 48;
-        helpN.textContent = left;
-        await sleep(350);
-        for (let r = 0; r < per; r++) {
-          for (let i = 0; i < n; i++) {
+      for (const p of PEOPLE) {
+        p.el = BL.el('div', 'deal-seat', `${BL.faceHTML(p.skin)}${p.skin === 'dealer' ? '' : `<span>${p.name}</span>`}`);
+        p.el.style.left = p.x + '%'; p.el.style.top = p.y + '%';
+        p.face = p.el.firstElementChild;
+        p.el.addEventListener('click', () => p.face.poke());
+        deal.append(p.el);
+      }
+      const deck = Array.from({ length: 30 }, () => { const c = BL.el('div', 'deal-card', '<i>BEST<br>LIFE</i>'); deal.append(c); return c; });
+      const pile = (i) => `translate(-50%, -50%) translate(${(i % 3) - 1}px, ${-i * 0.55}px) rotate(${((i * 37) % 5) - 2}deg)`;
+      const MIDDLE = [50, 35];
+      const put = (c, [x, y], transform) => { c.style.left = x + '%'; c.style.top = y + '%'; c.style.transform = transform; };
+      /** the k-th card of someone's hand: a little fan, facing them */
+      const held = (p, k) => `translate(-50%, -50%) rotate(${p.hand[2] + (k - 2) * 13}deg) translate(0, -26%)`;
+      const stack = () => deck.forEach((c, i) => { c.getAnimations().forEach((a) => a.cancel()); c.style.zIndex = i; put(c, MIDDLE, pile(i)); });
+      const NOTE = '<b>5</b> players get <b>5</b> cards each. The other <b>23</b> are the Help Stack.';
+      let run = 0;
+      /** slide a card from where it is to a new resting place */
+      const send = (c, spot, transform, ms, lift) => {
+        const box = deal.getBoundingClientRect(), was = getComputedStyle(c);
+        const dx = parseFloat(was.left) - (spot[0] / 100) * box.width, dy = parseFloat(was.top) - (spot[1] / 100) * box.height, old = c.style.transform;
+        put(c, spot, transform);
+        return c.animate([{ transform: `translate(${dx}px, ${dy}px) ${old}` }, { transform: `translate(${dx * 0.3}px, ${dy * 0.3 - lift}px) ${transform} scale(1.14)`, offset: 0.55 }, { transform }], { duration: ms, easing: 'cubic-bezier(.35,.6,.25,1)' });
+      };
+      const eyes = (who, spot, ms) => { const r = deal.getBoundingClientRect(); who.face.lookAt(r.left + (spot[0] / 100) * r.width, r.top + (spot[1] / 100) * r.height, ms); };
+      async function play(id) {
+        const smiley = PEOPLE[4];
+        while (run === id) {
+          stack();
+          helpN.textContent = 48;
+          cap.innerHTML = 'Smiley deals, starting on the left.';
+          PEOPLE.forEach((p) => { p.face.dataset.mood = p.nap ? 'sleep' : 'idle'; });
+          await sleep(500);
+          // a quick riffle
+          deck.forEach((c, i) => c.animate([{ transform: pile(i) }, { transform: `${pile(i)} translate(${i % 2 ? 46 : -46}%, ${i % 2 ? -4 : 4}%) rotate(${i % 2 ? 7 : -7}deg)`, offset: 0.45 }, { transform: pile(i) }], { duration: 620, delay: (i % 10) * 9, easing: 'ease-in-out' }));
+          smiley.face.react('happy', 700);
+          await sleep(900);
+          for (let n = 0; n < 25; n++) {
             if (run !== id) return;
-            const seat = seats[(i + 1) % n]; // dealing starts to the dealer's left
-            const f = BL.el('div', 'fly');
-            f.append(BL.flatBack());
-            f.style.left = '50%'; f.style.top = '50%';
-            table.append(f);
-            const dx = ((seat.x - 50) / 100) * table.offsetWidth, dy = ((seat.y - 50) / 100) * table.offsetHeight;
-            f.animate([{ transform: 'translate(0,0) rotate(0)' }, { transform: `translate(${dx * 0.82}px, ${dy * 0.82}px) rotate(${(Math.random() - 0.5) * 40 + 180}deg)` }], { duration: 320, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'forwards' })
-              .finished.then(() => { f.remove(); seat.n++; $('.n', seat.el).textContent = seat.n; });
-            left--;
-            helpN.textContent = left;
-            await sleep(55);
+            const p = PEOPLE[n % 5], k = Math.floor(n / 5), c = deck[29 - n];
+            eyes(smiley, [p.x, p.y], 260);
+            c.style.zIndex = 40 + n;
+            send(c, p.hand, held(p, k), 430, 26);
+            helpN.textContent = 47 - n;
+            setTimeout(() => {
+              if (run !== id) return;
+              if (p.nap && k === 0) p.face.dataset.mood = 'surprised'; // Lou wakes up
+              else if (p.nap && k === 1) p.face.dataset.mood = 'idle';
+              else if (p !== smiley) { eyes(p, p.hand, 500); p.each(p.face, k); }
+            }, 360);
+            await sleep(k === 0 ? 210 : 118);
           }
+          cap.innerHTML = NOTE;
+          await sleep(480);
+          for (const p of PEOPLE) { if (run !== id) return; p.face.dataset.mood = p.last; await sleep(130); }
+          await sleep(3600);
+          if (run !== id) return;
+          // everyone hands their cards back
+          PEOPLE.forEach((p) => { p.face.dataset.mood = 'idle'; });
+          for (let n = 0; n < 25; n++) { const c = deck[29 - n]; setTimeout(() => { if (run === id) { send(c, MIDDLE, pile(29 - n), 420, 10); c.style.zIndex = 29 - n; } }, n * 16); }
+          helpN.textContent = 48;
+          await sleep(1000);
         }
       }
-      $$('.seg button', deal).forEach((b) => b.addEventListener('click', () => {
-        n = +b.dataset.n;
-        $$('.seg button', deal).forEach((x) => x.setAttribute('aria-pressed', x === b));
-        doDeal(++run);
-      }));
-      sceneHooks[2] = { start() { doDeal(++run); }, stop() { run++; } };
+      stack();
+      sceneHooks[2] = {
+        start() {
+          if (!reduce) return void play(++run);
+          stack(); helpN.textContent = 23; cap.innerHTML = NOTE;
+          for (let n = 0; n < 25; n++) { const p = PEOPLE[n % 5]; put(deck[29 - n], p.hand, held(p, Math.floor(n / 5))); deck[29 - n].style.zIndex = 40 + n; }
+          PEOPLE.forEach((p) => { p.face.dataset.mood = p.last; });
+        },
+        stop() { run++; },
+      };
     }
 
     showScene(Math.max(0, curScene));
@@ -401,8 +415,6 @@
   {
     const ask = $('#ask');
     const panel = scenes[3];
-    const placePanel = () => (howSimple.matches ? steps[3] : $('#sceneWrap')).append(panel);
-    placePanel();
     const ppl = [
       { name: 'Sam', x: 17, y: 53 }, { name: 'Rosie', x: 50, y: 31 }, { name: 'Max', x: 83, y: 53 }, { name: 'Lou', x: 50, y: 75 },
     ];
@@ -526,8 +538,19 @@
       if (active) { stop(); sync(); }
     }).observe(ask);
     document.addEventListener('visibilitychange', sync);
-    howSimple.addEventListener('change', () => { stop(); placePanel(); sync(); });
+    howSimple.addEventListener('change', () => { stop(); sync(); });
   }
+
+  const placeScenes = () => scenes.forEach((scene, i) => (howSimple.matches ? steps[i] : $('#sceneWrap')).append(scene));
+  placeScenes();
+  const playing = new Set();
+  const inline = new IntersectionObserver((es) => es.forEach((e) => {
+    const i = scenes.indexOf(e.target), h = sceneHooks[i];
+    if (!howSimple.matches || i === 3 || !h) return;
+    e.target.classList.toggle('on', e.isIntersecting);
+    if (e.isIntersecting === playing.has(i)) return;
+    if (e.isIntersecting) { playing.add(i); h.start && h.start(); } else { playing.delete(i); h.stop && h.stop(); }
+  }), { threshold: 0.3 });
 
   // Keep all four steps readable together. Each step can play its example on demand.
   steps.forEach((step, i) => {
@@ -541,7 +564,9 @@
   showScene(0);
   // lazy-build scenes right before #how scrolls into view, and only animate while visible
   new IntersectionObserver((es) => {
-    if (es[0].isIntersecting) ensureHowScenes();
+    if (!es[0].isIntersecting || howBuilt) return;
+    ensureHowScenes();
+    scenes.forEach((q) => inline.observe(q));
   }, { rootMargin: '500px 0px' }).observe($('#how'));
   const syncHowActive = () => {
     const h = sceneHooks[curScene];
@@ -555,11 +580,11 @@
   }).observe($('#how'));
   document.addEventListener('visibilitychange', syncHowActive);
   howSimple.addEventListener('change', () => {
-    if (!howSimple.matches && howVisible) ensureHowScenes();
-    const h = sceneHooks[curScene];
-    if (curScene === 3) return;
-    if (howSimple.matches && h && h.stop) h.stop();
-    else if (!howSimple.matches && howVisible && h && h.start) h.start();
+    playing.clear();
+    sceneHooks.forEach((h) => h.stop && h.stop());
+    placeScenes();
+    scenes.forEach((q, i) => { q.classList.toggle('on', i === curScene); inline.unobserve(q); inline.observe(q); });
+    syncHowActive();
   });
   // "Read the rules card": shows the official wording under each step
   const rulesBtn = $('#rulesToggle');

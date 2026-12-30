@@ -6,20 +6,16 @@
 
    Points = wins + 1 for each day visited + 3 for each full week in a row.
    Nothing stores the total. It is always added up from:
-     - wins against the computer, which js/leaderboard.js already keeps (and syncs) per opponent
-     - `mine`: wins (w) and games played (p) of every other kind, counted by this device
+     - wins against the computer, kept per opponent by js/record.js
+     - `mine`: wins (w) and games played (p) of every other kind
      - `days`: the dates this player opened any of the games
-
-   Kept in localStorage per owner ('guest' until someone signs in). Signed-in players also sync to
-     progress/<uid> = { dev: { <device>: { <kind>: { w, p } } }, days: { <date>: true }, piece }
-   Each device writes only its own counters, so two devices can never overwrite or double-count. */
+   It all lives on this device, in localStorage. There are no accounts. */
 (function () {
   'use strict';
-  const Board = window.BLBoard;
-  if (!Board) return;
+  const Record = window.BLRecord;
+  if (!Record) return;
   const BL = (window.BL = window.BL || {});
   const KEY = 'bl-path';
-  const { account } = Board;
 
   const SPACES = 48, WEEK_BONUS = 3;
   const TIERS = [
@@ -47,25 +43,21 @@
   const plural = (n, one, many) => `${n} ${n === 1 ? one : many || one + 's'}`;
   const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  /* ------------------------------------------------------------ what this device remembers */
-  function load() {
-    try {
-      const s = JSON.parse(localStorage.getItem(KEY));
-      if (s && s.v === 1 && s.b && s.dev) return s;
-    } catch (e) {}
-    return { v: 1, dev: Math.random().toString(36).slice(2, 12).padEnd(8, '0'), b: {} };
-  }
+  /* ------------------------------------------------------------ what this device remembers
+     got: online games already counted. track/board: where the piece was last seen in each view */
+  const FRESH = { v: 2, mine: {}, days: {}, got: [], track: 0, board: 0, piece: 'pawn' };
   let memory = null; // used only when the browser refuses storage
-  const read = () => memory || load();
+  function read() {
+    if (memory) return memory;
+    let s = null;
+    try { s = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
+    return Object.assign({}, FRESH, { mine: {}, days: {}, got: [] }, s && s.v === 2 ? s : null);
+  }
   function change(fn) {
     const s = read(), out = fn(s);
     try { localStorage.setItem(KEY, JSON.stringify(s)); memory = null; } catch (e) { memory = s; }
     return out;
   }
-  const owner = () => { const who = account.me(); return who ? who.uid : 'guest'; };
-  /** got: online games already counted. track/board: where the piece was last seen in each view */
-  const bucket = (s, who) => (s.b[who] = Object.assign(
-    { mine: {}, days: {}, got: [], track: 0, board: 0, piece: 'pawn', cloud: null }, s.b[who]));
 
   /* ------------------------------------------------------------ adding it up */
   function streaks(days) {
@@ -81,28 +73,21 @@
     return { now, best, points: list.length + weeks * WEEK_BONUS };
   }
   function tally() {
-    const s = read(), b = bucket(s, owner()), cloud = b.cloud || {};
-    const devs = Object.assign({}, cloud.dev), own = devs[s.dev] || {};
-    devs[s.dev] = {};
-    for (const k of KINDS) {
-      const a = b.mine[k] || {}, c = own[k] || {};
-      devs[s.dev][k] = { w: Math.max(int(a.w), int(c.w)), p: Math.max(int(a.p), int(c.p)) };
-    }
-    const kind = (k) => Object.values(devs).reduce((sum, d) => ({ w: sum.w + int((d[k] || {}).w), p: sum.p + int((d[k] || {}).p) }), { w: 0, p: 0 });
+    const b = read(), kind = (k) => ({ w: int((b.mine[k] || {}).w), p: int((b.mine[k] || {}).p) });
     const games = GAMES.map((g) => {
       const t = { id: g.id, name: g.name, w: 0, p: 0 };
       for (const id of g.bots) {
-        const r = Board.mine(id);
+        const r = Record.get(id);
         t.w += r.w;
         t.p += r.w + r.l + (g.id === 'bl' ? r.d : 0); // Stac-Tac-Toe's draws are rounds, not games
       }
       for (const k of g.kinds) { const r = kind(k); t.w += r.w; t.p += r.p; }
       return t;
     });
-    const days = Object.assign({}, cloud.days, b.days), streak = streaks(days);
+    const { days } = b, streak = streaks(days);
     const wins = games.reduce((n, g) => n + g.w, 0), played = games.reduce((n, g) => n + g.p, 0);
     return {
-      games, wins, played, streak, days, smiley: Board.mine('bl_smiley'), points: wins + streak.points,
+      games, wins, played, streak, days, smiley: Record.get('bl_smiley'), points: wins + streak.points,
       friends: FRIENDS.reduce((n, k) => n + kind(k).w, 0), piece: b.piece, track: b.track, board: b.board,
     };
   }
@@ -120,11 +105,10 @@
   }
 
   /* ------------------------------------------------------------ results and visits */
-  /** A finished game that isn't against a leaderboard opponent. key: counts an online game only once. */
+  /** A finished game that isn't against a computer opponent. key: counts an online game only once. */
   function result(kind, won, key) {
-    if (!account.counts || !KINDS.includes(kind)) return;
-    const fresh = change((s) => {
-      const b = bucket(s, owner());
+    if (!Record.counts || !KINDS.includes(kind)) return;
+    const fresh = change((b) => {
       if (key) {
         const id = `${kind}:${key}`;
         if (b.got.includes(id)) return false;
@@ -135,64 +119,14 @@
       if (won) r.w = int(r.w) + 1;
       return true;
     });
-    if (fresh) { repaint(); queueSync(); }
+    if (fresh) repaint();
   }
   /** today's visit. True the first time it's counted. */
   function checkIn() {
-    if (!account.counts || tally().days[today()]) return false;
-    change((s) => { bucket(s, owner()).days[today()] = 1; });
-    queueSync();
+    if (!Record.counts || tally().days[today()]) return false;
+    change((s) => { s.days[today()] = 1; });
     return true;
   }
-  // The guest's own counts follow the games they choose to add to an account.
-  account.onJoin((uid) => change((s) => {
-    const from = s.b.guest;
-    if (!from) return;
-    const to = bucket(s, uid);
-    bucket(s, 'guest');
-    for (const k in s.b.guest.mine) {
-      const r = (to.mine[k] = to.mine[k] || { w: 0, p: 0 });
-      r.w = int(r.w) + int(s.b.guest.mine[k].w); r.p = int(r.p) + int(s.b.guest.mine[k].p);
-    }
-    Object.assign(to.days, s.b.guest.days);
-    to.got = to.got.concat(s.b.guest.got).slice(-60);
-    to.track = Math.max(to.track, s.b.guest.track); to.board = Math.max(to.board, s.b.guest.board);
-    if (to.piece === 'pawn' && s.b.guest.piece !== 'pawn') { to.piece = s.b.guest.piece; to.picked = true; }
-    delete s.b.guest;
-  }));
-
-  /* ------------------------------------------------------------ following the account */
-  let synced = false;
-  async function syncNow() {
-    const who = account.me();
-    if (!account.online || !who || navigator.onLine === false) return;
-    const at = `progress/${who.uid}`, put = (path, data) => account.call(`${at}/${path}`, { method: 'PUT', body: JSON.stringify(data) });
-    const cloud = (await account.call(at)) || {};
-    const todo = change((s) => {
-      const b = bucket(s, who.uid), own = (cloud.dev || {})[s.dev] || {};
-      b.cloud = cloud;
-      if (!b.picked && PIECES.some((p) => p.id === cloud.piece)) b.piece = cloud.piece;
-      // never lower a counter: a cleared or restored browser picks up where the account left off
-      for (const k in own) b.mine[k] = { w: Math.max(int(own[k].w), int((b.mine[k] || {}).w)), p: Math.max(int(own[k].p), int((b.mine[k] || {}).p)) };
-      return {
-        dev: s.dev, piece: b.picked ? b.piece : null, days: Object.keys(b.days).filter((d) => !(cloud.days || {})[d]),
-        mine: Object.keys(b.mine).some((k) => int((own[k] || {}).p) !== int(b.mine[k].p)) ? b.mine : null,
-      };
-    });
-    if (todo.mine) await put(`dev/${todo.dev}`, todo.mine);
-    for (const d of todo.days) await put(`days/${d}`, true);
-    if (todo.piece) { await put('piece', todo.piece); change((s) => { bucket(s, who.uid).picked = false; }); }
-    synced = who.uid;
-    repaint();
-  }
-  let line = Promise.resolve(), soon = 0;
-  function sync() {
-    const run = () => (navigator.locks ? navigator.locks.request(KEY, syncNow) : syncNow()).catch(() => {});
-    line = line.then(run, run);
-    return line;
-  }
-  function queueSync() { clearTimeout(soon); soon = setTimeout(sync, 400); }
-
   /* ------------------------------------------------------------ pieces: the deck's icons as cardboard standees */
   const PIECES = [
     { id: 'pawn', name: 'Classic pawn', base: '#e0a800', how: 'Yours from the start', open: () => true },
@@ -220,61 +154,57 @@
   };
   const CUP = `<path d="M-15-52h-9c0 13 5 19 13 20M15-52h9c0 13-5 19-13 20" fill="none" stroke="#c98a00" stroke-width="5" stroke-linecap="round"/><path d="M-17-58h34c0 22-5 33-12 36v7h8v7h-26v-7h8v-7c-7-3-12-14-12-36Z" fill="#ffc91f" stroke="#8a6200" stroke-width="2" stroke-linejoin="round"/><path d="M-11-54c.5 14 2.500 22 6 27" fill="none" stroke="#fff6b0" stroke-width="4" stroke-linecap="round"/><path d="${STAR}" transform="translate(2 -42) scale(8)" fill="#a87200"/>`;
 
-  /* ------------------------------------------------------------ the short track: win screens, menus, the daily visit */
-  const TW = 40; // one space
+  /* ------------------------------------------------------------ the short track: win screens, menus, the daily visit
+     The whole stretch from the last medal to the next: twelve beads on a string, and your piece on its way. */
+  const BEAD = 27, bend = (i) => 42 + Math.sin(i * 0.78 - 0.5) * 5.5;
   let strips = 0;
   function trackSVG(t, at) {
-    const from = Math.max(0, spaceOf(at) - 2), cells = [], id = `bls${++strips}`, all = at >= SPACES;
-    for (let n = from; n <= from + 6; n++) {
-      if (n > SPACES) break;
-      const x = (n - from) * TW, set = n ? cardOf(n).set : null, medal = TIERS.find((q) => q.at === n && n), on = all || n <= spaceOf(at);
-      const col = set ? set.bg : '#ffffff', skew = (dx, y) => `${(x + dx + (44 - y) * 0.2).toFixed(1)},${y}`, mx = x + TW / 2 + 1.4;
-      const face = `${skew(2, 48)} ${skew(TW - 2, 48)} ${skew(TW - 2, 25)} ${skew(2, 25)}`;
-      cells.push(`<g data-n="${n}" class="${on ? '' : 'far'}"><polygon points="${skew(2, 48)} ${skew(TW - 2, 48)} ${skew(TW - 2, 55)} ${skew(2, 55)}" fill="${set ? set.shade : '#c9c4d8'}" stroke="${set ? set.shade : '#c9c4d8'}" stroke-width="2.400" stroke-linejoin="round"/>
-        <polygon class="top" points="${face}" fill="${col}" stroke="${col}" stroke-width="2.400" stroke-linejoin="round"/><polygon points="${face}" fill="url(#${id})"/><path d="M${skew(3, 25.4)}L${skew(TW - 3, 25.4)}" stroke="#fff" stroke-width="1.600" stroke-linecap="round" opacity=".55"/>${medal ? `<g transform="translate(${mx} 36.500) scale(1 .74)">${medalArt(medal.id, 11)}</g>`
-          : n ? `<ellipse cx="${mx}" cy="36.500" rx="10.500" ry="8" fill="#fff"/><image href="${BL.iconURI(set.icon)}" x="${mx - 7}" y="29.500" width="14" height="14"/>` : `<text x="${mx}" y="40.500" text-anchor="middle">START</text>`}<polygon class="dim" points="${face}"/></g>`);
+    const base = Math.floor(at / 12) * 12, id = `bls${++strips}`;
+    const foot = (p) => { const i = p - base; return { x: 22 + i * BEAD, y: bend(i) }; };
+    const medalAt = (p) => TIERS[(((p / 12) - 1) % 4) + 1].id;
+    let cord = `M${foot(base).x} ${foot(base).y}`;
+    for (let i = 0.25; i <= 12; i += 0.25) cord += `L${(22 + i * BEAD).toFixed(1)} ${bend(i).toFixed(1)}`;
+    const beads = [];
+    for (let p = base + 1; p < base + 12; p++) {
+      const { set } = cardOf(spaceOf(p)), f = foot(p);
+      beads.push(`<g class="bead${p <= at ? ' lit' : ''}" data-n="${p}" transform="translate(${f.x} ${f.y.toFixed(1)})"><g class="b"><circle cy="2.600" r="10" fill="${set.shade}"/><circle r="10" fill="${set.bg}"/><circle r="10" fill="url(#${id})"/><image href="${BL.iconURI(set.icon)}" x="-6.500" y="-6.500" width="13" height="13"/></g><circle class="hole" r="7.500"/></g>`);
     }
-    const foot = (n) => (n - from) * TW + TW / 2 + 1.4;
-    return { from, foot, html: `<svg class="blp-track" viewBox="-5 -16 ${TW * 5 + 6} 80" aria-hidden="true"><defs><linearGradient id="${id}" x2="0" y2="1"><stop stop-color="#fff" stop-opacity=".3"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".14"/></linearGradient></defs>
-      <path d="M-20 60H${TW * 6}V27H-13Z" fill="#7ccb62"/><path d="M-20 60H${TW * 6}V66H-20Z" fill="#4d9a48"/><path d="M-20 57.500H${TW * 6}V22.500H-13Z" fill="#fff6e2"/>
-      ${cells.join('')}<ellipse class="blp-shade" cy="41" rx="10" ry="3.500" fill="#000" opacity=".35"/><g class="blp-piece">${pieceArt(pieceOf(t))}</g></svg>` };
+    const a = foot(base), z = foot(base + 12);
+    return { base, foot, html: `<svg class="blp-track" viewBox="0 -10 368 74" aria-hidden="true"><defs><radialGradient id="${id}" cx=".35" cy=".25" r=".8"><stop stop-color="#fff" stop-opacity=".55"/><stop offset=".45" stop-color="#fff" stop-opacity="0"/></radialGradient></defs>
+      <path d="${cord}" fill="none" stroke="#0f1040" stroke-width="27" stroke-linecap="round" transform="translate(0 4)"/><path d="${cord}" fill="none" stroke="#494bb0" stroke-width="27" stroke-linecap="round"/><path d="${cord}" fill="none" stroke="#5f62cc" stroke-width="21" stroke-linecap="round"/>
+      <g transform="translate(${a.x} ${a.y.toFixed(1)})">${base ? medalArt(medalAt(base), 13) : '<circle cy="3" r="13" fill="#b9b5d6"/><circle r="13" fill="#fff"/><path d="M-3.500-6 6 0-3.500 6Z" fill="#23246a" stroke="#23246a" stroke-width="2.500" stroke-linejoin="round"/>'}</g>
+      ${beads.join('')}<g class="goal${at >= base + 12 ? ' lit' : ''}" data-n="${base + 12}" transform="translate(${z.x} ${z.y.toFixed(1)})"><g class="b">${medalArt(medalAt(base + 12), 17)}</g></g>
+      <ellipse class="blp-shade" rx="9" ry="3" fill="#000" opacity=".35"/><g class="blp-piece">${pieceArt(pieceOf(t))}</g></svg>` };
   }
-  const tracks = new Map();
-  /** a few sparks off the space the piece just hit */
-  function sparkle(tile, n, x) {
+  /** a few sparks off the bead the piece just hit */
+  function sparkle(svg, p, f) {
     if (still()) return;
-    const g = document.createElementNS('http://www.w3.org/2000/svg', 'g'), col = n ? cardOf(spaceOf(n)).set.bg : '#fff';
+    const g = document.createElementNS('http://www.w3.org/2000/svg', 'g'), col = cardOf(spaceOf(p)).set.bg;
     g.setAttribute('class', 'blp-sparks');
-    g.innerHTML = [-1, -0.55, 0.55, 1].map((d) => `<circle cx="${x}" cy="40" r="3" fill="${Math.abs(d) < 1 ? '#ffe31a' : col}" style="--dx:${d * 26}px;--dy:${Math.abs(d) < 1 ? -26 : -13}px"/>`).join('');
-    tile.parentNode.append(g);
+    g.innerHTML = [-1, -0.6, 0.6, 1].map((d) => `<circle cx="${f.x}" cy="${f.y - 3}" r="3" fill="${Math.abs(d) < 1 ? '#ffe31a' : col}" style="--dx:${d * 26}px;--dy:${Math.abs(d) < 1 ? -26 : -12}px"/>`).join('');
+    svg.append(g);
     setTimeout(() => g.remove(), 700);
   }
-  /** draws the track into el and hops the piece to today's total. opts.line: also say what just happened */
+  /** draws the track into el and hops the piece to today's total */
   function track(el, opts) {
     if (!el || !BL.SETS) return;
-    const o = opts || {}, t = tally(), gain = Math.min(3, Math.max(0, t.points - t.track)), at = t.points - gain;
-    const view = trackSVG(t, at), tier = tierOf(t.points);
-    tracks.set(el, o);
-    const up = tier.at && t.track < tier.at && t.points >= tier.at;
-    const won = t.points - t.track;
-    const title = o.title || (up ? `${tier.name}!` : won > 0 ? `+${plural(won, 'point')}` : plural(t.points, 'point'));
-    const sub = o.sub || (won > 0 ? `${plural(t.points, 'point')}, ${goalText(t.points)}` : goalText(t.points));
+    const o = opts || {}, t = tally(), won = t.points - t.track, tier = tierOf(t.points);
+    // show the stretch the last point was on, so a new medal is seen being reached
+    const from = still() ? t.points : Math.max(t.points - Math.min(3, Math.max(0, won)), Math.floor(Math.max(0, t.points - 1) / 12) * 12), gain = t.points - from;
+    const view = trackSVG(t, from), up = tier.at && t.track < tier.at && t.points >= tier.at;
+    const title = o.title || (up ? `${tier.name}!` : won > 0 ? `+${plural(won, 'point')}` : plural(t.points, 'point')), sub = o.sub || goalText(t.points);
     el.classList.add('blp-strip');
     el.classList.remove('scored');
-    el.innerHTML = `${view.html}<span class="blp-say"><b>${title}</b><span>${sub}</span></span>`;
+    el.innerHTML = `<span class="blp-say"><b>${title}</b><span>${sub}</span></span>${view.html}`;
     el.setAttribute('aria-label', `Your board. ${title}. ${sub}.`);
     const svg = el.querySelector('svg'), man = svg.querySelector('.blp-piece'), shade = svg.querySelector('.blp-shade');
-    // Near the end of a lap the window can't start two spaces back, so slide it instead.
-    const place = (x, z, s, lean = 0) => { man.setAttribute('transform', `translate(${x.toFixed(2)} ${(43 - z).toFixed(2)}) rotate(${lean.toFixed(1)}) scale(${(1 / Math.sqrt(s)).toFixed(3)} ${s.toFixed(3)})`); shade.setAttribute('cx', x); shade.setAttribute('rx', 10 - z / 5); };
-    const start = spaceOf(at);
-    place(view.foot(start), 0, 1);
-    change((s) => { bucket(s, owner()).track = t.points; });
-    if (!gain || lapOf(at) !== lapOf(t.points) || still()) { if (gain) { tracks.delete(el); track(el, Object.assign({}, o, { title, sub })); } return; }
+    const place = (f, z, s, lean = 0) => { man.setAttribute('transform', `translate(${f.x.toFixed(2)} ${(f.y - 1 - z).toFixed(2)}) rotate(${lean.toFixed(1)}) scale(${(1.08 / Math.sqrt(s)).toFixed(3)} ${(1.08 * s).toFixed(3)})`); shade.setAttribute('cx', f.x); shade.setAttribute('cy', f.y); shade.setAttribute('rx', 9 - z / 6); };
+    place(view.foot(from), 0, 1);
+    change((s) => { s.track = t.points; });
+    if (!gain) return;
     hop({
-      from: 0, to: gain, ms: 420, delay: o.delay == null ? 550 : o.delay, alive: () => svg.isConnected,
-      at: (i) => ({ x: view.foot(start + i), y: 0 }), high: 26,
-      move: (p, z, s, lean) => place(p.x, z, s, lean),
-      land: (i) => { const c = svg.querySelector(`[data-n="${start + i}"]`); if (c) { c.classList.remove('far'); c.classList.add('hit'); sparkle(c, start + i, view.foot(start + i)); } if (i >= gain) el.classList.add('scored'); },
+      from, to: t.points, ms: 460, delay: o.delay == null ? 550 : o.delay, alive: () => svg.isConnected, at: view.foot, high: 24, move: place,
+      land: (p) => { const c = svg.querySelector(`[data-n="${p}"]`); if (c) { c.classList.add('lit', 'hit'); sparkle(svg, p, view.foot(p)); } if (p >= t.points) el.classList.add('scored'); },
     });
   }
 
@@ -413,8 +343,6 @@
     drawBoard(true);
     enliven();
     $('.blp-body').focus({ preventScroll: true });
-    account.pull();
-    sync();
   }
   /* Two ways to show the board, and the rest of this file can't tell them apart:
        foot(n), stand(foot, height, stretch, lean), settle(space, all, justLanded), at(n) -> page pixels,
@@ -454,7 +382,7 @@
   const HOME = document.currentScript ? new URL('.', document.currentScript.src).href : '';
   const load3D = () => (solidFile = solidFile || new Promise((ok) => {
     const tag = document.createElement('script');
-    tag.src = `${HOME}board3d.js?v=1`;
+    tag.src = `${HOME}board3d.js?v=3`;
     tag.onload = () => ok(window.BLBoard3D || null);
     tag.onerror = () => { solidFile = null; tag.remove(); ok(null); };
     document.head.append(tag);
@@ -523,7 +451,7 @@
     body.scrollTo({ top: y - body.clientHeight * 0.52, behavior: still() ? 'auto' : behavior });
   }
   function walk(to, delay = 600) {
-    const from = shown, n = to - from, seen = () => change((s) => { bucket(s, owner()).board = to; });
+    const from = shown, n = to - from, seen = () => change((s) => { s.board = to; });
     if (still()) { shown = to; seen(); settle(to, true); follow(spaceOf(to), 'auto'); return; }
     if (!V) return;
     walking = true;
@@ -607,6 +535,7 @@
     lively = setTimeout(() => {
       if (!document.hidden) {
         const done = V ? V.built() : [], f = fan();
+        if (V && solid && Math.random() < 0.6) solid.chatter();
         if (done.length) V.perform(pick(done));
         if (f && !walking && Math.random() < 0.4) gazeAt(f);
         if (V && !walking && here && Math.random() < 0.3) { const spot = here; hop({ from: 0, to: 1, ms: 330, high: 9, at: () => spot, move: stand, land() {}, alive: () => dlg.open && !walking && here === spot }); }
@@ -672,7 +601,7 @@
   }
 
   function drawInfo(t) {
-    const day = t.streak.now ? ((t.streak.now - 1) % 7) + 1 : 0, s = t.smiley, who = account.me();
+    const day = t.streak.now ? ((t.streak.now - 1) % 7) + 1 : 0, s = t.smiley;
     const rate = t.played ? Math.round((t.wins / t.played) * 100) : 0;
     const now = pieceOf(t);
     const left = 7 - day;
@@ -689,10 +618,7 @@
       <section class="blp-pieces"><h3>Your piece</h3><div role="group" aria-label="Choose your piece">${PIECES.map((p) => {
         const ok = p.open(t);
         return `<button type="button" data-piece="${p.id}" aria-pressed="${p === now}" ${ok ? '' : 'aria-disabled="true"'} aria-label="${p.name}${ok ? '' : `, locked. ${p.how}`}">${pieceSVG(p)}<small>${ok ? p.name : p.how}</small></button>`;
-      }).join('')}</div></section>
-      <section class="blp-save">${who
-        ? `<p>${synced === who.uid ? `Saved to <b>${who.name}</b> on every device you sign in to.` : `Signed in as <b>${who.name}</b>. This board is saved on this device.`}</p>`
-        : '<p>Saved on this device. Sign in to bring it to your other devices.</p><button type="button" data-do="signin">Sign in</button>'}</section>`;
+      }).join('')}</div></section>`;
   }
 
   function onClick(e) {
@@ -705,15 +631,13 @@
     if (!b) return;
     if (b.dataset.do === 'close') dlg.close();
     else if (b.dataset.do === 'unpick') { picked = null; drawFound(shown); }
-    else if (b.dataset.do === 'signin') { const to = back; dlg.close(); Board.open({ form: 'new', returnFocus: to }); }
     else if (b.dataset.piece && b.getAttribute('aria-disabled') !== 'true') {
-      change((s) => { const k = bucket(s, owner()); k.piece = b.dataset.piece; k.picked = true; });
+      change((s) => { s.piece = b.dataset.piece; });
       const t = tally();
       if (V) V.piece(pieceOf(t));
       drawInfo(t);
       $(`[data-piece="${b.dataset.piece}"]`).focus({ preventScroll: true });
       chime('step', 4);
-      queueSync();
     }
   }
 
@@ -740,7 +664,7 @@
   /* ------------------------------------------------------------ on the page */
   /** the track under a finished game. Call it after the result is recorded. */
   function finish(el) {
-    if (!el || !account.counts) return;
+    if (!el || !Record.counts) return;
     if (!el.firstElementChild) {
       const b = document.createElement('button');
       b.type = 'button';
@@ -763,11 +687,9 @@
   }
   function homeStrip(el, first) {
     const t = tally();
-    if (!first && el._at === `${owner()}${t.points}${t.piece}${t.streak.now}`) return;
-    el._at = `${owner()}${t.points}${t.piece}${t.streak.now}`;
-    const tier = tierOf(t.points);
-    track(el, first ? { title: `+${Math.max(1, t.points - t.track)} for today`, sub: visitText(t), delay: 1100 }
-      : { title: tier.at ? tier.name : 'Your board', sub: `${plural(t.points, 'point')}${nextOf(t.points) ? `, ${goalText(t.points)}` : ''}` });
+    if (!first && el._at === `${t.points}${t.piece}${t.streak.now}`) return;
+    el._at = `${t.points}${t.piece}${t.streak.now}`;
+    track(el, first ? { title: `+${Math.max(1, t.points - t.track)} for today`, delay: 1100 } : {});
   }
   const visitText = (t) => (t.streak.now > 1 ? `${t.streak.now}-day streak` : t.wins || t.streak.best > 1 ? 'Visit tomorrow for a streak' : 'Win games to move ahead');
 
@@ -793,17 +715,14 @@
 
   // fetch the 3D board as soon as someone reaches for it
   for (const type of ['pointerover', 'touchstart', 'focusin']) document.addEventListener(type, (e) => { if (!window.BLBoard3D && e.target.closest && e.target.closest('[data-path]')) load3D(); }, { passive: true });
-  account.onChange(repaint);
+  Record.onChange(repaint);
   addEventListener('storage', (e) => { if (e.key === KEY) repaint(); });
-  addEventListener('online', sync);
   document.addEventListener('click', (e) => {
     const b = e.target.closest && e.target.closest('[data-path]');
     if (b) { e.preventDefault(); open(b); }
   });
   const begin = () => {
     greet();
-    sync();
-    if (account.me()) setTimeout(() => account.pull(), 1500);
   };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', begin);
   else begin();

@@ -176,7 +176,9 @@
     const bw = boardEl.clientWidth || innerWidth;
     const bh = boardEl.clientHeight || innerHeight;
     const landscape = innerHeight <= 500 && innerWidth >= 520;
-    const availW = Math.max(120, handEl.clientWidth - (bw < 500 ? 18 : 36));
+    // the room there is, not the hand's own width: two rows narrow the hand, and measuring that would shrink it again and again
+    const slot = handEl.parentElement, pad = getComputedStyle(slot);
+    const availW = Math.max(120, slot.clientWidth - parseFloat(pad.paddingLeft) - parseFloat(pad.paddingRight) - (bw < 500 ? 18 : 36));
     const hasStacks = [...handEl.children].some((el) => Number(el.dataset.count || 1) >= 2);
     const padV = landscape ? (hasStacks ? 24 : 14) : (hasStacks ? 30 : 22);
     const availH = Math.max(62, handEl.clientHeight - padV);
@@ -191,7 +193,8 @@
     }, 0);
 
     // Generous ceilings scaling smoothly up to big desktop & ultrawide screens
-    const maxCardW = bw >= 1700 ? 196 : bw >= 1300 ? 176 : bw >= 980 ? 154 : bw >= 680 ? 134 : 112;
+    const tall = bh > bw * 1.05; // a tablet held upright has height to spare
+    const maxCardW = bw >= 1700 ? 212 : bw >= 1300 ? 176 : bw >= 980 ? 154 : bw >= 680 ? (tall ? 168 : 134) : 112;
     const maxByH1 = Math.max(44, Math.min(maxCardW, Math.floor(availH / 1.4)));
 
     // Option 1: Single row
@@ -217,6 +220,7 @@
         if (w2NoOv >= 44) {
           cardW2 = Math.min(maxByH2, w2NoOv);
           if ((needOv1 || visW1 < 64) && cardW2 > visW1 + 4 && cardW2 >= 46) useTwoRows = true;
+          else if (tall && bw >= 680 && cardW2 > cardW1 * 1.15) useTwoRows = true;
         }
       }
     }
@@ -1122,12 +1126,92 @@
     stage.hidden = false;
   }
 
+  /* From the menu to the table in one move: the menu slips away, the table tips up into place, and Smiley
+     and the cards you were looking at jump over to it. Layout is final from the first frame; only
+     transforms move, so nothing can jolt the deal that follows. */
+  const rectOf = (el) => { const q = el.getBoundingClientRect(); return { x: q.left + q.width / 2, y: q.top + q.height / 2, w: q.width }; };
+  const MENU_PARTS = '.home-copy > *, .home-actions > *, .home-credit, .deal-sparks';
+  const smooth = () => !reduce && SPEED === 1 && !document.hidden && !!startScreen.animate;
+  const tipUp = (el, delay = 0) => el.animate([
+    { transform: 'perspective(1500px) translateY(58vh) rotateX(46deg) scale(.86)', opacity: 0 },
+    { opacity: 1, offset: 0.22 },
+    { transform: 'perspective(1500px) translateY(-9px) rotateX(-2.5deg) scale(1.006)', opacity: 1, offset: 0.74, easing: 'ease-in-out' },
+    { transform: 'perspective(1500px) translateY(0) rotateX(0deg) scale(1)', opacity: 1 },
+  ], { duration: 780, delay, easing: 'cubic-bezier(.2,.75,.3,1)', fill: 'backwards' });
+  async function leaveMenu() {
+    menuBot.react('surprised', 420);
+    const parts = [...startScreen.querySelectorAll(MENU_PARTS)].filter((el) => el.offsetParent || el.namespaceURI.includes('svg'));
+    const out = parts.map((el, i) => el.animate([{ transform: 'none', opacity: 1 }, { transform: `translateY(${el.closest('.home-copy') ? -26 : 30}px)`, opacity: 0 }], { duration: 230, delay: Math.min(i, 8) * 16, easing: 'cubic-bezier(.5,0,.8,.4)', fill: 'forwards' }));
+    // the fan of cards closes into a deck
+    const cards = [...homeHand.children].map((c, i) => c.animate([{}, { transform: 'rotate(0deg)', translate: '0 -6%' }], { duration: 270, delay: Math.abs(i - 2) * 18, easing: 'cubic-bezier(.5,0,.3,1)', fill: 'forwards' }));
+    await Promise.all(cards.concat(out.slice(0, 3)).map((a) => a.finished.catch(() => {})));
+    return () => out.concat(cards).forEach((a) => a.cancel());
+  }
+  async function openTable(from) {
+    const box = document.createElement('div');
+    box.className = 'table-fly';
+    box.setAttribute('aria-hidden', 'true');
+    stage.append(box);
+    const seat = rectOf(smileyAv), pile = rectOf(pileEl);
+    smileyAv.style.opacity = pileWrap.style.opacity = 0;
+    const hop = (el, a, b, size, high, turn, ms, delay) => {
+      box.append(el);
+      el.style.width = `${size}px`;
+      const at = (x, y, k, t) => `translate(${x}px, ${y}px) translate(-50%, -50%) rotate(${t}deg) scale(${k})`, ka = a.w / size, kb = b.w / size, top = Math.min(a.y, b.y) - high;
+      return el.animate([
+        { transform: at(a.x, a.y, ka, 0), easing: 'cubic-bezier(.2,.6,.5,1)' },
+        { transform: at(a.x + (b.x - a.x) * 0.5, Math.max(size * kb * 0.5, top), ka + (kb - ka) * 0.5, turn * 0.5), offset: 0.48, easing: 'cubic-bezier(.5,0,.75,.6)' },
+        { transform: at(b.x, b.y, kb, turn) },
+      ], { duration: ms, delay, fill: 'both' }).finished.catch(() => {});
+    };
+    const bot = document.createElement('div');
+    bot.innerHTML = BL.smileyBotHTML('happy');
+    const deck = document.createElement('div');
+    for (let i = 0; i < 5; i++) deck.append(BL.flatBack());
+    const bar = stageBar.animate([{ transform: 'translateY(-130%)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 420, delay: 260, easing: 'cubic-bezier(.2,.9,.3,1)', fill: 'backwards' });
+    const bits = [tagThem, tagYou, board.querySelector('.board-status')].map((el, i) => el.animate([{ opacity: 0, transform: `translateY(${i === 0 ? -24 : 24}px)` }, { opacity: 1, transform: 'none' }], { duration: 420, delay: 420 + i * 70, easing: 'cubic-bezier(.2,1.2,.35,1)', fill: 'backwards' }));
+    const table = tipUp(board);
+    const seated = hop(bot, from.bot, seat, 200, 40, 360, 760, 60).then(() => {
+      smileyAv.style.opacity = '';
+      bot.remove();
+      const f = smileyAv.firstElementChild;
+      if (f && f.d) f.d.squash = -3;
+      if (f && f.react) f.react('celebrate', 900);
+    });
+    const landed = hop(deck, from.deck, pile, 130, 70, -360, 700, 150).then(() => {
+      pileWrap.style.opacity = '';
+      deck.remove();
+      pulseEl(pileEl);
+      sound('flick');
+    });
+    await Promise.all([seated, landed, table.finished, bar.finished, ...bits.map((b) => b.finished)].map((p) => p.catch(() => {})));
+    // a riffle before the deal
+    const halves = [-1, 1].flatMap((side) => [0, 1, 2, 3].map((i) => {
+      const c = document.createElement('div');
+      c.append(BL.flatBack());
+      Object.assign(c.style, { width: `${pile.w}px`, zIndex: i * 2 + (side > 0 ? 1 : 0) });
+      box.append(c);
+      const at = (x, y, t) => `translate(${pile.x + x}px, ${pile.y + y}px) translate(-50%, -50%) rotate(${t}deg)`;
+      setTimeout(() => sound('flick'), 170 + i * 55);
+      return c.animate([{ transform: at(0, 0, 0) }, { transform: at(side * pile.w * 0.62, -i * 3, side * (7 + i)), offset: 0.4, easing: 'cubic-bezier(.6,0,.6,1)' }, { transform: at(0, -i * 1.5, 0) }], { duration: 430, delay: i * 48, easing: 'cubic-bezier(.2,.8,.3,1)', fill: 'both' }).finished.catch(() => {});
+    }));
+    await Promise.all(halves);
+    box.remove();
+  }
+
   async function start(e) {
     if (starting) return;
     starting = true;
     BL.stats.hit('soloGamesStarted');
+    const show = smooth() && !startScreen.hidden && scrollY < innerHeight * 0.6;
+    let from = null, tidy = null;
+    if (show) {
+      from = { bot: rectOf(menuSmileyIco) };
+      tidy = await leaveMenu();
+      from.deck = rectOf(homeHand.children[2]);
+    }
     showTable();
-    if (e && e.isTrusted !== false) BL.fs.enter();
+    BL.fs.enter();
     kbd = !!e && e.detail === 0;
     const id = ++gameId;
     newGame();
@@ -1139,8 +1223,10 @@
     render();
     setTurn('deal', '<span>Dealing cards…</span>');
     say('Shuffling and dealing 7 cards each…');
+    if (tidy) tidy();
+    if (show) { await openTable(from); if (id !== gameId) return; }
     setSmileyMood('happy');
-    await T(350);
+    await T(show ? 60 : 350);
     if (id !== gameId) return;
     pulseEl(pileEl);
     await flip(() => {
@@ -1161,10 +1247,7 @@
     if (a > b) BL.stats.hit('bl_soloWins');
     else if (a < b) BL.stats.hit('bl_soloLosses');
     else BL.stats.hit('bl_soloTies');
-    if (window.BLBoard) {
-      window.BLBoard.record('bl_smiley', a > b ? 'w' : a < b ? 'l' : 'd');
-      window.BLBoard.result($('#endBoard'), 'bl_smiley');
-    }
+    if (window.BLRecord) window.BLRecord.add('bl_smiley', a > b ? 'w' : a < b ? 'l' : 'd');
     if (window.BLPath) window.BLPath.finish($('#endPath'));
     G.busy = true;
     G.done = true;
@@ -1289,7 +1372,6 @@
       inertOutside(true);
       stage.classList.add('fs');
       document.documentElement.classList.add('fs-lock');
-      if (canNativeFS && !document.fullscreenElement && navigator.userActivation?.isActive !== false) stage.requestFullscreen({ navigationUI: 'hide' }).catch(() => {});
       setTimeout(fit, 60);
     },
     exit() {
@@ -1334,13 +1416,14 @@
   }
   addEventListener('resize', fit);
   document.addEventListener('fullscreenchange', () => {
-    if (!document.fullscreenElement && BL.fs.on) BL.fs.exit();
-    else if (stage.hidden) playSolo.focus({ preventScroll: true });
+    stage.classList.toggle('native', !!document.fullscreenElement);
+    if (stage.hidden) playSolo.focus({ preventScroll: true });
     else fit();
   });
-  addEventListener('keydown', (e) => { if (e.key === 'Escape' && BL.fs.on && !document.fullscreenElement && !pop) BL.fs.exit(); });
-  $('#fsBtn').addEventListener('click', () => BL.fs.enter());
-  $('#fsExit').addEventListener('click', () => BL.fs.exit());
+  // The table already fills the window. This button hands it the whole screen, and only ever when asked.
+  if (!canNativeFS) stage.classList.add('no-native');
+  $('#fsBtn').addEventListener('click', () => stage.requestFullscreen({ navigationUI: 'hide' }).catch(() => {}));
+  $('#fsExit').addEventListener('click', () => { if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); });
 
   BL.showBoard = (which) => {
     const online = which === 'online';
@@ -1360,6 +1443,11 @@
     syncBar();
     if (BL.fs.on) BL.fs.exit();
     window.scrollTo({ top: 0, behavior: 'instant' });
+    if (smooth()) {
+      [...startScreen.querySelectorAll(MENU_PARTS)].forEach((el, i) => el.animate([{ transform: 'translateY(22px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 420, delay: Math.min(i, 9) * 32, easing: 'cubic-bezier(.2,1,.3,1)', fill: 'backwards' }));
+      deal.animate([{ transform: 'translateY(-60px) scale(.8)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 560, easing: 'cubic-bezier(.2,1.4,.35,1)', fill: 'backwards' });
+      if (menuBot.react) menuBot.react('happy', 1100);
+    }
     playSolo.focus({ preventScroll: true });
   };
   $('#menuBtn').addEventListener('click', () => BL.playMenu());
@@ -1430,6 +1518,7 @@
     showTable();
     BL.showBoard('online');
     BL.fs.enter();
+    if (smooth()) tipUp(oboard);
     try {
       const o = await BL.loadOnline();
       kind === 'join' ? o.openJoin(code) : o.openCreate();

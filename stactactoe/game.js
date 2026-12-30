@@ -666,7 +666,7 @@
         const lvl = soloDiff === 'draw' ? 'Draw' : soloDiff === 'master' ? 'Master' : soloDiff === 'chill' ? 'Chill' : 'Clever';
         const r = nextState.outcome.result;
         hitStat((r === 'draw' ? 'stt_rDraw' : nextState.outcome.winner === soloHuman ? 'stt_rWin' : 'stt_rLoss') + lvl);
-        if (r === 'draw' && window.BLBoard) window.BLBoard.record('stt_' + soloDiff, 'd');
+        if (r === 'draw' && window.BLRecord) window.BLRecord.add('stt_' + soloDiff, 'd');
       }
     }
     if (nextState.outcome && nextState.outcome.result === 'win') {
@@ -679,7 +679,7 @@
           hitStat('stt_soloFinished');
           const lvl = soloDiff === 'draw' ? 'Draw' : soloDiff === 'master' ? 'Master' : soloDiff === 'chill' ? 'Chill' : 'Clever';
           hitStat((scoredPlayer === soloHuman ? 'stt_win' : 'stt_loss') + lvl);
-          if (window.BLBoard) window.BLBoard.record('stt_' + soloDiff, scoredPlayer === soloHuman ? 'w' : 'l');
+          if (window.BLRecord) window.BLRecord.add('stt_' + soloDiff, scoredPlayer === soloHuman ? 'w' : 'l');
         }
         else if (mode === 'local') {
           hitStat('stt_localFinished');
@@ -893,10 +893,6 @@
         note = (isLocalWinner(w) ? 'You took the match. ' : `${match.names[w]} took this one. `) + note;
       }
       $('#winNote').textContent = note;
-      if (window.BLBoard) {
-        if (mode === 'solo') window.BLBoard.result($('#winBoard'), 'stt_' + soloDiff);
-        else window.BLBoard.hide($('#winBoard'));
-      }
       if (window.BLPath) {
         if (mode === 'online') window.BLPath.result('stt_online', isLocalWinner(w), `${online.code}-${match.seq}`);
         window.BLPath.finish($('#winPath'));

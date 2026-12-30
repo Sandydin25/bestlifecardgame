@@ -43,19 +43,19 @@
     @font-face{font-family:'Asap Condensed';font-style:italic;font-weight:600;font-display:swap;src:url(fonts/AsapCondensed-italic-600.woff2) format('woff2');}
     @font-face{font-family:'Asap Condensed';font-style:italic;font-weight:700;font-display:swap;src:url(fonts/AsapCondensed-italic-700.woff2) format('woff2');}
   </style>
-  <link rel="stylesheet" href="styles.css?v=28">
-  <link rel="stylesheet" href="progress.css?v=3">
+  <link rel="stylesheet" href="styles.css?v=30">
+  <link rel="stylesheet" href="progress.css?v=5">
   <script defer src="js/config.js"></script>
   <script defer src="js/art.js?v=11"></script>
-  <script defer src="js/faces.js?v=1"></script>
+  <script defer src="js/faces.js?v=3"></script>
   <script defer src="js/stats.js?v=7"></script>
   <script defer src="js/feedback.js?v=4"></script>
-  <script defer src="js/leaderboard.js?v=2"></script>
-  <script defer src="js/progress.js?v=3"></script>
+  <script defer src="js/record.js?v=1"></script>
+  <script defer src="js/progress.js?v=5"></script>
   <script defer src="js/engine.js?v=3"></script>
-  <script defer src="js/main.js?v=21"></script>
+  <script defer src="js/main.js?v=23"></script>
   <script defer src="js/sound.js?v=4"></script>
-  <script defer src="js/game.js?v=26"></script>
+  <script defer src="js/game.js?v=28"></script>
 </head>
 <body>
 
@@ -112,14 +112,6 @@
             Join with code
           </button>
           <p id="onlineNote" role="status" hidden></p>
-          <a class="how-link" href="#how">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/></svg>
-            How to play
-          </a>
-          <button class="how-link" type="button" data-leaderboard="bl_smiley">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10v5a5 5 0 0 1-10 0V4Zm0 2H3v1a4 4 0 0 0 4 4m10-5h4v1a4 4 0 0 1-4 4m-5 3v4m-4 3h8"/></svg>
-            Leaderboard
-          </button>
           <button class="home-path" id="homePath" type="button" data-path aria-label="Your board"></button>
         </div>
         <button class="smiley-deal" id="smileyDeal" type="button" aria-label="Say hi to Smiley">
@@ -173,7 +165,6 @@
             <p id="endText"></p>
             <p class="end-cp" id="endCp"></p>
             <div id="endPath"></div>
-            <div id="endBoard"></div>
             <button class="btn btn-y" id="againBtn" type="button">Play again</button>
             <button class="btn btn-ghost" id="shareBtn" type="button">Share results</button>
             <div class="end-links">
@@ -260,12 +251,10 @@
     <div class="sec-head reveal">
       <div class="kicker">The Cards</div>
       <h2 class="display">Twelve sets of <em>life’s best</em> stuff</h2>
-      <p>Tap a card to cycle through its four sayings.</p>
+      <p>Four cards in every set, each with its own saying. Pull one out to read it.</p>
     </div>
     <div class="grid-tools reveal">
       <button class="btn btn-ink" id="openBox" type="button" aria-haspopup="dialog">Open the box</button>
-      <button class="btn btn-ink" id="shuffleBtn" type="button">Shuffle</button>
-      <button class="btn btn-ink" id="flipAllBtn" type="button">Flip all</button>
     </div>
     <div class="set-grid" id="setGrid"></div>
   </section>

@@ -31,17 +31,22 @@
   const SHADES = `<path d="M-25-7H25V-3C25 7 19 10 13 10S2 6 1.500-2h-3C-2 6-7 10-13 10S-25 7-25-3Z" fill="#17181c"/><path d="M-21-4-15 4M5-4 11 4" stroke="#fff" stroke-width="2.200" stroke-linecap="round" opacity=".5"/>`;
   const band = (c, hi) => `<path d="M8 29Q50 18 92 29V37.500Q50 26.500 8 37.500Z" fill="${c}"/><path d="M10 31.200Q50 20.600 90 31.200" fill="none" stroke="${hi}" stroke-width="1.800" opacity=".7"/>`;
   const tails = (c, lo) => `<path d="M0 0C8-4 14-5 20-8L17 2 1 4Z" fill="${c}"/><path d="M0 1C8 2 14 5 20 6L14 11 1 5Z" fill="${lo}"/>`;
-  const BOW = `<path d="M-2 0C-9-8.500-17.500-7.500-16.500 0-17.500 7.500-9 8.500-2 0ZM2 0C9-8.500 17.500-7.500 16.500 0 17.500 7.500 9 8.500 2 0Z" fill="#ff4c8b"/><path d="M-5-2.500C-9.500-5.500-13.500-4.500-13-1.500M5-2.500C9.500-5.500 13.500-4.500 13-1.500" fill="none" stroke="#ff9ac0" stroke-width="1.600" stroke-linecap="round" opacity=".8"/><rect x="-4.200" y="-4.400" width="8.400" height="8.800" rx="3.800" fill="#df2669"/>`;
+  const BOW = `<path d="M-2 0C-9-8.500-17.500-7.500-16.500 0-17.500 7.500-9 8.500-2 0ZM2 0C9-8.500 17.500-7.500 16.500 0 17.500 7.500 9 8.500 2 0Z" fill="#ffd91c"/><path d="M-5-2.500C-9.500-5.500-13.500-4.500-13-1.500M5-2.500C9.500-5.500 13.500-4.500 13-1.500" fill="none" stroke="#fff3a0" stroke-width="1.600" stroke-linecap="round" opacity=".8"/><rect x="-4.200" y="-4.400" width="8.400" height="8.800" rx="3.800" fill="#f0a500"/>`;
+  const FRECKLES = `<g fill="#a8440a" opacity=".65">${[[-25, 11], [-20, 14.500], [-28, 16], [25, 11], [20, 14.500], [28, 16]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1.500"/>`).join('')}</g>`;
+  const DAISY = `${line('M0 6Q1-1 0-7', 2.600, '#3f7d22')}<g transform="translate(0 -13)">${[0, 1, 2, 3, 4, 5, 6].map((i) => `<ellipse cy="-6.200" rx="3.700" ry="5.600" fill="#fff" transform="rotate(${i * 51.4})"/>`).join('')}<circle r="4" fill="#ffc91c"/></g>`;
+  const VISOR = '<path d="M11 24C22 2 78 2 89 24 70 13 30 13 11 24Z" fill="#17603a"/><path d="M5 29C22 9 78 9 95 29 74 36 26 36 5 29Z" fill="#2fbf71" opacity=".88"/><path d="M16 25C34 14 58 13 74 18" fill="none" stroke="#c9ffe0" stroke-width="2.600" stroke-linecap="round" opacity=".85"/>';
   const SPROUT = `${line('M0 6Q-1-2 1-8', 2.6, '#8a5a00')}<path d="M1-7C-8-6-13-12-12-18-4-18 1-14 1-7Z" fill="#4cae42"/><path d="M1-7C8-5 14-9 15-15 7-17 2-13 1-7Z" fill="#6bc95f"/>`;
   const CAP = `<path d="M-24 4C-22-14 22-14 24 4 10-1-10-1-24 4Z" fill="#2b2d33"/><rect x="-34" y="-15" width="68" height="6" rx="2" fill="#3c3f47" transform="rotate(-4)"/><circle cy="-13" r="3" fill="#ffdc14"/>`;
   /* face: rides on the ball with the features. crown: stands on top, on its own loose spring. knot: at the side of a headband.
      brow: always shown. bounce, pace: how springy and how restless. */
   const SKINS = {
     smiley: { ball: YELLOW },
-    sam: { ball: YELLOW, face: GLASSES, bounce: 0.85, pace: 0.8 },
-    rosie: { ball: ['#fff3a8', '#ffe03a', '#ffc21f', '#ef7f2a'], crown: BOW, bounce: 1.15, pace: 1.1, love: true },
-    max: { ball: ['#fff18a', '#ffdc14', '#ffbe0d', '#ec7a06'], band: band('#3562e6', '#78a0ff'), knot: tails('#3562e6', '#284ec2'), bounce: 1.35, pace: 1.4 },
-    lou: { ball: ['#fffbc4', '#fbe84a', '#f3cf1b', '#d99508'], crown: SPROUT, bounce: 0.7, pace: 0.6 },
+    dealer: { ball: YELLOW, visor: true, pace: 0.7 },
+    // the four friends, nothing alike
+    sam: { ball: ['#f3e8ff', '#c3a0fa', '#9567e6', '#5b30ad'], blush: '#ff8fd0', face: GLASSES, brow: 1, bounce: 0.8, pace: 0.8, rest: 'soft' },                 // bookish: thinks before everything
+    rosie: { ball: ['#ffe9f2', '#ff9cc4', '#f9619f', '#bb2465'], blush: '#ff3d74', crown: BOW, lash: true, bounce: 1.1, pace: 1.1, love: true },                    // all heart
+    max: { ball: ['#ffe0bd', '#ffa24a', '#fb7a1e', '#b84300'], blush: '#e8431c', face: FRECKLES, band: band('#2f62ea', '#8fb0ff'), knot: tails('#2f62ea', '#2248b8'), bounce: 1.4, pace: 1.6, rest: 'beam' }, // can't sit still
+    lou: { ball: ['#f1ffd6', '#b3e66f', '#7bcb45', '#3f8420'], blush: '#ff9a5c', crown: DAISY, lid: 0.55, bounce: 0.6, pace: 0.45 },                                // half asleep, always kind
     // On Guard's computer players, in blue
     gentle: { ball: BLUE, blush: '#ffa3cf', crown: SPROUT, bounce: 0.75, pace: 0.6 },
     classic: { ball: BLUE, blush: '#ffa3cf', band: band('#fff', '#ffb3bd'), knot: tails('#fff', '#d9dde5'), pace: 1 },
@@ -133,7 +138,7 @@
             <path class="f-bl" d="M-6 0Q0-2.500 6 0" fill="none" stroke="${INK}" stroke-width="3.600" stroke-linecap="round"/><path class="f-br" d="M-6 0Q0-2.500 6 0" fill="none" stroke="${INK}" stroke-width="3.600" stroke-linecap="round"/>
             <g class="f-mouth"><path class="f-lips" fill="${INK}" stroke="${INK}" stroke-width="4.200" stroke-linejoin="round" stroke-linecap="round"/><path class="f-tongue" fill="#ff7d6b"/></g>
             ${s.face ? `<g class="f-wear">${s.face}</g>` : ''}${s.band || ''}
-          </g>${s.crown ? `<g class="f-crown">${s.crown}</g>` : ''}
+          </g>${s.crown ? `<g class="f-crown">${s.crown}</g>` : ''}${s.visor ? VISOR : ''}
         </g><g class="f-fx"></g></svg>`;
       this.svg = this.firstElementChild;
       this.el = {};
@@ -172,12 +177,12 @@
     }
     setTargets() {
       const m = this.mood, s = this.skin, to = this.to, idle = this.now === 'idle';
-      const mouth = MOUTHS[idle && this.dataset.rest ? this.dataset.rest : idle && s.flat ? 'flat' : idle && s.keen ? 'soft' : m.mouth];
+      const mouth = MOUTHS[idle && (this.dataset.rest || s.rest) ? this.dataset.rest || s.rest : idle && s.flat ? 'flat' : idle && s.keen ? 'soft' : m.mouth];
       [to.w, to.top, to.low, to.wave, to.slant, to.shift] = mouth;
-      const brow = m.brow || (s.brow ? [1, s.keen ? 1 : 0, s.keen ? -9 : 0, 0] : [0, -2, 0, 0]);
+      const brow = m.brow || (s.brow ? [s.keen || s.flat ? 1 : 0.7, s.keen ? 1 : 0, s.keen ? -9 : 0, 0] : [0, -2, 0, 0]);
       [to.bo, to.by, to.bt, to.br] = brow;
       to.yaw = m.yaw || 0; to.pitch = m.pitch || 0; to.roll = m.roll || 0;
-      to.x = 0; to.squash = m.squash || 1; to.size = m.size || 1; to.lid = m.lid || (idle && s.flat ? 0.6 : 1);
+      to.x = 0; to.squash = m.squash || 1; to.size = m.size || 1; to.lid = m.lid || (idle ? s.lid || (s.flat ? 0.6 : 1) : 1);
       to.cheeks = m.cheeks || 0; to.float = idle || this.now === 'gg' || this.now === 'thinking' ? 1 : 0;
     }
     /** play a mood for a moment, then go back to the lasting one */
@@ -215,7 +220,7 @@
       for (const [side, n] of [['l', -1], ['r', 1]]) {
         if (this.shape[side] === this.want[side]) continue;
         this.shape[side] = this.want[side];
-        this.el['e' + side].innerHTML = EYES[this.want[side]](n);
+        this.el['e' + side].innerHTML = EYES[this.want[side]](n) + (this.skin.lash && /pill|arc|shut/.test(this.want[side]) ? line(n < 0 ? 'M-4.600-6.500-10-9.500M-2-9.600-5.500-14.500' : 'M4.600-6.500 10-9.500M2-9.600 5.500-14.500', 2.600) : '');
       }
     }
     puff(kind, n = 1) {

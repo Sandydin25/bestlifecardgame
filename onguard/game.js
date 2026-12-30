@@ -1351,7 +1351,7 @@
             hitStat('og_cpuFinished');
             const lvl = G.level === 'sharp' ? 'Sharp' : G.level === 'classic' ? 'Classic' : 'Gentle';
             hitStat((winner === G.me ? 'og_win' : 'og_loss') + lvl);
-            if (window.BLBoard) window.BLBoard.record('og_' + G.level, winner === G.me ? 'w' : 'l');
+            if (window.BLRecord) window.BLRecord.add('og_' + G.level, winner === G.me ? 'w' : 'l');
           }
           else if (G.mode === 'host') hitStat('og_onlineFinished');
         }
@@ -2052,10 +2052,6 @@
     }
     const notes = mine === false ? ['So close. Run it back?', 'Shake it off. Rematch?', 'Next one’s yours.'] : ['On guard, and on top.', 'What a tilt!', 'Steady hands.'];
     $('#winNote').textContent = notes[Math.floor(Math.random() * notes.length)];
-    if (window.BLBoard) {
-      if (G.mode === 'cpu') window.BLBoard.result($('#winBoard'), 'og_' + G.level);
-      else window.BLBoard.hide($('#winBoard'));
-    }
     if (window.BLPath) window.BLPath.finish($('#winPath'));
     const online = isOnline();
     $('#winBtns').innerHTML = `<button class="btn btn-team btn-wide" data-act="rematch" id="rematchBtn">Rematch</button>
@@ -2093,9 +2089,6 @@
       case 'rematch':
         if (isOnline()) Net.rematch(b);
         else freshMatch();
-        break;
-      case 'board':
-        if (window.BLBoard) window.BLBoard.open({ board: 'og_' + G.level, returnFocus: b });
         break;
       case 'feedback':
         if (window.BLFeedback) window.BLFeedback.open({ game: 'og', theme: 'og', mode: G.mode || 'solo', returnFocus: b });
