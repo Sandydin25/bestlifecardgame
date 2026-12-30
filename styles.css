@@ -225,7 +225,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
   line-height: 1; text-shadow: 0 .033em 0 #f2b517, .035em .07em 0 #151448;
 }
 .home h1 sup { position: absolute; top: 6%; left: 101%; font: 800 .17em/1 var(--body); text-shadow: none; }
-.home-tag { margin: 20px 0 0; font: 800 clamp(23px, 2.35vw, 34px)/1.2 var(--body); letter-spacing: -.03em; }
+.home-tag { margin: 20px 0 0; font: 800 clamp(21px, 1.85vw, 25px)/1.28 var(--body); letter-spacing: -.025em; text-wrap: balance; }
 .home-tag strong { color: var(--yellow); }
 .home-goal { margin: 8px 0 0; color: #e3e4ff; font: 500 clamp(16px, 1.3vw, 19px)/1.45 var(--body); text-wrap: balance; }
 .home-actions {
@@ -247,6 +247,11 @@ button { font: inherit; color: inherit; cursor: pointer; }
   background: none; min-height: 44px; color: #efefff; text-decoration: none; font: 700 16px/1.2 var(--body);
 }
 .how-link:hover { color: var(--yellow); }
+.home-path {
+  grid-column: 1 / -1; justify-content: center; padding: 10px 18px 10px 14px !important; border-radius: 18px !important;
+  background: rgba(20, 21, 72, .5) !important; min-height: 74px;
+}
+.home-actions .home-path .blp-track { width: 176px; height: auto; }
 .home-credit { color: var(--yellow); margin: 0; text-align: center; font: 700 14px/1.5 var(--body); }
 .home-credit .dig::before { content: '·'; padding: 0 12px; }
 
@@ -310,9 +315,11 @@ button { font: inherit; color: inherit; cursor: pointer; }
   .home-inner { grid-template: "copy" auto "smiley" auto "actions" auto / minmax(0, 1fr); text-align: center; gap: 12px; }
   .home-facts { justify-content: center; font-size: 11px; letter-spacing: .1em; margin-bottom: 10px; }
   .home h1 { font-size: min(20vw, 10svh, 106px); }
-  .home-tag { margin-top: 9px; font-size: clamp(19px, 5.5vw, 26px); }
+  .home-tag { margin-top: 9px; font-size: clamp(16px, 4.7vw, 24px); line-height: 1.25; text-wrap: balance; }
   .home-goal { display: none; }
-  .smiley-deal { width: min(82vw, 39svh, 420px); }
+  .smiley-deal { width: min(76vw, 32svh, 400px); }
+  .home-path { min-height: 58px; padding: 5px 12px 5px 8px !important; }
+  .home-actions .home-path .blp-track { width: 124px; }
   .home-actions { gap: 13px 9px; margin-top: clamp(20px, 3svh, 32px); }
   .home-actions .btn { min-height: 47px; gap: .36em; font-size: clamp(13px, 3.7vw, 16px); }
   .home-actions .solo-btn { font-size: 21px; min-height: 54px; padding: .68em .4em; }
@@ -326,7 +333,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 }
 @media (max-height: 720px) and (max-width: 640px) {
   .home-inner { gap: 6px; }
-  .smiley-deal { width: 32svh; }
+  .smiley-deal { width: 25svh; }
   .home-actions { row-gap: 10px; margin-top: 20px; }
   .home-facts { display: none; }
   .home-tag { font-size: 18px; }
@@ -348,6 +355,8 @@ button { font: inherit; color: inherit; cursor: pointer; }
   .home-actions { gap: 10px; margin-top: 14px; }
   .home-actions .btn { min-height: 44px; padding: .36em; gap: .32em; font-size: clamp(12px, 2.1vw, 15px); }
   .home-actions .solo-btn { font-size: 19px; }
+  .home-path { min-height: 54px; padding-block: 2px !important; }
+  .home-actions .home-path .blp-track { width: 116px; }
   .smiley-deal { width: min(100%, 64svh); }
   .home-credit { font-size: 12px; }
 }
@@ -1636,6 +1645,8 @@ html.doc-hidden .smiley-deal * { animation-play-state: paused !important; }
   .sc-n b { font-size: 19px; }
   /* Compact start menu & ask pop-up in landscape */
   .end-screen { padding: 10px 14px; }
+  .end-bot { width: 52px; height: 52px; margin-bottom: 4px; }
+  .end-screen .end-panel p { margin-bottom: 8px; }
   .end-screen h3 { font-size: clamp(26px, 6vw, 40px); margin-bottom: 6px; }
   .ap-box { flex-direction: row; align-items: center; justify-content: center; gap: 18px; max-width: min(760px, 100%); }
   .ap-actions { max-width: 440px; gap: 8px; }

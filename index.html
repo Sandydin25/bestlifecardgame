@@ -4,10 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Best Life — The Fun Card Game About Life</title>
-  <meta name="description" content="Best Life is a new spin on Go Fish. Play free against Smiley or invite friends to a game for 2 to 6 players.">
+  <meta name="description" content="Go for the fun new collect and match card game for 1 to 6 players. Play free against Smiley or start a game with friends.">
   <meta name="theme-color" content="#23246a">
   <meta property="og:title" content="Go for your Best Life">
-  <meta property="og:description" content="A new spin on Go Fish for 2 to 6 players. Play against Smiley or start a game with friends.">
+  <meta property="og:description" content="Go for the fun new collect and match card game for 1 to 6 players. Play against Smiley or start a game with friends.">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Best Life">
   <meta property="og:url" content="https://bestlifecards.com/">
@@ -22,8 +22,8 @@
   {"@context":"https://schema.org","@graph":[
     {"@type":"WebSite","name":"Best Life","url":"https://bestlifecards.com/","inLanguage":"en"},
     {"@type":"Game","name":"Best Life","url":"https://bestlifecards.com/","image":"https://bestlifecards.com/img/share.jpg",
-     "description":"A Go Fish–style card game about life: 48 cards, 12 sets and 48 Connecting Points of wit and wisdom. Play online with anyone.",
-     "author":{"@type":"Person","name":"Sandy F. Kraemer"},"numberOfPlayers":{"@type":"QuantitativeValue","minValue":2,"maxValue":6},
+     "description":"The fun new collect and match card game for 1 to 6 players: 48 cards, 12 sets and 48 Connecting Points of wit and wisdom. Play online with anyone.",
+     "author":{"@type":"Person","name":"Sandy F. Kraemer"},"numberOfPlayers":{"@type":"QuantitativeValue","minValue":1,"maxValue":6},
      "copyrightHolder":{"@type":"Organization","name":"SFK and Associates LLC"}}
   ]}
   </script>
@@ -43,18 +43,18 @@
     @font-face{font-family:'Asap Condensed';font-style:italic;font-weight:600;font-display:swap;src:url(fonts/AsapCondensed-italic-600.woff2) format('woff2');}
     @font-face{font-family:'Asap Condensed';font-style:italic;font-weight:700;font-display:swap;src:url(fonts/AsapCondensed-italic-700.woff2) format('woff2');}
   </style>
-  <link rel="stylesheet" href="styles.css?v=25">
-  <link rel="stylesheet" href="christmas.css?v=1">
-  <script defer src="js/christmas.js?v=1"></script>
+  <link rel="stylesheet" href="styles.css?v=26">
+  <link rel="stylesheet" href="progress.css?v=1">
   <script defer src="js/config.js"></script>
-  <script defer src="js/art.js?v=9"></script>
+  <script defer src="js/art.js?v=10"></script>
   <script defer src="js/stats.js?v=7"></script>
   <script defer src="js/feedback.js?v=4"></script>
-  <script defer src="js/leaderboard.js?v=1"></script>
+  <script defer src="js/leaderboard.js?v=2"></script>
+  <script defer src="js/progress.js?v=1"></script>
   <script defer src="js/engine.js?v=3"></script>
   <script defer src="js/main.js?v=18"></script>
   <script defer src="js/sound.js?v=4"></script>
-  <script defer src="js/game.js?v=24"></script>
+  <script defer src="js/game.js?v=25"></script>
 </head>
 <body>
 
@@ -71,6 +71,7 @@
     <a href="#how">How to play</a>
     <a href="#sets">The cards</a>
     <a href="#wisdom">Wit &amp; wisdom</a>
+    <a href="#play" data-path>Your board</a>
     <a href="#play" class="cta">Play</a>
   </nav>
   <button class="nav-menu" id="navMenu" type="button" aria-expanded="false" aria-controls="navSheet" aria-label="Menu"><span class="nm-ico" aria-hidden="true"><i></i><i></i><i></i></span><span class="nm-label">Menu</span></button>
@@ -79,6 +80,7 @@
     <a href="#how">How to play</a>
     <a href="#sets">The cards</a>
     <a href="#wisdom">Wit &amp; wisdom</a>
+    <a href="#play" data-path>Your board</a>
     <a href="onguard/" class="sheet-og"><span class="og-badge mini" aria-hidden="true"><span class="og-on"><b>ON</b></span><span class="og-guard"><b>GUARD</b></span></span> The tilting marble game</a>
     <a href="stactactoe/" class="sheet-stt"><span class="stt-badge mini" aria-hidden="true"><b class="sy"></b><b class="so"></b><span>STAC</span></span> Vertical stacking tic-tac-toe</a>
     <a href="mastermaze/" class="sheet-mm"><span class="mm-badge mini" aria-hidden="true"><b></b><span>MAZE</span></span> The 1972 tilt maze</a>
@@ -91,9 +93,9 @@
     <div class="home" id="startScreen">
       <div class="home-inner">
         <div class="home-copy">
-          <p class="home-facts">2–6 players <span>48 cards</span> 12 sets</p>
+          <p class="home-facts">1–6 players <span>48 cards</span> 12 sets</p>
           <h1 class="display yl">Best Life<sup>™</sup></h1>
-          <p class="home-tag">A new spin on <strong>Go Fish.</strong></p>
+          <p class="home-tag">Go for the fun new <strong>collect and match</strong> card game for 1 to 6 players.</p>
           <p class="home-goal">Ask for cards and collect the most sets of four to win.</p>
         </div>
         <div class="home-actions">
@@ -118,6 +120,7 @@
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10v5a5 5 0 0 1-10 0V4Zm0 2H3v1a4 4 0 0 0 4 4m10-5h4v1a4 4 0 0 1-4 4m-5 3v4m-4 3h8"/></svg>
             Leaderboard
           </button>
+          <button class="home-path" id="homePath" type="button" data-path aria-label="Your board"></button>
         </div>
         <button class="smiley-deal" id="smileyDeal" type="button" aria-label="Say hi to Smiley">
           <span id="menuSmileyIco" aria-hidden="true"></span>
@@ -169,6 +172,7 @@
             <h3 id="endTitle">You win!</h3>
             <p id="endText"></p>
             <p class="end-cp" id="endCp"></p>
+            <div id="endPath"></div>
             <div id="endBoard"></div>
             <button class="btn btn-y" id="againBtn" type="button">Play again</button>
             <button class="btn btn-ghost" id="shareBtn" type="button">Share results</button>
@@ -300,7 +304,7 @@
 <footer class="foot">
   <p class="big">Go for your<br><span class="yl">Best Life</span></p>
   <div class="credit"><small>A game by</small><strong>Sandy Kraemer</strong><span class="dig">Digitized by Sandy Dinegar</span></div>
-  <p class="tagline">A new fun game about life, for 2 to 6 players.</p>
+  <p class="tagline">Go for the fun new collect and match card game for 1 to 6 players.</p>
   <div class="icons" id="footIcons"></div>
   <p class="legal"><b>Best Selling Games</b> &middot; Gold Edition &middot; 48 Playing Cards + 48 Connecting Points<br>&copy; 2026 SFK and Associates LLC &middot; BEST LIFE&trade;</p>
 </footer>

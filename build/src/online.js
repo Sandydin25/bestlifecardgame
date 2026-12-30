@@ -1027,16 +1027,20 @@ function showEnd(st) {
   const html = `<div class="o-panel"><h3>${title}</h3>
     <ol class="o-results">${order.map((p) => `<li${winners.includes(p) ? ' class="win"' : ''}>${p === uid ? '' : `<img src="${BL.iconURI(avatarOf(p))}" alt="">`}<span>${pname(p)}</span><b>${arr(st.won[p]).length} set${arr(st.won[p]).length === 1 ? '' : 's'}</b></li>`).join('')}</ol>
     <p class="end-cp">“${esc(cpFor(cpSet, st.n))}”<small>${NAME(cpSet)} Connecting Point</small></p>
+    <div class="o-path"></div>
     <div class="o-end-btns">${host}</div>
     <button class="btn btn-ghost o-share-res" type="button" data-end="share">Share results</button>
     <div class="end-links">
       <button class="o-link" type="button" data-end="feedback">Give feedback</button>
       <button class="o-link" type="button" data-end="leave">${R.isHost ? 'End game for everyone' : 'Leave game'}</button>
     </div></div>`;
+  const path = window.BLPath, solo = winners.length === 1;
+  if (path) path.result('bl_online', solo && winners[0] === uid, `${R.code}-${(R.meta && R.meta.game) || 0}`);
   if (els.end._html !== html) {
     els.end._html = html;
     els.end.innerHTML = html;
     els.end._share = resultsText(st, order, winners);
+    if (path) path.finish(els.end.querySelector('.o-path'));
   }
   if (!els.end.classList.contains('on')) {
     els.end.classList.add('on');

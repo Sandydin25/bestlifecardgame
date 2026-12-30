@@ -1202,6 +1202,7 @@
       window.BLBoard.record('bl_smiley', a > b ? 'w' : a < b ? 'l' : 'd');
       window.BLBoard.result($('#endBoard'), 'bl_smiley');
     }
+    if (window.BLPath) window.BLPath.finish($('#endPath'));
     G.busy = true;
     G.done = true;
     hideAction(board);
@@ -1448,7 +1449,7 @@
     if (!onlineP) {
       onlineP = new Promise((res, rej) => {
         const sc = document.createElement('script');
-        sc.src = 'js/online.js?v=17';
+        sc.src = 'js/online.js?v=18';
         sc.onload = () => (BL.online ? res(BL.online) : rej(new Error('online failed')));
         sc.onerror = () => { onlineP = null; rej(new Error('Couldn’t load online play. Check your connection.')); };
         document.body.append(sc);

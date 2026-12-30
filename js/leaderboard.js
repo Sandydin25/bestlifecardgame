@@ -127,6 +127,7 @@
     queueSync();
   }
   const listeners = new Set();
+  const joined = new Set(); // told when a guest's games move to an account (js/progress.js moves its own)
   const changed = () => listeners.forEach((fn) => { try { fn(); } catch (e) {} });
 
   /* ------------------------------------------------------------ talking to Firebase */
@@ -248,13 +249,13 @@
   let soon = 0;
   function queueSync() { clearTimeout(soon); soon = setTimeout(sync, 250); }
 
-  /** latest rows for one game, so a record made on another device shows up here */
+  /** latest rows for one game (or every game), so a record made on another device shows up here */
   async function pull(gameId) {
     const who = me();
     if (!ONLINE || !who) return;
     try {
       const tk = await token();
-      const ids = GAMES.find((g) => g.id === gameId).boards.map((b) => (b.daily ? `mm_daily_${today()}` : b.id));
+      const ids = GAMES.filter((g) => !gameId || g.id === gameId).flatMap((g) => g.boards).map((b) => (b.daily ? `mm_daily_${today()}` : b.id));
       const rows = await Promise.all(ids.map((id) => call(db(`lb/boards/${id}/${who.uid}`, `auth=${tk}`))));
       change((s) => { if (owner(s) === who.uid) ids.forEach((id, i) => { if (rows[i]) bucket(s, who.uid).c[id] = rows[i]; }); });
       shareMazeBest();
@@ -318,10 +319,10 @@
       for (const id in from.s) to.s[id] = Math.max(int(to.s[id]), int(from.s[id]));
       delete s.b.guest;
     });
+    if (addGames) joined.forEach((fn) => { try { fn(got.localId); } catch (e) {} });
     changed();
     await sync();
-    const here = pageGame();
-    pull(here);
+    pull();
   }
   async function leave() {
     await Promise.race([sync(), new Promise((r) => setTimeout(r, 2500))]);
@@ -665,5 +666,14 @@
     if (b) { e.preventDefault(); open({ board: b.getAttribute('data-leaderboard') || undefined, returnFocus: b }); }
   });
 
-  window.BLBoard = { record, score, open, result, hide, mine, isOpen: () => !!(dlg && dlg.open) };
+  window.BLBoard = {
+    record, score, open, result, hide, mine, isOpen: () => !!(dlg && dlg.open),
+    // what js/progress.js needs to keep its own record under the same account
+    account: {
+      me, pull, counts: !AUTOPLAY, online: ONLINE,
+      onChange: (fn) => listeners.add(fn),
+      onJoin: (fn) => joined.add(fn),
+      async call(path, opts) { return call(db(path, `auth=${await token()}`), opts); },
+    },
+  };
 })();

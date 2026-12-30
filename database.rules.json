@@ -76,6 +76,32 @@
         }
       }
     },
+    "progress": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        "dev": {
+          "$dev": {
+            ".write": "auth != null && auth.uid === $uid && auth.token.email != null && auth.token.email.matches(/^[a-z0-9_-]{3,16}@players\\.bestlifecards\\.com$/) && newData.exists() && $dev.matches(/^[a-z0-9]{6,16}$/)",
+            "$kind": {
+              ".validate": "$kind.matches(/^(bl_online|og_online|og_local|stt_online|stt_local|mm_solo|mm_party)$/) && newData.hasChildren(['w', 'p']) && newData.child('w').val() <= newData.child('p').val()",
+              "w": { ".validate": "newData.isNumber() && newData.val() % 1 === 0 && newData.val() >= (data.exists() ? data.val() : 0) && newData.val() <= 99999" },
+              "p": { ".validate": "newData.isNumber() && newData.val() % 1 === 0 && newData.val() >= (data.exists() ? data.val() : 0) && newData.val() <= 99999" },
+              "$other": { ".validate": false }
+            }
+          }
+        },
+        "days": {
+          "$day": {
+            ".write": "auth != null && auth.uid === $uid && auth.token.email != null && auth.token.email.matches(/^[a-z0-9_-]{3,16}@players\\.bestlifecards\\.com$/) && !data.exists()",
+            ".validate": "newData.val() === true && $day.matches(/^20\\d{2}-[01]\\d-[0-3]\\d$/)"
+          }
+        },
+        "piece": {
+          ".write": "auth != null && auth.uid === $uid && auth.token.email != null && auth.token.email.matches(/^[a-z0-9_-]{3,16}@players\\.bestlifecards\\.com$/)",
+          ".validate": "newData.isString() && newData.val().matches(/^(pawn|shoe|apple|globe|bolt|heart|grin|medal)$/)"
+        }
+      }
+    },
     "codes": {
       "$code": {
         ".read": "auth != null",

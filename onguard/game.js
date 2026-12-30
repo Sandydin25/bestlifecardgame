@@ -1299,7 +1299,10 @@
           if (G.mode === 'local' || G.mode === 'cpu' || G.mode === 'host') {
             hitStat(winner === 'r' ? 'og_redWins' : 'og_blueWins');
           }
-          if (G.mode === 'local') hitStat('og_localFinished');
+          if (G.mode === 'local') {
+            hitStat('og_localFinished');
+            if (window.BLPath) window.BLPath.result('og_local', true); // two people, one device: one of them won
+          }
           else if (G.mode === 'cpu') {
             hitStat('og_cpuFinished');
             const lvl = G.level === 'sharp' ? 'Sharp' : G.level === 'classic' ? 'Classic' : 'Gentle';
@@ -1665,6 +1668,7 @@
           if (G.mode !== 'host' || G.series.n !== G.game) { G.series[ev.winner]++; if (G.mode === 'host') { G.series.n = G.game; Net.saveSeries(); } }
           paintSeries();
         } // the guest reads the series from the room
+        if (isOnline() && window.BLPath) window.BLPath.result('og_online', ev.winner === G.me, `${OGNet.code}-${G.game}`);
         later(() => showWin(ev.winner), 300);
       } else if (ev.k === 'tired') {
         if (G.mode !== 'demo' && (!G.me || ev.p === G.me)) Snd.play('tired');
@@ -2003,6 +2007,7 @@
       if (G.mode === 'cpu') window.BLBoard.result($('#winBoard'), 'og_' + G.level);
       else window.BLBoard.hide($('#winBoard'));
     }
+    if (window.BLPath) window.BLPath.finish($('#winPath'));
     const online = isOnline();
     $('#winBtns').innerHTML = `<button class="btn btn-team btn-wide" data-act="rematch" id="rematchBtn">Rematch</button>
       <button class="btn btn-soft btn-wide" data-act="${online ? 'leave' : 'quit'}">${online ? 'Leave' : 'Menu'}</button>`;

@@ -621,7 +621,10 @@
           hitStat((scoredPlayer === soloHuman ? 'stt_win' : 'stt_loss') + lvl);
           if (window.BLBoard) window.BLBoard.record('stt_' + soloDiff, scoredPlayer === soloHuman ? 'w' : 'l');
         }
-        else if (mode === 'local') hitStat('stt_localFinished');
+        else if (mode === 'local') {
+          hitStat('stt_localFinished');
+          if (window.BLPath) window.BLPath.result('stt_local', true); // two people, one device: one of them won
+        }
         else if (mode === 'online' && online.isHost) hitStat('stt_onlineFinished');
       }
     }
@@ -830,6 +833,10 @@
       if (window.BLBoard) {
         if (mode === 'solo') window.BLBoard.result($('#winBoard'), 'stt_' + soloDiff);
         else window.BLBoard.hide($('#winBoard'));
+      }
+      if (window.BLPath) {
+        if (mode === 'online') window.BLPath.result('stt_online', isLocalWinner(w), `${online.code}-${match.seq}`);
+        window.BLPath.finish($('#winPath'));
       }
 
       const btns = $('#winBtns');

@@ -641,6 +641,7 @@
     p.board = { occupied: Object.keys(g.occupied).map(Number), progress: Math.max(st.farthest || 0, g.progress), ref: B };
     hit('mm_aw' + aw.key);
     if (st.mode === 'solo') {
+      if (window.BLPath) BLPath.result('mm_solo', aw.tier >= 3);   // nobody to beat but the maze: "Feather Finger" or better wins
       if (B.kind === 'daily') {
         hit('mm_dailyFinished');
         var rec = recordDailyFinish(B.dateKey || st.dailyDate, g.total, g.results);
@@ -658,6 +659,7 @@
       }
     } else if (st.turn >= st.players.length - 1) {
       hit(B.kind === 'daily' ? 'mm_dailyPartyFinished' : 'mm_partyFinished');
+      if (window.BLPath) BLPath.result('mm_party', ranked().filter(function (o) { return o.rank === 1; }).length === 1);
     }
   }
   function afterTurn() {
@@ -802,6 +804,7 @@
     scr.setAttribute('data-tier', aw.tier); app.setAttribute('data-tier', aw.tier);
     scr.classList.remove('show', 'reveal');
     showBoard(st.shown);
+    if (window.BLPath) BLPath.finish($('#rPath'));      // before the screen is measured, so the board leaves room for it
     setScreen('results');
     void scr.offsetWidth; scr.classList.add('show');
     // the total counts up on this screen's clock; the award stamps in with the fanfare when it lands

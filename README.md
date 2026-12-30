@@ -5,24 +5,6 @@ Live at https://bestlifecards.com (bestlifecardgame.us forwards there)
 
 A plain static site (HTML, CSS and JavaScript). GitHub Pages serves this folder as is.
 
-## Christmas 2026
-
-All four title screens use the shared holiday layer in `js/christmas.js` and
-`christmas.css`. It runs in December 2026 by the visitor's local clock. From
-January 1, 2027, new page loads use the regular design automatically.
-
-- The **Christmas decorations** button in the Best Life footer remembers the
-  player's choice across all four games in the same browser.
-- Append `?theme=classic` or `?theme=christmas` to any title page to preview
-  a version without saving a preference. Only the footer button saves a choice.
-- The original site is tagged `classic-before-christmas-2026`. To turn off
-  the automatic theme early, set `inSeason` to `false` in `js/christmas.js`,
-  bump the script version on all four pages, and publish. The preview URLs
-  still work. To remove the whole feature, revert the Christmas commits on
-  main, preserving any subsequent unrelated work.
-- Run `npm ci` and `npx playwright install chromium` in `build/`, then
-  `node --test test/christmas.test.cjs` there to check the seasonal behavior.
-
 ## Files
 - `index.html`, `styles.css`: the page.
 - `js/art.js`: the 12 sets, all 48 Connecting Points, icons and card builders.
@@ -31,6 +13,7 @@ January 1, 2027, new page loads use the regular design automatically.
 - `js/engine.js`: the rules used for online games (pure functions, no page code).
 - `js/stats.js`, `stats.html`: anonymous counts (visits, games played).
 - `js/leaderboard.js`: the leaderboards and optional username sign-in, shared by all four games.
+- `js/progress.js`, `progress.css`: the Best Life board (points, medals, streaks), shared by all four games.
 - `js/config.js`: the Firebase web config. These values are public by design; the browser key is
   restricted to this site's addresses in Google Cloud, and `database.rules.json` protects the data.
 
@@ -63,6 +46,17 @@ Same-phone two-player, online play, and practice against the computer.
   totals or adding games faster than they could be played, but can't prove a game really happened.
 - `?fast` and `?test` games never count.
 - `node --test test/leaderboard.test.cjs` in `build/` checks the parts that work without Firebase.
+
+## The Best Life board
+- 48 spaces, one per card in the deck. A win in any game is 1 point and 1 space; each day visited adds 1, and
+  every seventh day in a row adds 3 more. Bronze 12, Silver 24, Gold 36, Hall of Fame 48, then another lap.
+- What counts as a win: beating a computer opponent or an online player; finishing a same-device game that has
+  a winner; the "Feather Finger" award or better in solo Master Maze. Ties and losses only count as played.
+- Points are never stored. They are added up from the leaderboard records, this device's other results and the
+  days visited (`bl-path` in localStorage), so wins from before the board existed count too.
+- Signed-in players sync to `progress/<uid>`, which only they can read. Until that rule is published, wins
+  against the computer still follow the account and everything else stays on the device.
+- `node --test test/progress.test.cjs` in `build/` checks it, including two devices on one account.
 
 ## Firebase
 - Project `best-life-card-game`: Realtime Database plus anonymous and email/password sign-in.
