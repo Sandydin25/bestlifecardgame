@@ -39,57 +39,17 @@
   document.fonts && document.fonts.ready.then(settlePill);
   addEventListener('resize', settlePill);
   if (window.ResizeObserver) new ResizeObserver(settlePill).observe(swBL); // the tab changes width when its font arrives
-  let ogGoing = false, ogTimers = [];
-  const goOtherGame = (e) => {
-    const aOG = e.target.closest('a[href="onguard/"]');
-    const aSTT = e.target.closest('a[href="stactactoe/"]');
-    const aMM = e.target.closest('a[href="mastermaze/"]');
-    const a = aOG || aSTT || aMM;
-    if (!a || e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+  // the pill slides over, taking on the next game's look, while js/travel.js covers the page
+  document.addEventListener('click', (e) => {
+    const a = e.target.closest('a[href="onguard/"], a[href="stactactoe/"], a[href="mastermaze/"]');
+    if (!a || !window.BLTravel || e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     e.preventDefault();
-    if (ogGoing) return;
-    ogGoing = true;
     setSheet(false);
-    const fromSwitch = sw.contains(a) && sw.classList.contains('has-og');
-    if (aOG) {
-      if (fromSwitch) { sw.classList.add('go', 'go-og'); placePill(swOG); }
-      if (document.fonts) document.fonts.load("italic 900 80px 'OG Barlow Condensed'").catch(() => {});
-      try { sessionStorage.setItem('og-from', 'bestlife'); } catch (err) {}
-      ogTimers.push(setTimeout(() => {
-        const w = BL.el('div', 'og-wipe', '<i class="r"><b>ON</b></i><i class="b"><b>GUARD</b></i>');
-        w.setAttribute('aria-hidden', 'true');
-        document.body.append(w);
-        ogTimers.push(setTimeout(() => { location.href = a.href; }, 520));
-      }, fromSwitch ? 380 : 0));
-    } else if (aMM) {
-      if (fromSwitch) { sw.classList.add('go', 'go-mm'); placePill(swMM); }
-      if (document.fonts) document.fonts.load("900 80px 'MM Unbounded'").catch(() => {});
-      try { sessionStorage.setItem('mm-from', 'bestlife'); } catch (err) {}
-      ogTimers.push(setTimeout(() => {
-        const w = BL.el('div', 'mm-wipe', '<b>MASTER</b><b>MAZE</b>');
-        w.setAttribute('aria-hidden', 'true');
-        document.body.append(w);
-        ogTimers.push(setTimeout(() => { location.href = a.href; }, 520));
-      }, fromSwitch ? 380 : 0));
-    } else {
-      if (fromSwitch) { sw.classList.add('go', 'go-stt'); placePill(swSTT); }
-      try { sessionStorage.setItem('stt-from', 'bestlife'); } catch (err) {}
-      ogTimers.push(setTimeout(() => {
-        const w = BL.el('div', 'stt-wipe', '<div class="sc-grid"><span>S</span><span>T</span><span>A</span><span>C</span><span></span><span>T</span><span>A</span><span>C</span><span></span><span>T</span><span>O</span><span>E</span></div>');
-        w.setAttribute('aria-hidden', 'true');
-        document.body.append(w);
-        ogTimers.push(setTimeout(() => { location.href = a.href; }, 520));
-      }, fromSwitch ? 380 : 0));
-    }
-  };
-  document.addEventListener('click', goOtherGame);
-  addEventListener('pagehide', () => { ogTimers.forEach(clearTimeout); ogTimers = []; });
-  addEventListener('pageshow', (e) => { if (e.persisted) { ogTimers.forEach(clearTimeout); ogTimers = []; ogGoing = false; document.querySelectorAll('.og-wipe,.stt-wipe,.mm-wipe').forEach((w) => w.remove()); sw.classList.remove('go', 'go-og', 'go-stt', 'go-mm'); settlePill(); } });
-  // warm up On Guard's display face as soon as someone points at the tab, so its wipe text never swaps font mid-slide
-  if (swOG) swOG.addEventListener('pointerenter', () => document.fonts && document.fonts.load("italic 900 80px 'OG Barlow Condensed'").catch(() => {}), { once: true });
-  if (swMM) swMM.addEventListener('pointerenter', () => document.fonts && document.fonts.load("900 80px 'MM Unbounded'").catch(() => {}), { once: true });
-  // coming back from On Guard: drop the cover class once its slide-out is done
-  if (document.documentElement.classList.contains('from-og')) setTimeout(() => document.documentElement.classList.remove('from-og'), 1300);
+    const to = { 'onguard/': ['go-og', swOG], 'stactactoe/': ['go-stt', swSTT], 'mastermaze/': ['go-mm', swMM] }[a.getAttribute('href')];
+    if (sw.classList.contains('has-og')) { sw.classList.add('go', to[0]); placePill(to[1]); }
+    window.BLTravel.go(a.href);
+  });
+  addEventListener('bl-travel-clear', () => { sw.classList.remove('go', 'go-og', 'go-stt', 'go-mm'); settlePill(); });
 
   // phones: a Menu button opens a sheet with every section
   const navBtn = $('#navMenu'), sheet = $('#navSheet');

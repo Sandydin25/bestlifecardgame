@@ -2909,83 +2909,19 @@
     placePill(swOG);
     if (!sw.classList.contains('ready')) requestAnimationFrame(() => sw.classList.add('ready'));
   }
-  let navTimers = [];
-  if (swSTT) swSTT.addEventListener('pointerenter', () => document.fonts && document.fonts.load("400 44px 'Archivo Black'").catch(() => {}), { once: true });
-  swBL.addEventListener('click', (e) => {
-    if (e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-    e.preventDefault();
-    if (sw.classList.contains('go')) return;
-    sw.classList.add('ready', 'go', 'go-bl');
-    placePill(swBL);
-    Snd.play('swish');
-    try { sessionStorage.setItem('bl-from', 'onguard'); sessionStorage.removeItem('og-from'); } catch (err) {}
-    navTimers.push(setTimeout(() => {
-      const w = document.createElement('div');
-      w.className = 'bl-wipe'; w.setAttribute('aria-hidden', 'true');
-      w.innerHTML = '<i class="w y"></i><i class="w n"><b>BEST LIFE</b></i>';
-      document.body.append(w);
-      navTimers.push(setTimeout(() => { location.href = swBL.href; }, 520));
-    }, 380));
-  });
-  if (swSTT) {
-    swSTT.addEventListener('click', (e) => {
-      if (e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+  for (const [tab, cls] of [[swBL, 'go-bl'], [swSTT, 'go-stt'], [swMM, 'go-mm']]) {
+    if (tab) tab.addEventListener('click', (e) => {
+      if (!window.BLTravel || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
       e.preventDefault();
       if (sw.classList.contains('go')) return;
-      sw.classList.add('ready', 'go', 'go-stt');
-      placePill(swSTT);
+      sw.classList.add('ready', 'go', cls);
+      placePill(tab);
       Snd.play('swish');
-      try { sessionStorage.setItem('stt-from', 'onguard'); sessionStorage.removeItem('og-from'); } catch (err) {}
-      navTimers.push(setTimeout(() => {
-        const w = document.createElement('div');
-        w.className = 'stt-wipe'; w.setAttribute('aria-hidden', 'true');
-        w.innerHTML = '<div class="sc-grid"><span>S</span><span>T</span><span>A</span><span>C</span><span></span><span>T</span><span>A</span><span>C</span><span></span><span>T</span><span>O</span><span>E</span></div>';
-        document.body.append(w);
-        navTimers.push(setTimeout(() => { location.href = swSTT.href; }, 520));
-      }, 380));
-    });
-  }
-  if (swMM) {
-    swMM.addEventListener('pointerenter', () => document.fonts && document.fonts.load("900 80px 'MM Unbounded'").catch(() => {}), { once: true });
-    swMM.addEventListener('click', (e) => {
-      if (e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-      e.preventDefault();
-      if (sw.classList.contains('go')) return;
-      sw.classList.add('ready', 'go', 'go-mm');
-      placePill(swMM);
-      Snd.play('swish');
-      if (document.fonts) document.fonts.load("900 80px 'MM Unbounded'").catch(() => {});
-      try { sessionStorage.setItem('mm-from', 'onguard'); sessionStorage.removeItem('og-from'); } catch (err) {}
-      navTimers.push(setTimeout(() => {
-        const w = document.createElement('div');
-        w.className = 'mm-wipe'; w.setAttribute('aria-hidden', 'true');
-        w.innerHTML = '<b>MASTER</b><b>MAZE</b>';
-        document.body.append(w);
-        navTimers.push(setTimeout(() => { location.href = swMM.href; }, 520));
-      }, 380));
+      window.BLTravel.go(tab.href);
     });
   }
   swOG.addEventListener('click', (e) => { e.preventDefault(); try { swOG.animate([{ transform: 'none' }, { transform: 'scale(1.06)' }, { transform: 'none' }], { duration: 300, easing: 'ease-out' }); } catch (err) {} });
-  window.addEventListener('pagehide', () => { navTimers.forEach(clearTimeout); navTimers = []; });
-  window.addEventListener('pageshow', (e) => {
-    if (!e.persisted) return;
-    navTimers.forEach(clearTimeout); navTimers = [];
-    $$('.bl-wipe,.stt-wipe,.mm-wipe').forEach((w) => w.remove());
-    sw.classList.remove('go', 'go-bl', 'go-stt', 'go-mm');
-    settleSwitch();
-  });
-  // arriving from Best Life: start covered by its red and blue halves, then slide them away
-  const cover = $('#ogCover');
-  if (document.documentElement.classList.contains('from-bl')) {
-    try { sessionStorage.removeItem('og-from'); } catch (e) {}
-    const go = () => {
-      cover.classList.add('out');
-      setTimeout(() => cover.remove(), 900);
-      setTimeout(() => document.documentElement.classList.remove('from-bl'), 2600); // later visits to the title skip the extra delay
-    };
-    const fontsIn = document.fonts && document.fonts.ready ? Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 300))]) : Promise.resolve();
-    fontsIn.then(() => requestAnimationFrame(() => setTimeout(go, 80)));
-  } else cover.remove();
+  window.addEventListener('bl-travel-clear', () => { sw.classList.remove('go', 'go-bl', 'go-stt', 'go-mm'); settleSwitch(); });
 
   /* ================================================================
      Boot

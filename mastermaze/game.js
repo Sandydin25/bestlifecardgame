@@ -1031,42 +1031,20 @@
     }
     window.addEventListener('resize', snap);
     if (window.ResizeObserver) new ResizeObserver(snap).observe(tabMM);
-    var navTimers = [];
-    function go(e, tab, cls, key, wipeCls, wipeHtml) {
-      if (e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-      e.preventDefault();
-      if (sw.classList.contains('go')) return;
-      sw.classList.add('ready', 'go', cls); placePill(tab); S.click();
-      try { sessionStorage.setItem(key, 'mastermaze'); } catch (err) {}
-      navTimers.push(setTimeout(function () {
-        var w = document.createElement('div'); w.className = wipeCls; w.setAttribute('aria-hidden', 'true'); w.innerHTML = wipeHtml; document.body.appendChild(w);
-        navTimers.push(setTimeout(function () { location.href = tab.href; }, 520));
-      }, 380));
-    }
-    // warm each wipe's display face on hover, so its big word never swaps font mid-slide
-    [[tabBL, "400 80px 'Anton'"], [tabOG, "italic 900 80px 'Barlow Condensed'"], [tabSTT, "400 44px 'Archivo Black'"]].forEach(function (t) {
-      t[0].addEventListener('pointerenter', function () { if (document.fonts) document.fonts.load(t[1]).catch(function () {}); }, { once: true });
+    [[tabBL, 'go-bl'], [tabOG, 'go-og'], [tabSTT, 'go-stt']].forEach(function (t) {
+      t[0].addEventListener('click', function (e) {
+        if (!window.BLTravel || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+        e.preventDefault();
+        if (sw.classList.contains('go')) return;
+        sw.classList.add('ready', 'go', t[1]); placePill(t[0]); S.click();
+        window.BLTravel.go(t[0].href);
+      });
     });
-    tabBL.addEventListener('click', function (e) { go(e, tabBL, 'go-bl', 'bl-from', 'bl-wipe', '<i class="w y"></i><i class="w n"><b>BEST LIFE</b></i>'); });
-    tabOG.addEventListener('click', function (e) { go(e, tabOG, 'go-og', 'og-from', 'og-wipe', '<i class="r"><b>ON</b></i><i class="b"><b>GUARD</b></i>'); });
-    tabSTT.addEventListener('click', function (e) { go(e, tabSTT, 'go-stt', 'stt-from', 'stt-wipe', '<div class="sc-grid"><span>S</span><span>T</span><span>A</span><span>C</span><span></span><span>T</span><span>A</span><span>C</span><span></span><span>T</span><span>O</span><span>E</span></div>'); });
     tabMM.addEventListener('click', function (e) {
       e.preventDefault(); S.click();
       try { tabMM.animate([{ transform: 'none' }, { transform: 'scale(1.06)' }, { transform: 'none' }], { duration: 260, easing: 'ease-out' }); } catch (err) {}
     });
-    window.addEventListener('pagehide', function () { navTimers.forEach(clearTimeout); navTimers = []; });
-    window.addEventListener('pageshow', function (e) {
-      if (!e.persisted) return;
-      navTimers.forEach(clearTimeout); navTimers = [];
-      $$('.bl-wipe,.og-wipe,.stt-wipe').forEach(function (w) { w.remove(); });
-      sw.classList.remove('go', 'go-bl', 'go-og', 'go-stt'); settle();
-    });
-    var cover = $('#mmCover');
-    if (cover) {
-      if (document.documentElement.classList.contains('from-other')) {
-        requestAnimationFrame(function () { setTimeout(function () { cover.classList.add('out'); setTimeout(function () { cover.remove(); document.documentElement.classList.remove('from-other'); }, 600); }, 70); });
-      } else cover.remove();
-    }
+    window.addEventListener('bl-travel-clear', function () { sw.classList.remove('go', 'go-bl', 'go-og', 'go-stt'); settle(); });
   })();
 
   /* ------------------------------------------------------------ frame loop */

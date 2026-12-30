@@ -13,6 +13,8 @@ A plain static site (HTML, CSS and JavaScript). GitHub Pages serves this folder 
 - `js/engine.js`: the rules used for online games (pure functions, no page code).
 - `js/stats.js`, `stats.html`: anonymous counts (visits, games played).
 - `js/leaderboard.js`: the leaderboards and optional username sign-in, shared by all four games.
+- `js/travel.js`: the change from one game to the next: a cover in the next game's style that turns into its title.
+  Loaded in `<head>` on all four pages; keep its `?v=` the same everywhere so it comes from the cache.
 - `js/faces.js`: Smiley, Sam, Rosie, Max, Lou and the computer opponents, all on one spring-driven rig (`<bl-face>`).
 - `js/progress.js`, `progress.css`: the Best Life board (points, medals, streaks), shared by all four games.
 - `js/config.js`: the Firebase web config. These values are public by design; the browser key is

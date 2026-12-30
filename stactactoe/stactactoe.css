@@ -34,7 +34,6 @@
   --d0:0s;
   --sat:env(safe-area-inset-top,0px); --sar:env(safe-area-inset-right,0px); --sab:env(safe-area-inset-bottom,0px); --sal:env(safe-area-inset-left,0px);
 }
-html.from-other{--d0:.42s}
 .app[data-turn="y"]{--turn:var(--yellow)}
 
 *{box-sizing:border-box}
@@ -124,29 +123,6 @@ h1,h2,p,figure,dl,dd{margin:0}
 .game-switch.go-og .gs-pill::after{opacity:1}
 .game-switch.go-og .gs-og b{color:#fff;transition-delay:.18s}
 .game-switch.go-og .gs-stt{color:var(--ink-2)}
-
-/* wipes between the 3 games (pure-CSS safety auto-clear so arrival cover can never stick if JS fails) */
-.stt-cover{display:none;position:fixed;inset:0;z-index:1000;pointer-events:none;background:var(--ground);place-items:center}
-html.from-other .stt-cover{display:grid;animation:stt-out .52s 1.3s var(--inout) forwards}
-.stt-cover.out{animation:stt-out .52s 0s var(--inout) forwards !important}
-@keyframes stt-out{to{transform:translateY(-102%)}}
-.sc-grid{display:grid;grid-template-columns:repeat(4,clamp(42px,11vw,78px));grid-template-rows:repeat(3,clamp(42px,11vw,78px));border:2px solid var(--ink)}
-.sc-grid span{display:grid;place-items:center;font:400 clamp(22px,6vw,44px)/1 var(--disp);color:var(--ink);border-right:2px solid var(--ink);border-bottom:2px solid var(--ink)}
-.sc-grid span:nth-child(4n){border-right:0}
-.sc-grid span:nth-child(n+9){border-bottom:0}
-.sc-grid span:first-child{color:var(--orange)}
-.sc-grid span:nth-child(6),.sc-grid span:nth-child(7),.sc-grid span:nth-child(8){color:var(--yellow)}
-.bl-wipe,.og-wipe{position:fixed;inset:0;z-index:1000;pointer-events:none;overflow:hidden}
-.bl-wipe .w{position:absolute;inset:0 -18vw;display:grid;place-items:center;font-style:normal}
-.bl-wipe .y{background:var(--bl-yellow);clip-path:polygon(12% 0,100% 0,88% 100%,0 100%);animation:bl-in .46s var(--inout) both}
-.bl-wipe .n{background:var(--bl-indigo);clip-path:polygon(12% 0,100% 0,88% 100%,0 100%);animation:bl-in .46s .08s var(--inout) both}
-.bl-wipe .n b{font:400 clamp(60px,15vw,170px)/1 'Anton','Impact',var(--cond);color:var(--bl-yellow);letter-spacing:.01em;transform:skewX(-9deg)}
-@keyframes bl-in{from{transform:translateX(100%)}}
-.og-wipe i{position:absolute;left:0;width:100%;height:50.5%;display:grid;place-items:center;font:italic 900 clamp(76px,19vw,210px)/1 var(--cond);color:#fff;text-transform:uppercase;letter-spacing:-.01em}
-.og-wipe .r{top:0;background:var(--og-red);clip-path:polygon(0 0,88% 0,100% 50%,88% 100%,0 100%);animation:og-in-l .52s var(--inout) both}
-.og-wipe .b{bottom:0;background:var(--og-blue);clip-path:polygon(12% 0,100% 0,100% 100%,12% 100%,0 50%);animation:og-in-r .52s .06s var(--inout) both}
-@keyframes og-in-l{from{transform:translateX(-105%)}}
-@keyframes og-in-r{from{transform:translateX(105%)}}
 
 .icon-btn{width:44px;height:41px;display:grid;place-items:center;color:var(--ink);flex:none}
 .icon-btn svg{width:20px;height:20px}
@@ -588,13 +564,9 @@ html.from-other .stt-cover{display:grid;animation:stt-out .52s 1.3s var(--inout)
 .game-switch.go-mm .gs-pill{background:#e2651e;box-shadow:0 2px 0 #7a2e0b}
 .game-switch.go-mm .gs-mm{color:#0b0b0c;transition-delay:.18s}
 .game-switch.go-mm .gs-stt{color:var(--ink-2)}
-.mm-wipe{position:fixed;inset:0;z-index:1000;pointer-events:none;background:#e2651e;display:grid;place-items:center;align-content:center;gap:.04em;
-  font:900 clamp(40px,13vw,120px)/.94 'MM Unbounded','Archivo Black',sans-serif;color:#0b0b0c;text-align:center;text-transform:uppercase;animation:mm-in .48s var(--inout) both}
-.mm-wipe b{display:block}
-@keyframes mm-in{from{transform:translateY(104%)}}
 @media (max-width:480px){.gs-mm{min-width:60px;font-size:14px;gap:4px}.gs-mm .m-ball{width:8px;height:8px}}
 @media (max-width:359px){.gs-mm{min-width:50px;font-size:12.5px}}
-@media (prefers-reduced-motion:reduce){.mm-wipe{animation:none}}
+
 
 /* the computer player, met in the level picker */
 .meet{display:flex;align-items:center;gap:14px;margin-top:10px}

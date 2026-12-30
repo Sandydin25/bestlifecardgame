@@ -681,8 +681,6 @@ html:has(#boxView[open]) { overflow: hidden; }
 .og-badge:active .og-on { transform: translateX(6px) scale(.97); }
 .og-badge:active .og-guard { transform: translateX(-6px) scale(.97); }
 .og-badge:focus-visible { outline-offset: 4px; }
-@keyframes og-nudge { 0%, 86%, 100% { transform: none; } 90% { transform: translateX(5px); } 94% { transform: translateX(-1px); } }
-@keyframes og-nudge2 { 0%, 86%, 100% { transform: none; } 90% { transform: translateX(-5px); } 94% { transform: translateX(1px); } }
 .og-badge.mini { height: 24px; margin: 0 8px 0 0; vertical-align: -6px; filter: none; }
 .og-badge.mini > span { font-size: 13px; animation: none !important; }
 .og-badge.mini .og-on { width: 34px; padding-right: 6px; }
@@ -692,18 +690,10 @@ html:has(#boxView[open]) { overflow: hidden; }
   .nav-menu { padding: 10px 12px; }
   .nav-menu .nm-label { display: none; }
 }
-/* the click: red and blue arrows sweep across the screen, then On Guard opens */
-.og-wipe { position: fixed; inset: 0; z-index: 1000; pointer-events: none; overflow: hidden; }
 /* the same face On Guard's arrival cover uses, so the hand-off between the two pages is seamless */
 @font-face { font-family: 'OG Barlow Condensed'; font-style: italic; font-weight: 900; font-display: swap; src: url(onguard/fonts/BarlowCondensed-900i.woff2) format('woff2'); }
 @font-face { font-family: 'MM Unbounded'; font-style: normal; font-weight: 200 900; font-display: swap; src: url(mastermaze/fonts/Unbounded-var.woff2) format('woff2'); }
 @font-face { font-family: 'STT Barlow Condensed'; font-style: normal; font-weight: 700; font-display: swap; src: url(onguard/fonts/BarlowCondensed-700.woff2) format('woff2'); }
-.og-wipe i { position: absolute; left: 0; width: 100%; height: 50.5%; display: grid; place-items: center; font: italic 900 clamp(76px, 19vw, 210px)/1 'OG Barlow Condensed', var(--display); color: #fff; text-transform: uppercase; letter-spacing: -.01em; }
-.og-wipe i b { font-weight: 900; }
-.og-wipe .r { top: 0; background: #ff2a3d; clip-path: polygon(0 0, 88% 0, 100% 50%, 88% 100%, 0 100%); animation: og-in-l .55s cubic-bezier(.7,0,.2,1) both; }
-.og-wipe .b { bottom: 0; background: #1f6bff; clip-path: polygon(12% 0, 100% 0, 100% 100%, 12% 100%, 0 50%); animation: og-in-r .55s .06s cubic-bezier(.7,0,.2,1) both; }
-@keyframes og-in-l { from { transform: translateX(-105%); } }
-@keyframes og-in-r { from { transform: translateX(105%); } }
 @media (prefers-reduced-motion: reduce) { .og-badge > span { animation: none !important; } }
 
 /* ---------- Best Life / On Guard tab switch (left of the nav) ---------- */
@@ -768,8 +758,6 @@ html:has(#boxView[open]) { overflow: hidden; }
 .sheet-mm { display: flex !important; align-items: center; gap: 8px; }
 .mm-badge.mini { display: inline-flex; align-items: center; justify-content: center; min-width: 84px; gap: 5px; height: 24px; padding: 0 8px; border-radius: 4px; background: #e2651e; color: #0b0b0c; font: 700 12px/1 var(--cond); letter-spacing: .08em; flex: none; }
 .mm-badge.mini b { width: 8px; height: 8px; }
-.mm-wipe { position: fixed; inset: 0; z-index: 1000; pointer-events: none; background: #e2651e; display: grid; place-items: center; align-content: center; gap: .04em; font: 900 clamp(40px, 13vw, 120px)/.94 'MM Unbounded', 'Archivo Black', var(--display); color: #0b0b0c; text-align: center; text-transform: uppercase; animation: stt-in .48s cubic-bezier(.75,0,.2,1) both; }
-.mm-wipe b { display: block; }
 
 /* Stac-Tac-Toe mobile sheet item & wipe transition */
 .sheet-stt { display: flex !important; align-items: center; gap: 8px; }
@@ -777,14 +765,6 @@ html:has(#boxView[open]) { overflow: hidden; }
 .stt-badge.mini b { display: block; width: 6px; height: 6px; border-radius: 50%; }
 .stt-badge.mini .sy { background: #ffdc14; }
 .stt-badge.mini .so { background: #ff5a0a; }
-.stt-wipe { position: fixed; inset: 0; z-index: 1000; pointer-events: none; background: #121316; display: grid; place-items: center; animation: stt-in .48s cubic-bezier(.75,0,.2,1) both; }
-.stt-wipe .sc-grid { display: grid; grid-template-columns: repeat(4, clamp(42px, 11vw, 78px)); grid-template-rows: repeat(3, clamp(42px, 11vw, 78px)); border: 2px solid #f2eee4; }
-.stt-wipe .sc-grid span { display: grid; place-items: center; font: 400 clamp(22px, 6vw, 44px)/1 var(--block); color: #f2eee4; border-right: 2px solid #f2eee4; border-bottom: 2px solid #f2eee4; }
-.stt-wipe .sc-grid span:nth-child(4n) { border-right: 0; }
-.stt-wipe .sc-grid span:nth-child(n + 9) { border-bottom: 0; }
-.stt-wipe .sc-grid span:first-child { color: #ff5a0a; }
-.stt-wipe .sc-grid span:nth-child(6), .stt-wipe .sc-grid span:nth-child(7), .stt-wipe .sc-grid span:nth-child(8) { color: #ffdc14; }
-@keyframes stt-in { from { transform: translateY(104%); } }
 
 @media (max-width: 480px) {
   .has-og .gs-tab { height: 32px; padding: 0 9px; font-size: 15px; }
@@ -804,15 +784,6 @@ html:has(#boxView[open]) { overflow: hidden; }
   .has-og .gs-stt { min-width: 52px; font-size: 12.5px; }
   .has-og .gs-mm { min-width: 50px; font-size: 12.5px; }
 }
-
-/* coming back from On Guard or Stac-Tac-Toe: full-bleed slanted yellow + indigo cover slides away cleanly */
-.bl-cover { display: none; }
-html.from-og .bl-cover { display: block; position: fixed; inset: 0; z-index: 1000; pointer-events: none; overflow: hidden; }
-.bl-cover i { position: absolute; inset: 0 -18vw; display: grid; place-items: center; clip-path: polygon(12% 0, 100% 0, 88% 100%, 0 100%); }
-.bl-cover .y { background: var(--yellow); animation: bl-out .6s .3s cubic-bezier(.75,0,.2,1) forwards; }
-.bl-cover .n { background: var(--indigo); animation: bl-out .6s .22s cubic-bezier(.75,0,.2,1) forwards; }
-.bl-cover .n b { font: 400 clamp(60px, 15vw, 170px)/1 var(--display); color: var(--yellow); letter-spacing: .01em; transform: skewX(-9deg); }
-@keyframes bl-out { to { transform: translateX(-100%); } }
 
 /* ================================================================== */
 /*  HOW TO PLAY on phones and tablets: list with inline ask scene        */
@@ -1481,4 +1452,4 @@ html.doc-hidden .smiley-deal * { animation-play-state: paused !important; }
 /* with 4 games in the switch, small phones keep the switch + Menu (Play a Round lives in the Menu and right below in the hero) */
 @media (max-width: 420px), (min-width: 481px) and (max-width: 544px) { .nav-links { display: none; } }
 
-@media (prefers-reduced-motion: reduce) { .mm-wipe { animation: none; } }
+
