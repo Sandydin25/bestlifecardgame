@@ -414,7 +414,7 @@
   const HOME = document.currentScript ? new URL('.', document.currentScript.src).href : '';
   const load3D = () => (solidFile = solidFile || new Promise((ok) => {
     const tag = document.createElement('script');
-    tag.src = `${HOME}board3d.js?v=6`;
+    tag.src = `${HOME}board3d.js?v=7`;
     tag.onload = () => ok(window.BLBoard3D || null);
     tag.onerror = () => { solidFile = null; tag.remove(); ok(null); };
     document.head.append(tag);
@@ -575,18 +575,22 @@
     el.style.transformOrigin = move.o || '0 2px';
     el.animate(move.k, { duration: move.ms, easing: 'ease-in-out' });
   }
-  let lively = 0;
+  /* At rest the board itself is a still picture, which costs nothing. The characters carry it, and every few
+     seconds one of the finished pictures shows off. */
+  let lively = 0, quiet = 0;
   function enliven() {
     clearTimeout(lively);
     if (!dlg.open || still()) return;
     lively = setTimeout(() => {
-      if (!document.hidden) {
-        const done = V ? V.built() : [];
-        if (cast) { if (Math.random() < 0.5) cast.watch(); else if (cast.pals.length && Math.random() < 0.5) { const f = pick(cast.pals).face; if (f.react) f.react(pick(['wink', 'happy', 'surprised', 'gg']), 1200); } }
-        if (done.length) V.perform(pick(done));
+      if (!document.hidden && V && cast && !walking) {
+        const done = V.built(), f = me(), r = Math.random();
+        if (++quiet >= 3 && done.length) { quiet = 0; V.perform(pick(done)); }
+        else if (r < 0.4) cast.watch();
+        else if (r < 0.7 && cast.pals.length) { const p = pick(cast.pals).face; if (p.react) p.react(pick(['wink', 'happy', 'surprised', 'gg']), 1200); }
+        else if (f) f.react(pick(['wink', 'happy']), 1000);
       }
       enliven();
-    }, 700 + Math.random() * 900);
+    }, 1300 + Math.random() * 1200);
   }
 
   function confetti(host) {

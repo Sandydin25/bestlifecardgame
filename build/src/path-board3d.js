@@ -94,7 +94,9 @@ const SHEET = new PlaneGeometry(1, 1);
 const CARD_ON = new Color('#eadfc6'), CARD_OFF = new Color('#4346b4');
 function standee(size) {
   const g = new Group(), front = new MeshStandardMaterial({ alphaTest: 0.5, alphaToCoverage: true, roughness: 0.5, envMapIntensity: 0.6 }), core = new MeshStandardMaterial({ alphaTest: 0.5, alphaToCoverage: true, roughness: 0.8, color: CARD_OFF, side: DoubleSide });
-  for (let i = 0; i < LAYERS; i++) { const m = mesh(SHEET, core, 0, size / 2, -THICK * (i + 1) / LAYERS); m.scale.setScalar(size); m.castShadow = i % 4 === 0; g.add(m); }
+  const stack = new InstancedMesh(SHEET, core, LAYERS), q = new Object3D(); // all the sheets in one go
+  for (let i = 0; i < LAYERS; i++) { q.position.set(0, size / 2, -THICK * (i + 1) / LAYERS); q.scale.setScalar(size); q.updateMatrix(); stack.setMatrixAt(i, q.matrix); }
+  stack.castShadow = stack.receiveShadow = true; stack.frustumCulled = false; g.add(stack);
   const f = mesh(SHEET, front, 0, size / 2, 0.004); f.scale.setScalar(size); f.castShadow = false; g.add(f);
   const back = mesh(SHEET, front, 0, size / 2, -THICK - 0.004); back.scale.setScalar(size); back.rotation.y = Math.PI; back.castShadow = false; g.add(back);
   g.visible = false;
@@ -320,6 +322,8 @@ export async function create({ sets, icon, width, most = 0, reduced = false, bud
   const words = (text, size, color, w, h, font = 'Anton, Impact, sans-serif') => drawn(w, h, (c) => { c.fillStyle = color; c.font = `400 ${size}px ${font}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(text, w / 2, h / 2 + size * 0.05); });
 
   /* the twelve sets' pictures */
+  const PIP_ON = new Color('#ffd91c'), PIP_OFF = new Color('#23226e'), spot3 = new Object3D(), pips = new InstancedMesh(new SphereGeometry(0.07, 14, 10), paint('#ffffff'), 48); // one light per card, all twelve sets together
+  pips.frustumCulled = false; world.add(pips);
   const hits = [], SIZE = wide ? 1.72 : 1.6;
   const sites = P.sites.map((s, k) => {
     const set = sets[k], g = new Group(), model = new Group(), card = standee(SIZE);
@@ -328,12 +332,12 @@ export async function create({ sets, icon, width, most = 0, reduced = false, bud
     const stand = new Group(); stand.position.y = 0.2; stand.add(model);
     const baseOn = gloss(set.bg, { roughness: 0.35, envMapIntensity: 0.5 }), baseOff = plain[set.id], base = rod(0.74, 0.8, 0.14, baseOff, 0, 0.13, 0, 56), rimOn = metal('#ffc52e'), rimOff = gloss('#8f8ff2', { roughness: 0.5, clearcoat: 0.2 }), rim = rod(0.86, 0.9, 0.08, rimOff, 0, 0.04, 0, 56);
     g.add(rim, base, stand);
-    const pips = [0, 1, 2, 3].map((i) => { const a = Math.PI * (0.5 + (i - 1.5) * 0.16), p = ball(0.07, paint('#23226e'), Math.cos(a) * -0.62, 0.2, Math.sin(a) * 0.62, 16); g.add(p); return p; });
+    for (let i = 0; i < 4; i++) { const a = Math.PI * (0.5 + (i - 1.5) * 0.16); spot3.position.set(s.x + Math.cos(a) * -0.62, s.y + 0.2, s.z + Math.sin(a) * 0.62); spot3.updateMatrix(); pips.setMatrixAt(k * 4 + i, spot3.matrix); pips.setColorAt(k * 4 + i, PIP_OFF); }
     const sign = mesh(new PlaneGeometry(1.5, 0.3), new MeshBasicMaterial({ transparent: true, depthWrite: false }), 0, 0.0, 1.02);
     sign.castShadow = sign.receiveShadow = false;
     const hit = mesh(new CylinderGeometry(0.9, 0.9, 2, 12), new MeshBasicMaterial({ visible: false }), 0, 0.9, 0); hit.castShadow = false; hit.userData.k = k; g.add(hit); hits.push(hit);
     world.add(g);
-    return { g, stand, model, card, base, baseOn, baseOff, rim, rimOn, rimOff, pips, sign, icon: set.icon, set, size: 1, built: null, some: -1, act: null, pop: null, aside: 0 };
+    return { g, stand, model, card, base, baseOn, baseOff, rim, rimOn, rimOff, sign, icon: set.icon, set, size: 1, built: null, some: -1, act: null, pop: null, aside: 0 };
   });
 
   for (let k = 0; k < sites.length; k++) {
@@ -421,19 +425,20 @@ export async function create({ sets, icon, width, most = 0, reduced = false, bud
     const key = `${Math.floor(width)} ${most} ${window.devicePixelRatio}`;
     if (key === fitted) return H;
     fitted = key;
-    fit(width);
-    if (most && H > most) fit(width * Math.max(0.72, most / H));
+    // the picture always fills the panel, so nothing is cut off when the camera moves in; the board fits inside it
+    fit(width, 0, 0);
+    if (most) fit(width, H > most ? width * (1 - Math.max(0.72, most / H)) / 2 : 0, most);
     return H;
   }
-  function fit(width) {
+  function fit(width, side, least) {
     W = Math.max(200, Math.floor(width));
     focal = W * 2.5;
     H = Math.round(W * 1.5);
     aim.set(0, P.rows * STEP * 0.45, midZ - 0.2);
     const spread = () => { camera.clearViewOffset(); camera.aspect = W / H; camera.fov = (2 * Math.atan(H / 2 / focal) * 180) / Math.PI; camera.updateProjectionMatrix(); look(); camera.updateMatrixWorld(); return box.map((b) => toPx(...b)); };
     let lo = 8, hi = 160;
-    for (let i = 0; i < 24; i++) { dist = (lo + hi) / 2; const xs = spread().map((p) => p[0]); const pad = Math.max(6, W * 0.018); if (Math.max(...xs) > W - pad || Math.min(...xs) < pad) lo = dist; else hi = dist; }
-    const ys = spread().map((p) => p[1]), top = Math.min(...ys) - 14, tall = Math.ceil(Math.max(...ys) - top + 20);
+    for (let i = 0; i < 24; i++) { dist = (lo + hi) / 2; const xs = spread().map((p) => p[0]); const pad = Math.max(6, W * 0.018) + side; if (Math.max(...xs) > W - pad || Math.min(...xs) < pad) lo = dist; else hi = dist; }
+    const ys = spread().map((p) => p[1]), high = Math.min(...ys) - 14, need = Math.ceil(Math.max(...ys) - high + 20), tall = Math.max(need, Math.floor(least)), top = high - (tall - need) / 2;
     full = H; crop = top; H = tall; mid.set = false;
     camera.setViewOffset(W, full, 0, crop, W, H);
     renderer.setPixelRatio(sharp = Math.min(window.devicePixelRatio || 1, 2));
@@ -461,7 +466,7 @@ export async function create({ sets, icon, width, most = 0, reduced = false, bud
   }
   function build(k, have, soft) {
     const s = sites[k], done = have === 4;
-    if (s.some !== have) { s.some = have; s.pips.forEach((p, i) => { p.material.color.set(i < have ? '#ffd91c' : '#23226e'); p.material.emissive.set(i < have ? '#a86a00' : '#000000'); }); }
+    if (s.some !== have) { s.some = have; for (let i = 0; i < 4; i++) pips.setColorAt(k * 4 + i, i < have ? PIP_ON : PIP_OFF); pips.instanceColor.needsUpdate = true; }
     if (s.built === done) return;
     s.built = done;
     if (s.card.art) s.card.front.map = done ? s.card.art : s.card.dim; s.card.core.color.copy(done ? CARD_ON : CARD_OFF);
@@ -510,10 +515,10 @@ export async function create({ sets, icon, width, most = 0, reduced = false, bud
     apple: [1.2, (m, t) => { m.rotation.z = wave(t, 2) * 0.32; }], bell: [1.7, (m, t) => { m.rotation.z = wave(t, 3.5) * 0.4; }], hugface: [1.4, (m, t) => { m.rotation.z = wave(t, 1.5) * 0.2; m.scale.setScalar(1 + Math.sin(t * Math.PI) * 0.1); }],
     heart: [1.2, (m, t) => { m.scale.setScalar(1 + Math.max(0, Math.sin(t * TAU * 2)) * 0.2 * (1 - t * 0.6)); }], bolt: [0.9, (m, t) => { m.position.y = Math.abs(Math.sin(t * TAU)) * 0.34 * (1 - t); m.rotation.z = wave(t, 3) * 0.2; }],
   };
-  function perform(k) { const s = sites[k]; if (!s || !s.built || s.act != null || reduced) return; s.act = 0; wake(2200); }
+  function perform(k) { const s = sites[k]; if (!s || !s.built || s.act != null || reduced) return; s.act = 0; wake(100); }
 
   /* ------------------------------------------------------------ frames, only while something is moving */
-  let raf = 0, until = 0, last = 0, live = false, slow = 0;
+  let raf = 0, until = 0, last = 0, live = false, slow = 0, odd = false;
   function wake(ms) { if (!live) return; until = Math.max(until, performance.now() + ms); if (!raf && !dead) { last = 0; raf = requestAnimationFrame(frame); } }
   const o = new Object3D();
   function frame(now) {
@@ -549,7 +554,8 @@ export async function create({ sets, icon, width, most = 0, reduced = false, bud
     bits.forEach((b, i) => { o.position.set(b.x, b.y, b.z); o.scale.setScalar((1 - b.t) * 1.3); o.rotation.set(b.t * 6, b.t * 4, 0); o.updateMatrix(); sparks.setMatrixAt(i, o.matrix); sparks.setColorAt(i, b.c); });
     if (bits.length) { busy = true; sparks.instanceMatrix.needsUpdate = true; if (sparks.instanceColor) sparks.instanceColor.needsUpdate = true; }
     look(); zoom(dt); camera.updateMatrixWorld();
-    if (shade) { renderer.shadowMap.needsUpdate = true; shade = false; } // the shadows only change when something on the board moves
+    // the shadows only change when something on the board moves, and every other frame is plenty while it does
+    if (shade && (odd = !odd || !busy)) { renderer.shadowMap.needsUpdate = true; shade = false; }
     renderer.render(scene, camera);
     if (api.onframe) api.onframe();
     if (busy) raf = requestAnimationFrame(frame); else last = 0;
