@@ -44,28 +44,11 @@
     const a = e.target.closest('a[href="onguard/"], a[href="stactactoe/"], a[href="mastermaze/"]');
     if (!a || !window.BLTravel || e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     e.preventDefault();
-    setSheet(false);
     const to = { 'onguard/': ['go-og', swOG], 'stactactoe/': ['go-stt', swSTT], 'mastermaze/': ['go-mm', swMM] }[a.getAttribute('href')];
     if (sw.classList.contains('has-og')) { sw.classList.add('go', to[0]); placePill(to[1]); }
     window.BLTravel.go(a.href);
   });
   addEventListener('bl-travel-clear', () => { sw.classList.remove('go', 'go-og', 'go-stt', 'go-mm'); settlePill(); });
-
-  // phones: a Menu button opens a sheet with every section
-  const navBtn = $('#navMenu'), sheet = $('#navSheet');
-  const setSheet = (open) => { sheet.hidden = !open; navBtn.setAttribute('aria-expanded', String(open)); };
-  navBtn.addEventListener('click', () => {
-    setSheet(sheet.hidden);
-    if (!sheet.hidden) sheet.querySelector('a').focus({ preventScroll: true });
-  });
-  sheet.addEventListener('click', (e) => {
-    const a = e.target.closest('a');
-    if (!a) return;
-    setSheet(false);
-  });
-  document.addEventListener('click', (e) => { if (!sheet.hidden && !sheet.contains(e.target) && !navBtn.contains(e.target)) setSheet(false); });
-  addEventListener('keydown', (e) => { if (e.key === 'Escape' && !sheet.hidden) { setSheet(false); navBtn.focus(); } });
-  addEventListener('resize', () => { if (!sheet.hidden && innerWidth > 920) setSheet(false); });
 
   /* ================================================================== */
   /*  REVEAL                                                            */

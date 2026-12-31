@@ -187,3 +187,16 @@ test('reaching a medal leaves Smiley standing on it, and the Hall of Fame says s
     assert.match(await page.locator('#homePath .blp-say').innerText(), new RegExp(sub));
   }
 });
+
+test('the top bar is just the games, with Play once you scroll', async (t) => {
+  const page = await device(t);
+  for (const width of [320, 390, 844, 1440]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.evaluate(() => { document.documentElement.style.scrollBehavior = 'auto'; scrollTo(0, 0); });
+    await page.waitForFunction(() => !document.querySelector('#nav').classList.contains('solid'));
+    assert.equal(await page.locator('#nav a:visible').count(), 4, `${width}`);
+    await page.evaluate(() => document.querySelector('#sets').scrollIntoView());
+    await page.locator('.nav-play').waitFor();
+    assert.ok(await page.evaluate(() => document.querySelector('.nav-play').getBoundingClientRect().right <= innerWidth && document.documentElement.scrollWidth <= innerWidth), `${width}`);
+  }
+});

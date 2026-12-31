@@ -161,35 +161,8 @@ button { font: inherit; color: inherit; cursor: pointer; }
   font: 400 26px/1 var(--display); color: var(--yellow); text-decoration: none; letter-spacing: .01em;
   display: inline-block; transform: scaleY(1.2); text-shadow: 2px 2px 0 rgba(0,0,0,.35); margin-right: auto;
 }
-.nav-links { order: 2; display: flex; align-items: center; gap: 6px; }
-.nav-links a {
-  color: rgba(255,255,255,.86); text-decoration: none; font: 700 14px/1 var(--body); padding: 10px 14px; border-radius: 999px;
-  transition: background .2s, color .2s;
-}
-@media (hover: hover) { .nav-links a:hover { background: rgba(255,255,255,.12); color: #fff; } }
-.nav-links a.cta { background: var(--yellow); color: var(--ink); }
-@media (max-width: 1080px) {
-  .nav-links a:not(.cta) { display: none; }
-}
-.nav-menu { display: none; order: 1; align-items: center; gap: 8px; min-height: 40px; border: 0; border-radius: 999px; padding: 10px 14px; background: rgba(255,255,255,.14); color: #fff; font: 800 14px/1 var(--body); }
-.nm-ico { display: grid; gap: 3px; }
-.nm-ico i { display: block; width: 16px; height: 2px; border-radius: 1px; background: currentColor; transition: transform .25s var(--ease), opacity .2s; }
-.nav-menu[aria-expanded="true"] .nm-ico i:nth-child(1) { transform: translateY(5px) rotate(45deg); }
-.nav-menu[aria-expanded="true"] .nm-ico i:nth-child(2) { opacity: 0; }
-.nav-menu[aria-expanded="true"] .nm-ico i:nth-child(3) { transform: translateY(-5px) rotate(-45deg); }
-.nav-sheet {
-  position: absolute; top: calc(100% + 6px); right: clamp(12px, 4vw, 44px); width: min(300px, calc(100vw - 24px)); padding: 8px;
-  max-height: calc(100vh - 100% - 18px); max-height: calc(100dvh - 100% - 18px); overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
-  display: flex; flex-direction: column; border-radius: 20px; background: #1d1e5e; box-shadow: 0 20px 50px rgba(0,0,0,.45), 0 0 0 1px rgba(255,255,255,.08);
-}
-.nav-sheet a { display: block; padding: 15px 16px; border-radius: 14px; color: #fff; font: 800 18px/1.1 var(--body); text-decoration: none; }
-.nav-sheet a:active, .nav-sheet a:focus-visible { background: rgba(255,255,255,.12); }
-.nav-sheet a + a { border-top: 1px solid rgba(255,255,255,.08); }
-@media (max-width: 1080px) {
-  .nav { gap: 10px; }
-  .nav-menu { display: inline-flex; }
-}
-@media (min-width: 1081px) { .nav-sheet { display: none !important; } }
+.nav-play { flex: none; padding: 10px 16px; border-radius: 999px; background: var(--yellow); color: var(--ink); font: 700 14px/1 var(--body); text-decoration: none; }
+@media (max-width: 1080px) { .nav { gap: 10px; } }
 
 /* ---------- Best Life start screen ---------- */
 .play {
@@ -198,7 +171,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 }
 .play:has(.play-stage.fs) { min-height: 100svh; }
 .play-stage:not(.fs) { padding: max(80px, calc(env(safe-area-inset-top) + 60px)) 12px 40px; }
-.nav:not(.solid) .cta { display: none; }
+.nav:not(.solid) .nav-play { display: none; } /* the big one is right there */
 .home {
   --top-space: max(82px, calc(env(safe-area-inset-top) + 68px));
   min-height: 100vh; min-height: 100svh;
@@ -704,34 +677,10 @@ html:has(#boxView[open]) { overflow: hidden; }
 .card.card-pop .face { transition: none; -webkit-backface-visibility: visible; backface-visibility: visible; box-shadow: 0 0 0 1px rgba(0,0,0,.2), 0 26px 50px rgba(0,0,0,.5); }
 .card.card-pop .face.back { transform: none; }
 
-/* ---------- On Guard button (Sandy's tilting game) ---------- */
-.og-badge { position: relative; display: inline-flex; align-items: center; height: 36px; text-decoration: none; filter: drop-shadow(0 3px 0 rgba(0,0,0,.28)); -webkit-tap-highlight-color: transparent; }
-.og-badge > span { display: grid; place-items: center; height: 100%; color: #fff; font: 400 19px/1 var(--display); letter-spacing: .02em; transition: transform .45s cubic-bezier(.3,1.5,.5,1); }
-.og-badge b { display: block; font-weight: 400; transform: skewX(-9deg); }
-.og-on { width: 50px; padding-right: 9px; background: #e8392b; clip-path: polygon(0 0, 74% 0, 100% 50%, 74% 100%, 0 100%); border-radius: 4px 0 0 4px; }
-.og-guard { width: 82px; margin-left: -8px; padding-left: 13px; background: #2a8fd8; clip-path: polygon(19% 0, 100% 0, 100% 100%, 19% 100%, 0 50%); }
-@media (hover: hover) {
-  .og-badge:hover .og-on { transform: translateX(4px); }
-  .og-badge:hover .og-guard { transform: translateX(-4px); }
-}
-.og-badge:active > span { transition-duration: .12s; }
-.og-badge:active .og-on { transform: translateX(6px) scale(.97); }
-.og-badge:active .og-guard { transform: translateX(-6px) scale(.97); }
-.og-badge:focus-visible { outline-offset: 4px; }
-.og-badge.mini { height: 24px; margin: 0 8px 0 0; vertical-align: -6px; filter: none; }
-.og-badge.mini > span { font-size: 13px; animation: none !important; }
-.og-badge.mini .og-on { width: 34px; padding-right: 6px; }
-.og-badge.mini .og-guard { width: 56px; margin-left: -6px; padding-left: 9px; }
-.sheet-og { display: flex !important; align-items: center; }
-@media (max-width: 680px) {
-  .nav-menu { padding: 10px 12px; }
-  .nav-menu .nm-label { display: none; }
-}
 /* the same face On Guard's arrival cover uses, so the hand-off between the two pages is seamless */
 @font-face { font-family: 'OG Barlow Condensed'; font-style: italic; font-weight: 900; font-display: swap; src: url(onguard/fonts/BarlowCondensed-900i.woff2) format('woff2'); }
 @font-face { font-family: 'MM Unbounded'; font-style: normal; font-weight: 200 900; font-display: swap; src: url(mastermaze/fonts/Unbounded-var.woff2) format('woff2'); }
 @font-face { font-family: 'STT Barlow Condensed'; font-style: normal; font-weight: 700; font-display: swap; src: url(onguard/fonts/BarlowCondensed-700.woff2) format('woff2'); }
-@media (prefers-reduced-motion: reduce) { .og-badge > span { animation: none !important; } }
 
 /* ---------- Best Life / On Guard tab switch (left of the nav) ---------- */
 .game-switch { order: 0; position: relative; display: inline-flex; align-items: center; margin-right: auto; border-radius: 999px; isolation: isolate; -webkit-tap-highlight-color: transparent; }
@@ -752,7 +701,7 @@ html:has(#boxView[open]) { overflow: hidden; }
 .has-og .gs-stt .sy { background: #ffdc14; }
 .has-og .gs-stt .so { background: #ff5a0a; }
 .has-og .gs-mm { min-width: 84px; gap: 5px; font: 700 18px/1 'STT Barlow Condensed', var(--cond); letter-spacing: .07em; color: #f0ece2; }
-.has-og .gs-mm .m-ball, .mm-badge b { display: block; width: 9px; height: 9px; border-radius: 50%; background: radial-gradient(circle at 34% 30%, #fff 0 12%, #3a3a3d 26%, #060606 62%); box-shadow: 0 1px 2px rgba(0,0,0,.45), inset -1px -1px 1.5px rgba(255,150,70,.6); transition: transform .32s cubic-bezier(.2,1.4,.35,1); }
+.has-og .gs-mm .m-ball { display: block; width: 9px; height: 9px; border-radius: 50%; background: radial-gradient(circle at 34% 30%, #fff 0 12%, #3a3a3d 26%, #060606 62%); box-shadow: 0 1px 2px rgba(0,0,0,.45), inset -1px -1px 1.5px rgba(255,150,70,.6); transition: transform .32s cubic-bezier(.2,1.4,.35,1); }
 .has-og .gs-pill {
   display: block; position: absolute; z-index: 0; left: 0; top: 4px; bottom: 4px; width: var(--w, 102px); border-radius: 999px;
   transform: translateX(var(--x, 4px)); background: var(--yellow); box-shadow: 0 3px 0 #c9a800, 0 8px 18px rgba(0,0,0,.25);
@@ -790,18 +739,6 @@ html:has(#boxView[open]) { overflow: hidden; }
 .has-og.go-stt .gs-stt { color: #f2eee4; }
 .has-og.go-mm .gs-pill { background: #e2651e; box-shadow: 0 3px 0 #7a2e0b, inset 0 0 0 1.5px #ff9d63; }
 .has-og.go-mm .gs-mm { color: #0b0b0c; transition-delay: .18s; }
-
-/* Master Maze: mobile sheet item and the orange wipe into it (its arrival cover picks up where this leaves off) */
-.sheet-mm { display: flex !important; align-items: center; gap: 8px; }
-.mm-badge.mini { display: inline-flex; align-items: center; justify-content: center; min-width: 84px; gap: 5px; height: 24px; padding: 0 8px; border-radius: 4px; background: #e2651e; color: #0b0b0c; font: 700 12px/1 var(--cond); letter-spacing: .08em; flex: none; }
-.mm-badge.mini b { width: 8px; height: 8px; }
-
-/* Stac-Tac-Toe mobile sheet item & wipe transition */
-.sheet-stt { display: flex !important; align-items: center; gap: 8px; }
-.stt-badge.mini { display: inline-flex; align-items: center; justify-content: center; min-width: 84px; gap: 4px; height: 24px; padding: 0 8px; border-radius: 4px; background: #111214; border: 1px solid #f2eee4; color: #f2eee4; font: 700 12px/1 var(--cond); letter-spacing: .08em; flex: none; }
-.stt-badge.mini b { display: block; width: 6px; height: 6px; border-radius: 50%; }
-.stt-badge.mini .sy { background: #ffdc14; }
-.stt-badge.mini .so { background: #ff5a0a; }
 
 @media (max-width: 480px) {
   .has-og .gs-tab { height: 32px; padding: 0 9px; font-size: 15px; }
@@ -1497,7 +1434,5 @@ html.doc-hidden .smiley-deal * { animation-play-state: paused !important; }
   .hand-group, .hand-group .gcard, .hand-group .hg-layer, .hand-group .hg-badge { transition: none !important; }
 }
 
-/* with 4 games in the switch, small phones keep the switch + Menu (Play a Round lives in the Menu and right below in the hero) */
-@media (max-width: 420px), (min-width: 481px) and (max-width: 544px) { .nav-links { display: none; } }
 
 
