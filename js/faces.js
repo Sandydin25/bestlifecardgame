@@ -9,7 +9,8 @@
 
    data-mood is the lasting mood. react(mood, ms) plays one on top and falls back to it. data-now
    always shows the mood on screen. data-gaze follows the pointer and dozes off when left alone.
-   Faces that can't be seen cost nothing. With reduced motion they hold still poses. */
+   Faces that can't be seen, or are behind an open dialog, cost nothing. data-still holds a pose until
+   something makes it react. Small faces with nothing going on are drawn every other frame. With reduced motion they hold still poses. */
 (function () {
   'use strict';
   const BL = (window.BL = window.BL || {});
@@ -157,7 +158,7 @@
     }
 
     draw() {
-      const s = (this.skin = SKINS[this.getAttribute('skin')] || SKINS.smiley), k = ++serial;
+      const s = (this.skin = SKINS[this.getAttribute('skin')] || SKINS.smiley), k = (this.turn = ++serial);
       const ball = this.getAttribute('color') === 'orange' ? ORANGE : s.ball;
       this.innerHTML = `<svg viewBox="0 0 100 100" aria-hidden="true" focusable="false">
         <defs><radialGradient id="ff${k}" cx=".37" cy=".26" r=".8"><stop stop-color="${ball[0]}"/><stop offset=".32" stop-color="${ball[1]}"/><stop offset=".74" stop-color="${ball[2]}"/><stop offset="1" stop-color="${ball[3]}"/></radialGradient>
@@ -224,6 +225,7 @@
     /** play a mood for a moment, then go back to the lasting one */
     react(mood, ms = 1200) {
       this.over = mood;
+      this.stirred = performance.now() + ms + 900;
       this.overUntil = performance.now() + ms;
       clearTimeout(this.overT);
       this.overT = setTimeout(() => { this.over = null; this.enter(this.dataset.mood || 'idle'); wake(); }, ms);
@@ -470,7 +472,7 @@
 
   /* ------------------------------------------------------------ one clock for everybody */
   const faces = new Set();
-  let serial = 0, raf = 0, last = 0, frame = 0, dozing = 0;
+  let front = null, serial = 0, raf = 0, last = 0, frame = 0, dozing = 0;
   const watcher = window.IntersectionObserver ? new IntersectionObserver((list) => { for (const x of list) x.target.seen = x.isIntersecting; wake(); }, { rootMargin: '40px' }) : null;
   const shown = (f) => f.seen && (!f.checkVisibility || f.checkVisibility({ visibilityProperty: true }));
   function wake() { if (!raf && !document.hidden && !calm.matches) { last = 0; raf = requestAnimationFrame(run); } }
@@ -480,16 +482,21 @@
     const dt = last ? Math.min(0.04, (now - last) / 1000) : 0.016;
     last = now; frame++;
     let any = false, waiting = false;
+    if (frame % 12 === 1) front = document.querySelector('dialog[open]');
     for (const f of faces) {
       if (!f.seen) continue;
-      if (f.visibleNow == null || frame % 12 === 0) f.visibleNow = shown(f);
+      if ((front && !front.contains(f)) || (f.dataset.still != null && now > (f.stirred || 0))) { waiting = true; continue; }
+      if (f.visibleNow == null || frame % 12 === 0) { f.visibleNow = shown(f); f.small = f.offsetWidth <= 100; }
       if (!f.visibleNow) { waiting = true; continue; }
       any = true;
       if (f.hasAttribute('data-gaze')) follow(f, now);
-      f.tick(dt, now);
+      f.owed = (f.owed || 0) + dt;
+      if (f.small && f.now === 'idle' && f.h <= 0.01 && !f.blinkT && (frame + f.turn) % 2) continue;
+      f.tick(Math.min(0.04, f.owed), now);
+      f.owed = 0;
     }
     raf = any ? requestAnimationFrame(run) : 0;
-    if (!any && waiting) { clearTimeout(dozing); dozing = setTimeout(() => { for (const f of faces) f.visibleNow = null; wake(); }, 260); }
+    if (!any && waiting) { clearTimeout(dozing); dozing = setTimeout(() => { front = document.querySelector('dialog[open]'); for (const f of faces) f.visibleNow = null; wake(); }, 260); }
   }
   // the pointer, for faces that follow it. Left alone for a while, they nod off.
   let px = null, py = 0, moved = performance.now();

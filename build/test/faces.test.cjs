@@ -152,3 +152,16 @@ test('On Guard’s opponent is in plain view, clear of the score', async (t) => 
     assert.ok(at.over < 4, `${at.over}px under the score`);
   }
 });
+
+test('faces behind an open dialog rest, and carry on when it closes', async (t) => {
+  const page = await visit(t, '/');
+  const clock = () => page.evaluate(() => document.querySelector('#menuSmileyIco bl-face').clock);
+  await page.evaluate(() => BLPath.open());
+  await page.waitForTimeout(600);
+  const a = await clock();
+  await page.waitForTimeout(400);
+  assert.equal(await clock(), a);
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(900);
+  assert.ok(await clock() > a);
+});

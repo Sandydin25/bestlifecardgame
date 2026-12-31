@@ -314,20 +314,22 @@
       </div></div>`;
     dlg.addEventListener('click', onClick);
     // keep keys away from the game underneath
+    dlg.addEventListener('pointerdown', () => { if (ctx && ctx.state !== 'running') unlockSound(); });
     for (const type of ['keydown', 'keyup']) dlg.addEventListener(type, (e) => e.stopPropagation());
     dlg.addEventListener('close', () => {
       const to = back;
       back = null; walking = false; here = null;
       clearTimeout(lively);
       drawing++; V = null;
-      if (solid) { solid.onframe = null; solid.canvas.remove(); }
+      if (solid) solid.onframe = null;
       cast = null;
-      $('.blp-map').innerHTML = '';
+      if (solid) $('.blp-map').replaceChildren(solid.canvas); else $('.blp-map').innerHTML = ''; // still attached, so it comes straight back
       if (to && to.isConnected) to.focus({ preventScroll: true });
       repaint();
     });
     let wait = 0;
     addEventListener('resize', () => { clearTimeout(wait); wait = setTimeout(() => { if (!dlg.open || !V) return; if (V.resize && solid.wide === ($('.blp-map').clientWidth >= 540)) { V.resize(); follow(spaceOf(shown), 'auto'); } else { walking = false; drawBoard(); } }, 150); });
+    dlg.addEventListener('pointerover', (e) => { const b = e.target.closest && e.target.closest('[data-piece]'), f = b && !b.contains(e.relatedTarget) && b.querySelector('bl-face'); if (f && f.react && e.pointerType === 'mouse') f.react('happy', 900); });
     // the board leans a touch with the pointer
     dlg.addEventListener('pointermove', (e) => { if (solid && V && e.pointerType === 'mouse') solid.drift((e.clientX / innerWidth) * 2 - 1, (e.clientY / innerHeight) * 2 - 1); });
   }
@@ -339,7 +341,6 @@
     picked = null;
     const host = document.fullscreenElement || document.querySelector('.play-stage.fs') || document.body;
     if (dlg.parentNode !== host) host.append(dlg);
-    unlockSound();
     dlg.showModal();
     const t = tally();
     shown = Math.min(t.board, t.points);
@@ -392,7 +393,10 @@
     const me = el.lastElementChild, pals = view.pals.map((p, i) => ({ ...p, el: el.children[i], face: el.children[i].firstElementChild }));
     const put = (node, p, z, size, s, lean) => {
       const q = view.px(p, z), k = (q.k * size) / 100;
-      node.style.transform = `translate(${(q.x - 50).toFixed(1)}px, ${(q.y - 79).toFixed(1)}px) rotate(${lean.toFixed(1)}deg) scale(${(k / Math.sqrt(s)).toFixed(4)}, ${(k * s).toFixed(4)})`;
+      const at = `translate(${(q.x - 50).toFixed(1)}px, ${(q.y - 79).toFixed(1)}px) rotate(${lean.toFixed(1)}deg) scale(${(k / Math.sqrt(s)).toFixed(4)}, ${(k * s).toFixed(4)})`;
+      if (node.was === at) return; // most frames, most of them haven't moved
+      node.was = at;
+      node.style.transform = at;
       node.style.zIndex = Math.round(view.px(p, 0).y);
     };
     const place = () => { pals.forEach((p) => put(p.el, p.at, 0, PAL, 1, 0)); if (pose.at) put(me, pose.at, pose.z, PIECE + (HOPPING - PIECE) * Math.min(1, pose.z / 14), pose.s, pose.lean); };
@@ -410,24 +414,27 @@
   const HOME = document.currentScript ? new URL('.', document.currentScript.src).href : '';
   const load3D = () => (solidFile = solidFile || new Promise((ok) => {
     const tag = document.createElement('script');
-    tag.src = `${HOME}board3d.js?v=5`;
+    tag.src = `${HOME}board3d.js?v=6`;
     tag.onload = () => ok(window.BLBoard3D || null);
     tag.onerror = () => { solidFile = null; tag.remove(); ok(null); };
     document.head.append(tag);
   }));
   /** how tall the board may be before it would need scrolling. On a phone it scrolls with everything else. */
   const roomFor = (map) => (getComputedStyle($('.blp-body')).display === 'grid' ? map.clientHeight : 0);
-  function solidView(map, stage) {
-    const wide = map.clientWidth >= 540;
-    if (solid && solid.wide !== wide) { solid.dispose(); solid = null; }
-    if (!solid) solid = window.BLBoard3D.create(map, { sets: BL.SETS, icon: BL.iconURI, reduced: still(), most: roomFor(map) });
-    else solid.resize(map.clientWidth, roomFor(map));
+  /** the 3D board, built for this size of space. One at a time: whoever asks while it's being built gets the same one. */
+  let making = null;
+  const build3D = (width, most) => (making = making || window.BLBoard3D.create({ sets: BL.SETS, icon: BL.iconURI, reduced: still(), width, most, budget: () => (dlg && dlg.open ? 13 : 5) }).then((b) => { making = null; solid = b; return b; }, (e) => { making = null; throw e; }));
+  async function solidView(map, stage) {
+    const width = map.clientWidth, most = roomFor(map), wide = width >= 540;
+    if (!solid) await build3D(width, most);
+    if (solid.wide !== wide) { solid.dispose(); solid = null; await build3D(width, most); }
+    solid.resize(map.clientWidth, roomFor(map));
     stage.append(solid.canvas);
     const b = solid;
     return {
       el: b.canvas, high: 32, foot: b.foot, px: b.px, pals: b.pals, stand: b.stand, settle: b.settle, hit: b.hit, built: b.built, perform: b.perform, enter: b.enter,
       at: (n) => { const r = b.canvas.getBoundingClientRect(), p = b.spot(n); return { x: r.left + p.x, y: r.top + p.y }; },
-      pick: (e) => (e.target === b.canvas ? b.pick(e.clientX, e.clientY) : null), ready: b.ready, set onframe(fn) { b.onframe = fn; },
+      pick: (e) => (e.target === b.canvas ? b.pick(e.clientX, e.clientY) : null), set onframe(fn) { b.onframe = fn; },
       resize: () => b.resize(map.clientWidth, roomFor(map)), busy: b.near,
     };
   }
@@ -435,24 +442,29 @@
   async function drawBoard(first) {
     const map = $('.blp-map'), turn = ++drawing, mine = () => turn === drawing && dlg.open;
     let view = null;
-    map.innerHTML = '';
+    if (!solid) map.innerHTML = ''; else solid.canvas.style.opacity = 0;
     V = cast = null;
     const stage = document.createElement('div');
     stage.className = 'blp-stage';
     try {
+      if (!solid) map.innerHTML = '<p class="blp-wait"><i></i><i></i><i></i><span>Setting up the board</span></p>';
       if (!window.BLBoard3D) {
-        map.innerHTML = '<p class="blp-wait"><i></i><i></i><i></i><span>Setting up the board</span></p>';
         const lib = await Promise.race([load3D(), new Promise((ok) => setTimeout(ok, 7000))]);
         if (!mine()) return;
-        map.innerHTML = '';
         if (!lib) throw new Error('flat');
       }
-      map.append(stage);
-      view = solidView(map, stage);
+      if (first) { // let the panel finish opening. Starting sound can hold everything up for a tenth of a second, so it happens while nothing is moving
+        if (!still()) await new Promise((ok) => setTimeout(ok, 320));
+        if (!mine()) return;
+        unlockSound();
+        await new Promise((ok) => setTimeout(ok, 30));
+      }
+      if (!mine()) return;
+      view = await solidView(map, stage);
+      if (!mine()) return;
+      map.replaceChildren(stage);
       view.el.style.opacity = 0;
       view.settle(spaceOf(shown), shown >= SPACES);
-      await view.ready;
-      if (!mine()) return;
       view.el.style.opacity = '';
     } catch (e) {
       if (!mine()) return;
@@ -645,7 +657,7 @@
         <p>${left ? `Come back tomorrow for another point. ${left === 1 ? 'Tomorrow is day 7, worth' : 'Day 7 is worth'} ${1 + WEEK_BONUS}.` : `A full week! That was worth ${1 + WEEK_BONUS} points. Tomorrow starts the next one.`}</p></section>
       <section class="blp-pieces"><h3>Dress up Smiley</h3><div role="group" aria-label="What Smiley wears on the board">${LOOKS.map((p) => {
         const ok = p.open(t);
-        return `<button type="button" data-piece="${p.id}" aria-pressed="${p === now}" ${ok ? '' : 'aria-disabled="true"'} aria-label="${p.name}${ok ? '' : `, locked. ${p.how}`}">${BL.faceHTML(p.skin)}<small>${ok ? p.name : p.how}</small></button>`;
+        return `<button type="button" data-piece="${p.id}" aria-pressed="${p === now}" ${ok ? '' : 'aria-disabled="true"'} aria-label="${p.name}${ok ? '' : `, locked. ${p.how}`}">${BL.faceHTML(p.skin, 'idle', '', 'data-still')}<small>${ok ? p.name : p.how}</small></button>`;
       }).join('')}</div></section>
       <section class="blp-nums"><h3 class="sr">Totals</h3><dl><div><dd>${t.played}</dd><dt>Played</dt></div><div><dd>${t.wins}</dd><dt>Won</dt></div><div><dd>${rate}%</dd><dt>Win rate</dt></div><div><dd>${t.streak.best}</dd><dt>Best streak</dt></div></dl></section>
       <section class="blp-vs"><h3>You vs Smiley</h3>
@@ -748,8 +760,37 @@
     new MutationObserver((_, w) => { if (app.dataset.screen !== 'title') { w.disconnect(); go(); } }).observe(app, { attributes: true, attributeFilter: ['data-screen'] });
   }
 
-  // fetch the 3D board as soon as someone reaches for it
-  for (const type of ['pointerover', 'touchstart', 'focusin']) document.addEventListener(type, (e) => { if (!window.BLBoard3D && e.target.closest && e.target.closest('[data-path]')) load3D(); }, { passive: true });
+  /* Get the board ready before it's asked for: as soon as someone reaches for it, and on a computer whenever the
+     page has nothing better to do. A phone only fetches the file early, to go easy on its memory. */
+  async function prepare() {
+    if (solid || making || (dlg && dlg.open) || !BL.SETS) return;
+    const lib = await load3D();
+    if (!lib || solid || making || (dlg && dlg.open)) return;
+    build();
+    if (!dlg.isConnected) document.body.append(dlg);
+    // measure the space it will have, without showing anything
+    dlg.style.visibility = 'hidden'; dlg.setAttribute('open', '');
+    drawRank(tally().points); drawFound(tally().points);
+    const map = $('.blp-map'), width = map.clientWidth, most = roomFor(map);
+    dlg.removeAttribute('open'); dlg.style.visibility = '';
+    if (width) build3D(width, most).catch(() => {});
+  }
+  /** a real graphics chip, not one the browser is imitating: building ahead would only slow those machines down */
+  function quickGraphics() {
+    try {
+      const c = document.createElement('canvas').getContext('webgl2', { failIfMajorPerformanceCaveat: true }), ok = !!c;
+      if (c) { const x = c.getExtension('WEBGL_lose_context'); if (x) x.loseContext(); }
+      return ok;
+    } catch (e) { return false; }
+  }
+  const whenIdle = (fn, ms) => setTimeout(() => (window.requestIdleCallback ? requestIdleCallback(fn, { timeout: 4000 }) : fn()), ms);
+  function getAhead() {
+    const link = navigator.connection;
+    if (link && link.saveData) return;
+    whenIdle(() => { if (matchMedia('(hover: hover) and (min-width: 860px)').matches && quickGraphics()) prepare(); else load3D(); }, 1800);
+  }
+  // reaching for it
+  for (const type of ['pointerover', 'touchstart', 'focusin']) document.addEventListener(type, (e) => { if (!solid && !making && e.target.closest && e.target.closest('[data-path]')) prepare(); }, { passive: true });
   Record.onChange(repaint);
   addEventListener('storage', (e) => { if (e.key === KEY) repaint(); });
   document.addEventListener('click', (e) => {
@@ -758,6 +799,7 @@
   });
   const begin = () => {
     greet();
+    if (document.getElementById('homePath')) { if (document.readyState === 'complete') getAhead(); else addEventListener('load', getAhead, { once: true }); }
   };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', begin);
   else begin();

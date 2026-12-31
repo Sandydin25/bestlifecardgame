@@ -101,7 +101,7 @@ function standee(size) {
   return { g, front, core };
 }
 function sticker(img) {
-  const N = 512, pad = 40, edge = 17, shape = document.createElement('canvas');
+  const N = 384, pad = 30, edge = 13, shape = document.createElement('canvas');
   shape.width = shape.height = N;
   const q = shape.getContext('2d');
   q.drawImage(img, pad, pad, N - 2 * pad, N - 2 * pad); q.globalCompositeOperation = 'source-in'; q.fillStyle = '#fff'; q.fillRect(0, 0, N, N);
@@ -168,7 +168,16 @@ function slice(P, a, b, half, top, floor, bevel, cuts) {
 }
 
 /* ------------------------------------------------------------ putting it together */
-export function create(host, { sets, icon, reduced = false, most = 0, onReady } = {}) {
+/** Building it all takes a few hundred milliseconds, so it's done a few at a time between frames, right up to
+    handing every shape and picture to the graphics chip. Nothing on the page stutters, and once this resolves
+    the first real frame is as quick as any other. */
+export async function create({ sets, icon, width, most = 0, reduced = false, budget = () => 5 }) {
+  let since = performance.now();
+  const breathe = async (force) => {
+    if (!force && performance.now() - since < budget()) return;
+    await new Promise((r) => { const t = setTimeout(r, 60); requestAnimationFrame(() => { clearTimeout(t); setTimeout(r); }); }); // a hidden page draws no frames
+    since = performance.now();
+  };
   const canvas = document.createElement('canvas');
   const renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
   renderer.outputColorSpace = SRGBColorSpace;
@@ -180,10 +189,10 @@ export function create(host, { sets, icon, reduced = false, most = 0, onReady } 
   canvas.className = 'blp-gl';
   canvas.setAttribute('role', 'img');
   canvas.setAttribute('aria-label', 'Board with 48 spaces from Start to the Hall of Fame');
-  host.append(canvas);
 
   const api = { onframe: null };
-  let dead = false;
+  let dead = false, shade = true;
+  await breathe();
   const env = studio(renderer), scene = new Scene();
   scene.environment = env.texture;
   scene.environmentIntensity = 0.7;
@@ -195,7 +204,8 @@ export function create(host, { sets, icon, reduced = false, most = 0, onReady } 
   sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.03; sun.shadow.radius = 5;
   scene.add(sun, sun.target);
 
-  const wide = host.clientWidth >= 540, P = plan(wide), world = new Group();
+  await breathe(true);
+  const wide = width >= 540, P = plan(wide), world = new Group();
   scene.add(world);
   const midZ = (P.front + P.back) / 2, deep = P.front - P.back;
 
@@ -207,6 +217,7 @@ export function create(host, { sets, icon, reduced = false, most = 0, onReady } 
   const table = mesh(new PlaneGeometry(60, 60), new ShadowMaterial({ opacity: 0.5, color: 0x070826 }), 0, -0.685, midZ);
   table.rotation.x = -Math.PI / 2; table.castShadow = false; world.add(table);
 
+  await breathe();
   /* the land: indigo, a step lighter with every terrace. Its light and shade are painted on. */
   const LOW = new Color('#2f33a0'), HIGH = new Color('#7466ea'), tone = (t) => LOW.clone().lerp(HIGH, t / P.rows), hex = (c) => `#${c.getHexString()}`;
   const outlines = [];
@@ -251,6 +262,7 @@ export function create(host, { sets, icon, reduced = false, most = 0, onReady } 
     for (let i = 0; i < at.count; i++) uv.setXY(i, (at.getX(i) + P.halfW) / (2 * P.halfW), 1 - (at.getZ(i) - P.back) / deep);
     world.add(mesh(g, [paint('#ffffff', { map: ground, roughness: 0.85 }), paint(tone(t).lerp(new Color('#1a1870'), 0.3), { roughness: 0.6 })], 0, t ? (t - 1) * STEP : -0.16, 0));
   }
+  await breathe();
   /* a string of little lamps along the lip of every terrace */
   {
     const list = [];
@@ -260,6 +272,7 @@ export function create(host, { sets, icon, reduced = false, most = 0, onReady } 
     world.add(lamps);
   }
 
+  await breathe();
   /* the road */
   const bed = gloss('#fff4d2', { roughness: 0.5 });
   for (let r = 0; r < P.rows; r++) world.add(mesh(slice(P, r * P.len, (r + 1) * P.len, HALF + 0.09, 0.045, -0.6, 0.02, 60), bed));
@@ -286,15 +299,19 @@ export function create(host, { sets, icon, reduced = false, most = 0, onReady } 
     mark.quaternion.setFromUnitVectors(new Vector3(0, 1, 0), up);
     g.add(mark);
     tiles[n] = { g, body, on, off, mark, up, dip: 0, vd: 0, lit: false, set };
+    await breathe();
   }
   // each set's own icon is printed on its tiles
-  const printed = Promise.all(sets.map((set, k) => load(icon(set.icon)).then((img) => {
-    if (!img) return;
+  const pictures = sets.map((set) => load(icon(set.icon)));
+  for (let k = 0; k < sets.length; k++) {
+    const set = sets[k], img = await pictures[k];
+    if (!img) continue;
     // a coin with the picture once you've been there; a pale stamp of it until then
     const coin = drawn(192, 192, (c, w, h) => { c.fillStyle = set.shade; c.beginPath(); c.arc(w / 2, h / 2 + 3, 92, 0, TAU); c.fill(); c.fillStyle = '#fff'; c.beginPath(); c.arc(w / 2, h / 2 - 2, 90, 0, TAU); c.fill(); c.drawImage(img, 28, 26, 136, 136); });
     const stamp = drawn(192, 192, (c, w, h) => { c.drawImage(img, 36, 36, 120, 120); c.globalCompositeOperation = 'source-in'; c.fillStyle = 'rgba(255,255,255,.34)'; c.fillRect(0, 0, w, h); });
     for (let i = 1; i <= 4; i++) { const t = tiles[k * 4 + i]; if (!MEDAL[k * 4 + i]) { t.coin = coin; t.stamp = stamp; t.mark.material.map = t.lit ? coin : stamp; t.mark.material.needsUpdate = true; t.mark.visible = true; } }
-  })));
+    await breathe();
+  }
 
   const start = new Group(), sp = P.road(-0.62);
   start.add(rod(0.74, 0.78, 0.1, gloss('#fff4d2'), 0, 0.05, 0, 56), rod(0.6, 0.64, 0.18, gloss('#ffd91c', { roughness: 0.25 }), 0, 0.09, 0, 56));
@@ -316,9 +333,16 @@ export function create(host, { sets, icon, reduced = false, most = 0, onReady } 
     sign.castShadow = sign.receiveShadow = false;
     const hit = mesh(new CylinderGeometry(0.9, 0.9, 2, 12), new MeshBasicMaterial({ visible: false }), 0, 0.9, 0); hit.castShadow = false; hit.userData.k = k; g.add(hit); hits.push(hit);
     world.add(g);
-    const pictured = load(icon(set.icon)).then((img) => { if (!img || dead) return; Object.assign(card, sticker(img)); card.core.map = card.cut; card.front.map = sites[k] && sites[k].built ? card.art : card.dim; card.front.needsUpdate = card.core.needsUpdate = true; card.g.visible = true; });
-    return { g, stand, model, card, pictured, base, baseOn, baseOff, rim, rimOn, rimOff, pips, sign, icon: set.icon, set, size: 1, built: null, some: -1, act: null, pop: null, aside: 0 };
+    return { g, stand, model, card, base, baseOn, baseOff, rim, rimOn, rimOff, pips, sign, icon: set.icon, set, size: 1, built: null, some: -1, act: null, pop: null, aside: 0 };
   });
+
+  for (let k = 0; k < sites.length; k++) {
+    const img = await pictures[k], { card } = sites[k];
+    if (!img) continue;
+    Object.assign(card, sticker(img));
+    card.core.map = card.cut; card.front.map = card.dim; card.g.visible = true;
+    await breathe();
+  }
 
   /* the Hall of Fame */
   const hall = new Group(), stone = gloss('#fff4d8', { roughness: 0.45 }), dais = gloss('#ffd21f', { roughness: 0.3 });
@@ -332,6 +356,7 @@ export function create(host, { sets, icon, reduced = false, most = 0, onReady } 
     for (let i = 0; i < n; i++) { const t = (i + 0.6) / n; world.add(rod(0.24, 0.27, 0.1, stone, lerp(a.x, b.x, t), P.fame.y + 0.05, lerp(a.z, b.z, t) + Math.sin(t * 3) * -0.1, 28)); }
   }
 
+  await breathe();
   /* The characters are drawn over the board by js/progress.js. This keeps their places and their shadows. */
   const pals = [];
   {
@@ -343,11 +368,12 @@ export function create(host, { sets, icon, reduced = false, most = 0, onReady } 
     // Lou, Rosie and Max wait by the medals; Sam is near the start
     [['lou', 12], ['rosie', 24], ['max', 36], ['sam', 3]].forEach(([id, n]) => {
       const p = P.road(n - 0.5); let best = null;
-      for (let i = 0; i < 6000; i++) { const a = r() * TAU, d = 0.86 + r() * 3.6, x = p.x + Math.cos(a) * d, z = p.z + Math.sin(a) * d; if (Math.abs(x) > P.halfW - 0.55 || z > P.front - 0.36 || z < P.back + 0.7) continue; const y = level(x, z, 0.34); if (y == null || !clear(x, z, 0.33) || !open(x, z)) continue; if (!best || d < best[3]) best = [x, y, z, d]; }
+      for (let i = 0; i < 6000; i++) { const a = r() * TAU, d = 0.86 + r() * 3.6, x = p.x + Math.cos(a) * d, z = p.z + Math.sin(a) * d; if (Math.abs(x) > P.halfW - 0.55 || z > P.front - 0.36 || z < P.back + 0.7) continue; if (best && d >= best[3]) continue; const y = level(x, z, 0.34); if (y == null || !open(x, z) || !clear(x, z, 0.33)) continue; best = [x, y, z, d]; }
       if (!best) return;
       const sh = blob(0.44); sh.position.set(best[0], best[1] + 0.012, best[2]); world.add(sh);
       spots.push([best[0], best[2], 0.75]); pals.push({ id, n, at: { x: best[0], y: best[2], h: best[1] } });
     });
+    await breathe();
     // trees in the land's own colors, so they add depth and not noise
     const trees = [], stars = [];
     for (let i = 0; i < 4200; i++) {
@@ -370,6 +396,7 @@ export function create(host, { sets, icon, reduced = false, most = 0, onReady } 
   /* ------------------------------------------------------------ the camera: the whole board, as wide as the space allows */
   let W = 0, H = 0, full = 0, crop = 0, focal = 0, aim = new Vector3(), dist = 0, drift = [0, 0], driftTo = [0, 0], push = 0, pushTo = 0;
   const mid = { x: 0, y: 0, set: false };
+  let sharp = 1;
   const PITCH = 0.85, box = [];
   for (const x of [-1, 1]) { box.push([x * (P.halfW + 0.25), -0.6, P.front + 0.25], [x * (P.halfW + 0.25), -0.6, P.back - 0.25], [x * P.halfW, P.fame.y + (0.2), P.back]); }
   box.push([0, P.fame.y + 2.75, P.fame.z - 0.45], [1.55, P.fame.y + 1.95, P.fame.z - 0.6]);
@@ -389,7 +416,11 @@ export function create(host, { sets, icon, reduced = false, most = 0, onReady } 
     camera.setViewOffset(W, full, clamp(mid.x - w / 2, 0, W - w), crop + clamp(mid.y - h / 2, 0, H - h), w, h);
   }
   /** as wide as `width`, or narrower if that keeps the whole board within `most` pixels of height */
+  let fitted = '';
   function resize(width, most) {
+    const key = `${Math.floor(width)} ${most} ${window.devicePixelRatio}`;
+    if (key === fitted) return H;
+    fitted = key;
     fit(width);
     if (most && H > most) fit(width * Math.max(0.72, most / H));
     return H;
@@ -405,7 +436,7 @@ export function create(host, { sets, icon, reduced = false, most = 0, onReady } 
     const ys = spread().map((p) => p[1]), top = Math.min(...ys) - 14, tall = Math.ceil(Math.max(...ys) - top + 20);
     full = H; crop = top; H = tall; mid.set = false;
     camera.setViewOffset(W, full, 0, crop, W, H);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setPixelRatio(sharp = Math.min(window.devicePixelRatio || 1, 2));
     renderer.setSize(W, H, false);
     canvas.style.width = `${W}px`; canvas.style.height = `${H}px`;
     look(); camera.updateMatrixWorld();
@@ -414,7 +445,7 @@ export function create(host, { sets, icon, reduced = false, most = 0, onReady } 
     const c = sun.shadow.camera, half = Math.max(P.halfW, deep / 2) + 1.4;
     sun.target.position.set(0, 0, midZ); sun.position.set(-7.5, 17, midZ + 7.5);
     c.left = -half; c.right = half; c.top = half; c.bottom = -half; c.near = 4; c.far = 40; c.updateProjectionMatrix();
-    renderer.shadowMap.needsUpdate = true;
+    shade = true;
     wake(200);
     return H;
   }
@@ -482,8 +513,8 @@ export function create(host, { sets, icon, reduced = false, most = 0, onReady } 
   function perform(k) { const s = sites[k]; if (!s || !s.built || s.act != null || reduced) return; s.act = 0; wake(2200); }
 
   /* ------------------------------------------------------------ frames, only while something is moving */
-  let raf = 0, until = 0, last = 0;
-  function wake(ms) { until = Math.max(until, performance.now() + ms); if (!raf && !dead) { last = 0; raf = requestAnimationFrame(frame); } }
+  let raf = 0, until = 0, last = 0, live = false, slow = 0;
+  function wake(ms) { if (!live) return; until = Math.max(until, performance.now() + ms); if (!raf && !dead) { last = 0; raf = requestAnimationFrame(frame); } }
   const o = new Object3D();
   function frame(now) {
     raf = 0;
@@ -491,23 +522,26 @@ export function create(host, { sets, icon, reduced = false, most = 0, onReady } 
     const dt = last ? Math.min(0.04, (now - last) / 1000) : 0.016;
     last = now;
     let busy = now < until;
+    // a machine that can't keep up gets a slightly softer picture rather than a jerky one
+    if (last && dt > 0.024 && dt < 0.04 + 1e-9) slow += 1; else slow = Math.max(0, slow - 0.5);
+    if (slow > 14 && sharp > 1) { slow = 0; sharp = Math.max(1, sharp * 0.75); renderer.setPixelRatio(sharp); }
     for (let n = 1; n <= SPACES; n++) {
       const t = tiles[n];
       if (t.dip || t.vd) { for (let i = 0; i < 2; i++) { t.vd += (-t.dip * 420 - t.vd * 15) * (dt / 2); t.dip += t.vd * (dt / 2); } if (Math.abs(t.dip) < 0.0006 && Math.abs(t.vd) < 0.02) t.dip = t.vd = 0; else busy = true; }
       let y = t.dip;
       if (enter != null) { const q = clamp((now - enter - 180 - n * 13) / 420, 0, 1); y += (1 - outBack(q, 1.5)) * 1.5; t.g.visible = q > 0; if (q < 1) busy = true; }
-      t.g.position.y = y;
+      if (t.g.position.y !== y) { t.g.position.y = y; shade = true; }
       if (t.pop) { const q = (now - t.pop) / 420; t.mark.scale.setScalar(q >= 1 ? 1 : Math.max(0.01, outBack(q, 3))); if (q >= 1) t.pop = 0; else busy = true; }
     }
     sites.forEach((s, k) => {
       let g = 1;
       if (enter != null) { const q = clamp((now - enter - 360 - k * 55) / 520, 0, 1); g = Math.max(0.001, outBack(q, 2.2)); if (q < 1) busy = true; }
-      if (s.pop != null) { const q = (now - s.pop) / 700; if (q >= 1) s.pop = null; else { busy = true; g *= q < 0.16 ? 1 - (q / 0.16) * 0.4 : 0.6 + 0.4 * outBack((q - 0.16) / 0.84, 4.2); } }
+      if (s.pop != null) { const q = (now - s.pop) / 700; if (q >= 1) s.pop = null; else { busy = shade = true; g *= q < 0.16 ? 1 - (q / 0.16) * 0.4 : 0.6 + 0.4 * outBack((q - 0.16) / 0.84, 4.2); } }
       s.stand.scale.setScalar(s.size * g);
       if (Math.abs(s.aside - s.sign.position.x) > 0.004) { s.sign.position.x += (s.aside - s.sign.position.x) * Math.min(1, dt * 9); busy = true; }
-      if (s.act != null) { const [len, fn] = ACTS[s.icon]; s.act = Math.min(1, s.act + dt / len); fn(s.model, s.act); busy = true; if (s.act >= 1) { s.model.rotation.set(-0.4, 0, 0); s.model.position.set(0, 0, 0.12); s.model.scale.setScalar(1); s.act = null; } }
+      if (s.act != null) { const [len, fn] = ACTS[s.icon]; s.act = Math.min(1, s.act + dt / len); fn(s.model, s.act); busy = shade = true; if (s.act >= 1) { s.model.rotation.set(-0.4, 0, 0); s.model.position.set(0, 0, 0.12); s.model.scale.setScalar(1); s.act = null; } }
     });
-    if (enter != null) { const q = clamp((now - enter - 900) / 600, 0, 1); cup.scale.setScalar(1.08 * Math.max(0.001, outBack(q, 2))); if (now - enter > 1700) enter = null; busy = true; }
+    if (enter != null) { const q = clamp((now - enter - 900) / 600, 0, 1); cup.scale.setScalar(1.08 * Math.max(0.001, outBack(q, 2))); if (now - enter > 1700) enter = null; busy = shade = true; }
     for (let i = 0; i < 2; i++) { drift[i] += (driftTo[i] - drift[i]) * Math.min(1, dt * 5); if (Math.abs(driftTo[i] - drift[i]) > 0.002) busy = true; }
     push += (pushTo - push) * Math.min(1, dt * 2.6); if (Math.abs(pushTo - push) > 0.003) busy = true; else push = pushTo;
     for (let i = bits.length - 1; i >= 0; i--) { const b = bits[i]; b.t += dt; if (b.t > 1) { bits.splice(i, 1); continue; } b.vy -= 7.5 * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt; }
@@ -515,7 +549,7 @@ export function create(host, { sets, icon, reduced = false, most = 0, onReady } 
     bits.forEach((b, i) => { o.position.set(b.x, b.y, b.z); o.scale.setScalar((1 - b.t) * 1.3); o.rotation.set(b.t * 6, b.t * 4, 0); o.updateMatrix(); sparks.setMatrixAt(i, o.matrix); sparks.setColorAt(i, b.c); });
     if (bits.length) { busy = true; sparks.instanceMatrix.needsUpdate = true; if (sparks.instanceColor) sparks.instanceColor.needsUpdate = true; }
     look(); zoom(dt); camera.updateMatrixWorld();
-    renderer.shadowMap.needsUpdate = true;
+    if (shade) { renderer.shadowMap.needsUpdate = true; shade = false; } // the shadows only change when something on the board moves
     renderer.render(scene, camera);
     if (api.onframe) api.onframe();
     if (busy) raf = requestAnimationFrame(frame); else last = 0;
@@ -542,12 +576,33 @@ export function create(host, { sets, icon, reduced = false, most = 0, onReady } 
       s.sign.rotation.x = -PITCH * 0.72; s.sign.position.set(0, 0.3, 0.86); s.sign.renderOrder = 3; s.g.add(s.sign);
     });
   });
-  const ready = Promise.all([printed, lettered, ...sites.map((s) => s.pictured)]).then(() => { renderer.compile(scene, camera); wake(200); if (onReady) onReady(); });
-
-  resize(host.clientWidth, most);
+  await lettered; await breathe(true);
+  resize(width, most); await breathe(true);
   stand(at, 0, 1);
+  // hand everything over ahead of time: programs, then pictures, then shapes a few at a time into a corner nobody sees
+  look(); camera.updateMatrixWorld();
+  await renderer.compileAsync(scene, camera); await breathe(true);
+  const seen = new Set();
+  scene.traverse((o) => { for (const m of [].concat(o.material || [])) if (m.map) seen.add(m.map); });
+  sites.forEach((q) => { if (q.card.art) seen.add(q.card.art); });
+  for (const t of tiles) if (t && t.coin) { seen.add(t.coin); seen.add(t.stamp); }
+  for (const t of seen) { renderer.initTexture(t); await breathe(); }
+  const parts = world.children.slice(), shown = parts.map((o) => o.visible);
+  parts.forEach((o) => { o.visible = false; });
+  renderer.setViewport(0, 0, 4, 4);
+  for (let i = 0; i < parts.length; i += 4) {
+    for (let k = i; k < i + 4 && k < parts.length; k++) parts[k].visible = shown[k];
+    renderer.shadowMap.needsUpdate = true;
+    renderer.render(scene, camera);
+    for (let k = i; k < i + 4 && k < parts.length; k++) parts[k].visible = false;
+    await breathe();
+  }
+  parts.forEach((o, k) => { o.visible = shown[k]; });
+  renderer.setViewport(0, 0, W, H);
+  live = true;
+
   Object.assign(api, {
-    canvas, resize, wide, settle, stand, foot, spot, px, pals, pick, perform, ready, hit: hitTile,
+    canvas, resize, wide, settle, stand, foot, spot, px, pals, pick, perform, hit: hitTile,
     get width() { return W; }, get height() { return H; },
     built: () => sites.map((s, k) => (s.built ? k : -1)).filter((k) => k >= 0), lit: () => tiles.filter((t) => t && t.lit).length,
     enter() { if (reduced) return; enter = performance.now(); tiles.forEach((t) => { if (t) t.g.visible = false; }); wake(1900); },

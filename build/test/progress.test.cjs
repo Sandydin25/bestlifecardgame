@@ -141,7 +141,7 @@ test('the Hall of Fame: the whole deck stays lit and the piece goes around again
 
 test('the 3D board shows the same score, answers taps, and survives closing, reopening and resizing', async (t) => {
   const page = await device(t, { solid: true, saved: { 'bl-record': record({ bl_smiley: { w: 13, d: 0, l: 0 } }) } });
-  const made = page.evaluate(() => new Promise((ok) => { let lib; Object.defineProperty(window, 'BLBoard3D', { configurable: true, get: () => lib, set: (v) => { lib = { create: (...a) => { const b = v.create(...a); window.boards = (window.boards || []).concat(b); ok(); return b; } }; } }); }));
+  const made = page.evaluate(() => new Promise((ok) => { let lib; Object.defineProperty(window, 'BLBoard3D', { configurable: true, get: () => lib, set: (v) => { lib = { create: async (...a) => { const b = await v.create(...a); window.boards = (window.boards || []).concat(b); ok(); return b; } }; } }); }));
   await page.evaluate(() => BLPath.open());
   await made;
   await page.waitForFunction(() => document.querySelector('.blp-gl') && document.querySelector('.blp-gl').style.opacity === '', null, { timeout: 15000 });
@@ -150,7 +150,7 @@ test('the 3D board shows the same score, answers taps, and survives closing, reo
   const found = await page.evaluate(() => { const b = boards[0], r = b.canvas.getBoundingClientRect(), seen = new Set(); for (let y = 4; y < r.height; y += 10) for (let x = 4; x < r.width; x += 10) { const k = b.pick(r.left + x, r.top + y); if (k != null) seen.add(k); } return seen.size; });
   assert.equal(found, 12);
   await page.keyboard.press('Escape');
-  await page.waitForFunction(() => !document.querySelector('.blp-gl'));
+  assert.equal(await page.locator('.blp-gl').isVisible(), false); // kept ready, out of sight
   await page.evaluate(() => BLPath.open());
   await page.locator('.blp-gl').waitFor();
   assert.equal(await page.evaluate(() => boards.length), 1);
@@ -197,6 +197,23 @@ test('the top bar is just the games, with Play once you scroll', async (t) => {
     assert.equal(await page.locator('#nav a:visible').count(), 4, `${width}`);
     await page.evaluate(() => document.querySelector('#sets').scrollIntoView());
     await page.locator('.nav-play').waitFor();
+    await page.waitForTimeout(400); // it slides a few pixels into place
     assert.ok(await page.evaluate(() => document.querySelector('.nav-play').getBoundingClientRect().right <= innerWidth && document.documentElement.scrollWidth <= innerWidth), `${width}`);
   }
+});
+
+test('the board is built ahead of time, out of sight, and opens straight away', async (t) => {
+  const page = await device(t, { solid: true });
+  await page.setViewportSize({ width: 1200, height: 800 });
+  await page.reload();
+  await page.locator('#homePath').hover();
+  await page.waitForFunction(() => window.BLBoard3D);
+  assert.equal(await page.locator('dialog.blp').isVisible(), false);
+  await page.waitForTimeout(4000);
+  assert.equal(await page.locator('dialog.blp').isVisible(), false);
+  await page.evaluate(() => BLPath.open());
+  await page.waitForFunction(() => document.querySelector('.blp-gl') && document.querySelector('.blp-gl').style.opacity === '' && !document.querySelector('.blp-wait'), null, { timeout: 2500 });
+  assert.equal(await page.locator('.blp-road').count(), 0);
+  assert.equal(await page.locator('.blp-cast .me bl-face').count(), 1);
+  assert.deepEqual(page.errors, []);
 });

@@ -109,7 +109,7 @@
 .blp-cast bl-face { pointer-events: auto; cursor: pointer; }
 .blp-cast.enter bl-face { animation: blp-arrive .55s calc(.95s + var(--w, 5) * 70ms) cubic-bezier(.2, 1.7, .4, 1) both; transform-origin: 50% 88%; }
 @keyframes blp-arrive { from { transform: scale(0); } }
-.blp-wait { display: flex; gap: 9px; align-items: center; justify-content: center; margin: auto; min-height: 420px; }
+.blp-wait { animation: blp-fade .3s .45s both; display: flex; gap: 9px; align-items: center; justify-content: center; margin: auto; min-height: 420px; }
 .blp-wait span { position: absolute; margin-top: 74px; font-weight: 600; font-size: 15px; color: #cfd1f7; }
 .blp-wait i { width: 16px; height: 16px; border-radius: 5px; background: #ffe31a; animation: blp-waiting 1s ease-in-out infinite; }
 .blp-wait i:nth-child(2) { animation-delay: .13s; background: #ec3319; } .blp-wait i:nth-child(3) { animation-delay: .26s; background: #3e9d37; }
