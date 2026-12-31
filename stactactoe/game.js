@@ -375,6 +375,10 @@
     }
   }
 
+  // the Best Life board covers everything: rest while it's open
+  document.addEventListener('bl-path-open', () => board.setPaused(true));
+  document.addEventListener('bl-path-close', () => board.setPaused(screen === 'online' || isPaused));
+
   /* ==================== TITLE ATTRACT SHOWCASE ==================== */
   function startAttractLoop() {
     stopAttractLoop();

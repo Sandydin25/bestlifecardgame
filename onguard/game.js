@@ -1741,6 +1741,7 @@
     frameRaf = requestAnimationFrame(frame);
     const dt = Math.min(0.1, (now - lastT) / 1000);
     lastT = now;
+    if (window.BLPath && window.BLPath.isOpen() && (G.mode === 'demo' || G.phase === 'over')) return; // nobody can see the title or a finished match behind the Best Life board
     if (TEST) { frames.push(dt); if (frames.length > 600) frames.shift(); }
     rollN = 0;
     const sim = G.mode === 'demo' || G.mode === 'local' || G.mode === 'cpu' || G.mode === 'host';

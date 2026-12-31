@@ -317,6 +317,7 @@
     dlg.addEventListener('pointerdown', () => { if (ctx && ctx.state !== 'running') unlockSound(); });
     for (const type of ['keydown', 'keyup']) dlg.addEventListener(type, (e) => e.stopPropagation());
     dlg.addEventListener('close', () => {
+      document.dispatchEvent(new Event('bl-path-close'));
       const to = back;
       back = null; walking = false; here = null;
       clearTimeout(lively);
@@ -342,6 +343,7 @@
     const host = document.fullscreenElement || document.querySelector('.play-stage.fs') || document.body;
     if (dlg.parentNode !== host) host.append(dlg);
     dlg.showModal();
+    document.dispatchEvent(new Event('bl-path-open'));
     const t = tally();
     shown = Math.min(t.board, t.points);
     drawInfo(t);

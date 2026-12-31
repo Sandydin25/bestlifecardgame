@@ -1050,6 +1050,7 @@
     if (hidden) return;
     rafId = requestAnimationFrame(frame);
     var dt = lastT ? Math.min(0.05, (t - lastT) / 1000) : 1 / 60; lastT = t;
+    if (window.BLPath && window.BLPath.isOpen() && st.screen !== 'game') return;   // covered by the Best Life board: let it have the graphics chip
     tickTimers(dt); tickCount(dt); tickFresh(dt);
     if (st.screen === 'title' && !st.pinnedDate) {
       dateCheckAcc += dt;

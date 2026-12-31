@@ -165,3 +165,18 @@ test('faces behind an open dialog rest, and carry on when it closes', async (t) 
   await page.waitForTimeout(900);
   assert.ok(await clock() > a);
 });
+
+test('a game rests behind the open board and carries on after', async (t) => {
+  for (const url of ['/stactactoe/', '/mastermaze/', '/onguard/']) {
+    const page = await visit(t, url);
+    await page.waitForTimeout(600);
+    await page.evaluate(() => { BLPath.open(); });
+    assert.equal(await page.evaluate(() => BLPath.isOpen()), true);
+    await page.waitForTimeout(400);
+    await page.keyboard.press('Escape');
+    assert.equal(await page.evaluate(() => BLPath.isOpen()), false);
+    await page.locator(url === '/onguard/' ? '[data-act="cpu"]' : url === '/stactactoe/' ? '[data-act="local"]' : '[data-act="solo"]').first().click();
+    await page.waitForTimeout(400);
+    assert.deepEqual(page.errors, [], url);
+  }
+});
